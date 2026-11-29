@@ -325,7 +325,12 @@ def company_related(db: Session, company: Company) -> CompanyRelatedOut:
     industry = None
     same_industry: list[RelatedCompanyOut] = []
     code = canonical.naics_code if canonical is not None else None
-    if state and code and industry_trusted(canonical.enrichment_confidence):
+    if (
+        canonical is not None
+        and state
+        and code
+        and industry_trusted(canonical.enrichment_confidence)
+    ):
         subsector = subsector_for_code(code)
         if not subsector_name(subsector):
             subsector = None
