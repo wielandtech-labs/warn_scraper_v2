@@ -729,8 +729,8 @@ def _largest_companies(
     db: Session, limit: int, offset: int = 0, where: Any = None
 ) -> tuple[int, list[Any]]:
     """One page of canonical companies, most workers affected first, and how
-    many there are in all (unfiltered) or how many came back (with ``where``). The companies API's default order
-    (routes/companies.py), so the list matches what the SPA shows. Unfiltered,
+    many there are in all (unfiltered) or how many came back (with ``where``).
+    The companies API's default order (routes/companies.py), so the list matches what the SPA shows. Unfiltered,
     that includes companies with no visible notice, at the very end; ``where``
     (a notice filter) keeps only companies with a matching notice."""
     from sqlalchemy import func, select
