@@ -310,6 +310,9 @@ function CompaniesView() {
             limit={query.data.limit}
             offset={query.data.offset}
             onPageChange={handlePageChange}
+            // Only the plain list has page URLs the server renders too
+            // (warn_v2/api/seo.py); a filtered or re-sorted one keeps buttons.
+            hrefForPage={!search.enriched && !search.unique_id && !search.industry && !search.subsector && sortBy === "layoff_total" && sortDir === "desc" ? (p) => (p === 1 ? "/companies" : `/companies?page=${p}`) : undefined}
           />
         </>
       )}

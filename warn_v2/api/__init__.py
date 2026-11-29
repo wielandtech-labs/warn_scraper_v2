@@ -150,7 +150,7 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
     from fastapi.staticfiles import StaticFiles
     from starlette.responses import HTMLResponse
 
-    from warn_v2.api.seo import page_meta_for_path, render_index
+    from warn_v2.api.seo import page_from_query, page_meta_for_path, render_index
 
     if static_dir is None:
         static_dir = Path(__file__).parent / "static"
@@ -193,7 +193,9 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
                     db = None
 
                 try:
-                    meta = page_meta_for_path(path, db=db)
+                    meta = page_meta_for_path(
+                        path, db=db, page=page_from_query(path, scope.get("query_string", b""))
+                    )
                 finally:
                     if db is not None:
                         db.close()

@@ -253,6 +253,24 @@ export interface FamilyMemberOut {
   is_self: boolean;
 }
 
+// Another employer near a company (warn_v2/api/schemas.py). Its counts cover
+// the shared scope only: the city for `nearby`, the state for `same_industry`.
+export interface RelatedCompanyOut {
+  company_id: number;
+  name: string;
+  notice_count: number;
+  layoff_total: number;
+  last_notice: string | null;
+}
+
+export interface CompanyRelatedOut {
+  place: string | null; // "Newark, NJ"
+  nearby: RelatedCompanyOut[];
+  state: string | null;
+  industry: string | null;
+  same_industry: RelatedCompanyOut[];
+}
+
 // Historical-pattern risk that the employer files another WARN notice within
 // 12 months of its latest filing (warn_v2/ml/serve.py). The endpoint 404s
 // while the feature is dark; "insufficient_history" carries no number on

@@ -12,6 +12,7 @@ import { RepeatRisk } from "../components/RepeatRisk";
 import { SkeletonBlock, SkeletonRows } from "../components/Skeleton";
 import { StateSilhouette } from "../components/StateSilhouette";
 import { YearBars } from "../components/YearBars";
+import type { RelatedCompanyOut } from "../api/types";
 import { useAuth } from "../hooks/useAuth";
 import { IndustryLabel } from "../components/IndustryLabel";
 import { industryCode, industryUnverified } from "../lib/industry";
@@ -69,6 +70,12 @@ export function CompanyDetail() {
   const members = useQuery({
     queryKey: ["company", id, "members"],
     queryFn: () => api.getCompanyMembers(id),
+    enabled: !Number.isNaN(id),
+  });
+
+  const related = useQuery({
+    queryKey: ["company", id, "related"],
+    queryFn: () => api.getCompanyRelated(id),
     enabled: !Number.isNaN(id),
   });
 
@@ -225,6 +232,19 @@ export function CompanyDetail() {
               </div>
             )}
           </section>
+
+          {related.data && (
+            <>
+              <RelatedEmployers
+                title={`Other employers with WARN notices in ${related.data.place}`}
+                companies={related.data.nearby}
+              />
+              <RelatedEmployers
+                title={`Other ${related.data.industry} employers with layoffs in ${stateName(related.data.state ?? "")}`}
+                companies={related.data.same_industry}
+              />
+            </>
+          )}
         </div>
 
         <aside className="space-y-6">
@@ -422,6 +442,35 @@ export function CompanyDetail() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/* Employers whose latest filing in the same city (or the same industry and
+   state) is closest in time to this company's. Empty lists render nothing. */
+function RelatedEmployers({ title, companies }: { title: string; companies: RelatedCompanyOut[] }) {
+  if (companies.length === 0) return null;
+  return (
+    <section className="card">
+      <h2 className="mb-2 text-lg font-semibold">{title}</h2>
+      <ul className="divide-y divide-slate-100 text-sm dark:divide-slate-800">
+        {companies.map((m) => (
+          <li key={m.company_id} className="flex items-baseline justify-between gap-3 py-2">
+            <Link
+              to="/companies/$companyId"
+              params={{ companyId: String(m.company_id) }}
+              className="min-w-0 truncate font-medium text-sky-700 hover:underline dark:text-sky-400"
+            >
+              {m.name}
+            </Link>
+            <span className="shrink-0 text-slate-600 dark:text-slate-400">
+              {fmtNum(m.notice_count)} {m.notice_count === 1 ? "notice" : "notices"}
+              {m.layoff_total > 0 && <> · {fmtNum(m.layoff_total)} workers</>}
+              {m.last_notice && <> · {fmtDate(m.last_notice)}</>}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

@@ -13,6 +13,7 @@ import type {
   CompanySummaryOut,
   CountyImpactStat,
   EmployerStat,
+  CompanyRelatedOut,
   FamilyMemberOut,
   RepeatRiskOut,
   ForecastOut,
@@ -269,6 +270,9 @@ export const api = {
   /** Sibling companies sharing this company's corporate family (empty if none). */
   getCompanyFamily: (id: number) =>
     get<FamilyMemberOut[]>(`/api/companies/${id}/family`),
+  /** Other employers in the company's main city and in its industry. */
+  getCompanyRelated: (id: number) =>
+    get<CompanyRelatedOut>(`/api/companies/${id}/related`),
   /** Company rows consolidated into this one (duplicates / store variants). */
   getCompanyMembers: (id: number) =>
     get<MergedMemberOut[]>(`/api/companies/${id}/members`),

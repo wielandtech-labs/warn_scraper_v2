@@ -368,6 +368,9 @@ export function NoticesPage() {
             limit={query.data.limit}
             offset={query.data.offset}
             onPageChange={handlePageChange}
+            // Only the plain list has page URLs the server renders too
+            // (warn_v2/api/seo.py); a filtered or re-sorted one keeps buttons.
+            hrefForPage={filterCount === 0 && sortBy === "notice_date" && sortDir === "desc" ? (p) => (p === 1 ? "/notices" : `/notices?page=${p}`) : undefined}
           />
         </>
       )}

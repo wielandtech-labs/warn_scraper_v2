@@ -13,6 +13,7 @@ This module is pure (no FastAPI imports) so it's trivially unit-testable.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -24,6 +25,8 @@ from warn_v2.states import state_name
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_TITLE = "WARN Index — Free US WARN Layoff Tracker & Database"
 DEFAULT_DESCRIPTION = (
@@ -418,8 +421,45 @@ def _breadcrumb_json_ld(crumbs: list[tuple[str, str]]) -> dict[str, Any]:
     }
 
 
-def page_meta_for_path(path: str, db: Session | None = None) -> PageMeta:
+# Default sort of each paginated list in the SPA (frontend/src/router.tsx),
+# and the search params that turn it into some other view.
+_LIST_DEFAULT_SORT = {"/notices": "notice_date", "/companies": "layoff_total"}
+_LIST_VIEW_PARAMS = frozenset({
+    "state", "employer", "closure_category", "industry", "subsector", "min_layoffs",
+    "after", "before", "view", "enriched", "unique_id",
+})
+
+
+def page_from_query(path: str, query_string: bytes) -> int:
+    """The page of a paginated list a request asks for, else 1.
+
+    A filter or a non-default sort makes the view something other than the
+    plain list, so it stays on the unpaginated canonical. Anything else in
+    the query (a tracking parameter) doesn't change what is shown."""
+    from urllib.parse import parse_qs
+
+    default_sort = _LIST_DEFAULT_SORT.get(path.rstrip("/"))
+    if default_sort is None:
+        return 1
+    params = parse_qs(query_string.decode("latin-1"))
+    if (
+        _LIST_VIEW_PARAMS & set(params)
+        or params.get("sort_by", [default_sort]) != [default_sort]
+        or params.get("sort_dir", ["desc"]) != ["desc"]
+    ):
+        return 1
+    try:
+        # Capped so a huge number becomes an out-of-range page, not a DB error.
+        return min(max(1, int(params.get("page", ["1"])[0])), 10**6)
+    except ValueError:
+        return 1
+
+
+def page_meta_for_path(path: str, db: Session | None = None, page: int = 1) -> PageMeta:
     """Resolve a request path to its SEO metadata and JSON-LD structured data.
+
+    ``page`` (see :func:`page_from_query`) selects a page of the two paginated
+    lists, ``/notices`` and ``/companies``; other paths ignore it.
 
     Falls back to site defaults for any path without bespoke metadata (e.g.
     ``/login``) — those still get a correct canonical URL. If a DB session is
@@ -575,6 +615,9 @@ def page_meta_for_path(path: str, db: Session | None = None) -> PageMeta:
     if m:
         return _notice_meta(m.group(1), db)
 
+    if path in _LIST_PAGES:
+        return _list_meta(path, page, db)
+
     matched_content = _CONTENT_PAGES.get(path) or _APP_PAGES_META.get(path)
     if matched_content:
         crumbs = [("Home", "/")]
@@ -610,9 +653,16 @@ def _fmt_day(d: date) -> str:
 _LINK = 'style="color:#0284c7"'
 _LIST = 'style="line-height:1.7;padding-left:1.25rem;margin:0 0 1.5rem"'
 _H2 = 'style="font-size:1.2rem;font-weight:600;margin:1.5rem 0 0.5rem"'
-_STATE_NOTICES = 30
+_STATE_NOTICES = 100
+_STATE_EMPLOYERS = 25
 _COMPANY_NOTICES = 100
+_COMPANY_SITES = 20
 _HOME_NOTICES = 25
+# Rows per page of /notices and /companies. Matches PAGE_SIZE in the SPA's
+# routes/notices.tsx and routes/companies.tsx, and the order below matches
+# their default sort, so ?page=N shows the same rows before and after React
+# loads.
+_PAGE_SIZE = 50
 
 
 def _a(href: str, text: str) -> str:
@@ -646,6 +696,131 @@ def _notice_list(notices: list[Any]) -> str:
             f"<li>{_a(f'/notices/{n.notice_id}', n.employer)}: {escape(' · '.join(bits))}</li>"
         )
     return f"<ul {_LIST}>{''.join(items)}</ul>"
+
+
+def _counts(notices: int, workers: int) -> str:
+    text = f"{notices:,} notice{'s' if notices != 1 else ''}"
+    return f"{text} · {workers:,} workers" if workers else text
+
+
+def _company_list(rows: list[Any]) -> str:
+    """``rows``: (company id, name, notices, workers[, latest notice date])."""
+    items = []
+    for cid, name, notices, workers, *rest in rows:
+        if not notices:
+            continue  # nothing to show: its page is noindexed
+        text = _counts(notices, workers)
+        if rest and rest[0]:
+            text += f" · latest {_fmt_day(rest[0])}"
+        items.append(f"<li>{_a(f'/companies/{cid}', name)}: {escape(text)}</li>")
+    return f"<ul {_LIST}>{''.join(items)}</ul>"
+
+
+def _largest_companies(
+    db: Session, limit: int, offset: int = 0, where: Any = None
+) -> tuple[int, list[Any]]:
+    """One page of canonical companies, most workers affected first, and how
+    many there are in all. The companies API's default order
+    (routes/companies.py), so the list matches what the SPA shows. Unfiltered,
+    that includes companies with no visible notice, at the very end; ``where``
+    (a notice filter) keeps only companies with a matching notice."""
+    from sqlalchemy import func, select
+
+    from warn_v2.api.routes.companies import company_totals
+    from warn_v2.db.models import Company
+
+    totals = company_totals(where)
+    workers = func.coalesce(totals.c.layoff_total, 0)
+    # The total rides along as a window count: one pass over the notices.
+    stmt = (
+        select(Company.id, Company.name, func.coalesce(totals.c.notices, 0), workers,
+               func.count().over())
+        .join(totals, totals.c.cid == Company.id, isouter=where is None)
+        .where(Company.canonical_company_id.is_(None))
+        .order_by(workers.desc(), Company.name, Company.id)
+        .offset(offset)
+        .limit(limit)
+    )
+    rows = db.execute(stmt).all()
+    return (rows[0][4] if rows else 0), [r[:4] for r in rows]
+
+
+def _pager(path: str, page: int, last: int) -> str:
+    """Links to other pages of a list: the neighbours, every 10th page of the
+    current hundred and every 100th overall, so any page is three links from
+    page 1 however long the list grows."""
+    if last <= 1:
+        return ""
+    block = page // 100 * 100
+    wanted = {1, last, *range(page - 5, page + 6), *range(block, block + 101, 10),
+              *range(100, last + 1, 100)}
+    links = [
+        f"<strong>{p}</strong>" if p == page
+        else _a(path if p == 1 else f"{path}?page={p}", str(p))
+        for p in sorted(p for p in wanted if 1 <= p <= last)
+    ]
+    return f'<p style="line-height:1.8">Page {page} of {last:,}: {" · ".join(links)}</p>'
+
+
+def _notices_page(db: Session, page: int) -> tuple[int, str]:
+    from sqlalchemy import func, select
+    from sqlalchemy.orm import selectinload
+
+    from warn_v2.db.models import Notice
+
+    visible = Notice.is_superseded.is_(False)
+    total = db.scalar(select(func.count()).select_from(Notice).where(visible)) or 0
+    rows = list(db.scalars(
+        select(Notice)
+        .options(selectinload(Notice.location))
+        .where(visible)
+        # The notices API's default order (routes/notices.py).
+        .order_by(Notice.notice_date.desc().nullslast(), Notice.scraped_at.desc(),
+                  Notice.notice_id)
+        .offset((page - 1) * _PAGE_SIZE)
+        .limit(_PAGE_SIZE)
+    ))
+    return total, f"<h2 {_H2}>WARN notices, newest first</h2>" + _notice_list(rows)
+
+
+def _companies_page(db: Session, page: int) -> tuple[int, str]:
+    total, rows = _largest_companies(db, _PAGE_SIZE, (page - 1) * _PAGE_SIZE)
+    return total, f"<h2 {_H2}>Employers by workers affected</h2>" + _company_list(rows)
+
+
+_LIST_PAGES = {"/notices": _notices_page, "/companies": _companies_page}
+
+
+def _list_meta(path: str, page: int, db: Session | None) -> PageMeta:
+    """/notices and /companies: one page of the list, with links to its rows
+    and to the other pages, so crawlers can walk to every detail page. Page 2
+    onwards is its own canonical URL (``?page=N``)."""
+    title, desc = _APP_PAGES_META[path]
+    name = title.split(" — ")[0]
+    body = None
+    if db is not None:
+        try:
+            total, body = _LIST_PAGES[path](db, page)
+        except Exception:
+            logger.exception("list page %s?page=%s failed", path, page)
+            body = None
+        else:
+            last = -(-total // _PAGE_SIZE)
+            if page > max(last, 1):
+                return _not_found(f"{path}?page={page}")
+            body += _pager(path, page, last)
+    if page > 1:
+        title = f"{name} — Page {page} — WARN Index"
+        desc = f"Page {page}. {desc}"
+    return PageMeta(
+        title,
+        desc,
+        path if page == 1 else f"{path}?page={page}",
+        json_ld=_breadcrumb_json_ld([("Home", "/"), (name, path)]),
+        fallback_html=body,
+        # Without its rows a later page can't be told from one past the end.
+        noindex=page > 1 and body is None,
+    )
 
 
 def _recent(db: Session, limit: int, **where: Any) -> list[Any]:
@@ -700,6 +875,17 @@ def _state_body(code: str, name: str, db: Session | None) -> str | None:
         f"<p>{_a(f'/notices?state={code}', f'Search every {name} notice')} · "
         f"{_a(f'/states/{code}/feed.rss', 'RSS feed')}</p>"
     )
+    try:
+        from warn_v2.db.models import Notice
+
+        _, employers = _largest_companies(db, _STATE_EMPLOYERS, where=Notice.state == code)
+    except Exception:
+        employers = []
+    if employers:
+        body += (
+            f"<h2 {_H2}>Employers with the most workers affected in {escape(name)}</h2>"
+            + _company_list(employers)
+        )
     return body
 
 
@@ -751,22 +937,7 @@ def _company_meta(cid: int, db: Session | None) -> PageMeta:
     # canonical URL of the company it was merged into.
     name = comp.name if comp is not None else canon.name
     path = f"/companies/{canon.id}"
-    body = None
-    filings: list[Notice] = []
-    if db is not None:
-        try:
-            member_ids = list(db.scalars(members))
-            filings = _recent(db, _COMPANY_NOTICES, company_ids=member_ids)
-        except Exception:
-            filings = []
-    if filings:
-        body = f"<h2 {_H2}>WARN notices filed by {escape(name)}</h2>" + _notice_list(filings)
-        if stats[0] > len(filings):
-            body += f"<p>Showing the latest {len(filings)} of {stats[0]:,} notices.</p>"
-        states = sorted({f.state for f in filings})
-        body += "<p>Layoffs in: " + " · ".join(
-            _a(f"/states/{st}", state_name(st) or st) for st in states
-        ) + "</p>"
+    body = _safe(_company_body, db, canon, name) if stats[0] else None
     n, workers, n_states, first, last = stats
     if n:
         parts = [f"{name}: {n:,} WARN layoff notice{'s' if n != 1 else ''}"]
@@ -793,6 +964,162 @@ def _company_meta(cid: int, db: Session | None) -> PageMeta:
         noindex=not n,
         fallback_html=body,
     )
+
+
+def _company_body(db: Session, canon: Any, name: str) -> str | None:
+    """Everything the site knows about one employer: a summary in words, its
+    layoffs by year and place, its filings, its corporate family and other
+    names, and other employers nearby and in its industry. A company with a
+    single notice would otherwise repeat that notice's page; the last two
+    sections are what only this page has."""
+    from collections import Counter
+
+    from sqlalchemy import or_, select
+
+    from warn_v2.api.routes.companies import (
+        company_related,
+        list_company_family,
+        list_company_members,
+    )
+    from warn_v2.companies.naics import industry_trusted
+    from warn_v2.db.models import Company, Location, Notice
+
+    member_ids = list(db.scalars(select(Company.id).where(
+        or_(Company.id == canon.id, Company.canonical_company_id == canon.id)
+    )))
+    filings = _recent(db, _COMPANY_NOTICES, company_ids=member_ids)
+    if not filings:
+        return None
+    # Light rows for every filing, not just the latest shown: a few thousand
+    # at most for the largest employers.
+    rows = db.execute(
+        select(Notice.notice_id, Notice.notice_date, Notice.state, Notice.layoff_count,
+               Notice.closure_category, Location.city)
+        .outerjoin(Location, Notice.location_id == Location.id)
+        .where(Notice.company_id.in_(member_ids), Notice.is_superseded.is_(False))
+    ).all()
+
+    def place(r: Any) -> str:
+        return f"{r.city}, {r.state}" if r.city else (state_name(r.state) or r.state)
+
+    def tally(key: Any) -> dict[Any, list[int]]:
+        out: dict[Any, list[int]] = {}
+        for r in rows:
+            k = key(r)
+            if k is not None:
+                bucket = out.setdefault(k, [0, 0])
+                bucket[0] += 1
+                bucket[1] += r.layoff_count or 0
+        return out
+
+    n = len(rows)
+    workers = sum(r.layoff_count or 0 for r in rows)
+    by_year = tally(lambda r: r.notice_date.year if r.notice_date else None)
+    by_state = tally(lambda r: r.state)
+    sites = Counter(place(r) for r in rows)
+
+    # --- Summary, in sentences ---
+    if n == 1:
+        only = rows[0]
+        text = (
+            f"{escape(name)} has one WARN notice on record, "
+            f"for its site in {escape(place(only))}"
+        )
+        if only.notice_date:
+            text += f", filed on {_fmt_day(only.notice_date)}"
+        if only.layoff_count:
+            text += f" and covering {only.layoff_count:,} workers"
+        summary = [text + "."]
+    else:
+        text = f"{escape(name)} has filed {n:,} WARN notices"
+        if len(by_year) > 1:
+            text += f" between {min(by_year)} and {max(by_year)}"
+        elif by_year:
+            text += f" in {min(by_year)}"
+        text += (
+            f", for {len(sites):,} location{'s' if len(sites) != 1 else ''}"
+            f" in {len(by_state)} state{'s' if len(by_state) != 1 else ''}"
+        )
+        if workers:
+            text += f", covering {workers:,} workers in total"
+        summary = [text + "."]
+        largest = max(rows, key=lambda r: (r.layoff_count or 0, r.notice_id))
+        if largest.layoff_count:
+            link = _a(f"/notices/{largest.notice_id}",
+                      f"{largest.layoff_count:,} workers in {place(largest)}")
+            when = f" on {_fmt_day(largest.notice_date)}" if largest.notice_date else ""
+            summary.append(f"Its largest single filing was {link}{when}.")
+    closures = sum(1 for r in rows if r.closure_category == "Closure")
+    if closures:
+        summary.append(
+            "The notice was for a site closure." if n == 1
+            else f"{closures:,} of the notices {'was' if closures == 1 else 'were'} "
+                 "for a site closure."
+        )
+    if canon.naics_desc and industry_trusted(canon.enrichment_confidence):
+        code = f" (NAICS {escape(canon.naics_code)})" if canon.naics_code else ""
+        summary.append(f"Industry: {escape(canon.naics_desc)}{code}.")
+    site = _external(canon.website, re.sub(r"^https?://(www\.)?|/$", "", canon.website or ""))
+    if site:
+        summary.append(f"Website: {site}.")
+    body = f'<p style="line-height:1.6;margin:0 0 1.5rem">{" ".join(summary)}</p>'
+
+    # --- By year and by place ---
+    if len(by_year) > 1:
+        years = "".join(
+            f"<li>{year}: {escape(_counts(*by_year[year]))}</li>" for year in sorted(by_year)
+        )
+        body += f"<h2 {_H2}>{escape(name)} layoffs by year</h2><ul {_LIST}>{years}</ul>"
+    states = "".join(
+        f"<li>{_a(f'/states/{st}', state_name(st) or st)}: {escape(_counts(*by_state[st]))}</li>"
+        for st in sorted(by_state, key=lambda st: (-by_state[st][1], -by_state[st][0], st))
+    )
+    body += f"<h2 {_H2}>Where {escape(name)} has laid off workers</h2><ul {_LIST}>{states}</ul>"
+    if len(sites) > 1:
+        top = sites.most_common(_COMPANY_SITES)
+        body += "<p>Sites: " + escape(" · ".join(
+            f"{where} ({count})" if count > 1 else where for where, count in top
+        ))
+        if len(sites) > len(top):
+            body += f" and {len(sites) - len(top):,} more"
+        body += ".</p>"
+
+    # --- Filings ---
+    body += f"<h2 {_H2}>WARN notices filed by {escape(name)}</h2>" + _notice_list(filings)
+    if n > len(filings):
+        body += f"<p>Showing the latest {len(filings)} of {n:,} notices.</p>"
+
+    # --- Corporate family and other names ---
+    family = [m for m in list_company_family(canon.id, db) if not m.is_self]
+    if family:
+        body += f"<h2 {_H2}>Companies in the same corporate family</h2>" + _company_list(
+            [(m.company_id, m.name, m.notice_count, m.layoff_total) for m in family]
+        )
+    # Minus this page's own name: a merged duplicate is one of the aliases.
+    aliases = [m for m in list_company_members(canon.id, db) if m.name != name]
+    if aliases:
+        body += f"<h2 {_H2}>Also filed as</h2><p>" + escape(
+            " · ".join(m.name for m in aliases[:_COMPANY_SITES])
+        ) + "</p>"
+
+    # --- Other employers nearby and in the same industry ---
+    related = company_related(db, canon)
+
+    def others(heading: str, companies: list[Any]) -> str:
+        if not companies:
+            return ""
+        return f"<h2 {_H2}>{escape(heading)}</h2>" + _company_list([
+            (c.company_id, c.name, c.notice_count, c.layoff_total, c.last_notice)
+            for c in companies
+        ])
+
+    body += others(f"Other employers with WARN notices in {related.place}", related.nearby)
+    body += others(
+        f"Other {related.industry} employers with layoffs in "
+        f"{state_name(related.state or '') or related.state}",
+        related.same_industry,
+    )
+    return body
 
 
 def _notice_meta(nid: str, db: Session | None) -> PageMeta:
@@ -860,6 +1187,7 @@ def _safe(render: Any, *args: Any) -> str | None:
     try:
         return render(*args)
     except Exception:
+        logger.exception("SEO body %s failed", getattr(render, "__name__", render))
         return None
 
 
