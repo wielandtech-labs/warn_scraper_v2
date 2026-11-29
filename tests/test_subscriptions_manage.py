@@ -115,8 +115,9 @@ def test_duplicate_signup_does_not_stack(api_client, db, sent):
     _subscribe(api_client, db, state="CA")
     assert db.scalar(select(func.count()).select_from(Subscription)) == 1
     # Same answer both times — a stranger can't learn the address is subscribed.
-    assert len(sent) == 2  # a re-sent confirmation, not a second alert
-    assert "confirm" in sent[1]["subject"].lower()
+    # The repeat confirmation falls inside the per-recipient cooldown, so it
+    # isn't sent (tests/test_abuse_limits.py covers it being sent later).
+    assert len(sent) == 1
 
 
 def test_duplicate_signup_after_confirm_sends_manage_link(api_client, db, sent):

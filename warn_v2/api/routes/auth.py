@@ -17,9 +17,10 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from warn_v2 import auth
+from warn_v2.api import ratelimit
 from warn_v2.api.deps import get_current_user, get_db
 from warn_v2.api.pages import page as _page
-from warn_v2.api.ratelimit import SlidingWindowLimiter
+from warn_v2.api.ratelimit import SlidingWindowLimiter, may_mail, throttle
 from warn_v2.api.seo import site_base_url
 from warn_v2.db.models import User, UserSession
 from warn_v2.notifications.email import EmailNotConfigured, send_email
@@ -29,10 +30,17 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-# Signup and forgot-password send email on anonymous input — keep them on a
-# tight per-IP budget, independent of the general API limiter.
-_EMAIL_ENDPOINT_LIMIT = 5  # per hour per IP
-_email_limiter = SlidingWindowLimiter(window=3600)
+# Login: a tight per-address limit stops password guessing (and argon2 CPU
+# burn) on one account; the per-IP limit is a loose backstop because public
+# traffic currently shares one client IP (see ratelimit.throttle's notes).
+LOGIN_EMAIL_LIMIT = 5  # per 15 minutes per address
+LOGIN_IP_LIMIT = 60  # per minute per IP
+_login_email_limiter = SlidingWindowLimiter(window=900)
+_login_ip_limiter = SlidingWindowLimiter(window=60)
+
+
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
 
 
 def _signup_enabled() -> bool:
@@ -42,14 +50,9 @@ def _signup_enabled() -> bool:
 def _guard_email_endpoint(request: Request) -> None:
     if not _signup_enabled():
         raise HTTPException(status_code=503, detail="Signup is not enabled")
-    ip = request.client.host if request.client else "unknown"
-    allowed, _, retry_after = _email_limiter.hit(f"signup:{ip}", _EMAIL_ENDPOINT_LIMIT)
-    if not allowed:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many attempts; try again later.",
-            headers={"Retry-After": str(int(retry_after) + 1)},
-        )
+    # Signup and forgot-password send email on anonymous input. The per-IP
+    # limit is a backstop; may_mail() caps what any one address receives.
+    throttle(ratelimit.mail_ip_limiter, f"auth:{_client_ip(request)}", ratelimit.MAIL_IP_LIMIT)
 
 
 class LoginIn(BaseModel):
@@ -72,7 +75,13 @@ def _cookie_secure() -> bool:
 
 
 @router.post("/login")
-def login(body: LoginIn, response: Response, db: Session = Depends(get_db)) -> MeOut:
+def login(
+    body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)
+) -> MeOut:
+    # Before authenticate(), so a throttled attempt costs no argon2 hash.
+    # Every attempt counts, successful or not.
+    throttle(_login_ip_limiter, _client_ip(request), LOGIN_IP_LIMIT)
+    throttle(_login_email_limiter, body.email.strip().lower(), LOGIN_EMAIL_LIMIT)
     result = auth.authenticate(db, body.email, body.password)
     if result is None:
         # Same message for unknown email and wrong password — no enumeration.
@@ -166,6 +175,8 @@ def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)) -> d
     # Existing address: return the same 200 without sending — no enumeration.
     if db.scalar(select(User).where(User.email == email)) is not None:
         return {"status": "pending", "message": _PENDING_MSG}
+    if not may_mail(email, "verify"):
+        return {"status": "pending", "message": _PENDING_MSG}
 
     user = User(email=email, password_hash=auth.hash_password(body.password), role="free")
     db.add(user)
@@ -209,7 +220,7 @@ def forgot_password(
     _guard_email_endpoint(request)
     email = body.email.strip().lower()
     user = db.scalar(select(User).where(User.email == email))
-    if user is None:
+    if user is None or not may_mail(email, "reset"):
         return {"status": "pending", "message": _RESET_MSG}  # no enumeration
 
     token = auth.issue_token(db, user, "reset")

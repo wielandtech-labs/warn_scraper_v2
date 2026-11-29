@@ -16,12 +16,13 @@ import secrets
 from datetime import UTC, datetime
 from html import escape
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from warn_v2.api import ratelimit
 from warn_v2.api.deps import get_cookie_user, get_db
 from warn_v2.api.pages import page as _page
 from warn_v2.api.seo import site_base_url
@@ -277,11 +278,22 @@ def _send_manage_link(sub: Subscription, *, already_subscribed: bool = False) ->
     )
 
 
+def _guard_mail_endpoint(request: Request) -> None:
+    """Per-IP backstop for the endpoints that email an address a stranger typed.
+
+    The real cap is per recipient (``ratelimit.may_mail``); this one stays loose
+    because public traffic currently shares one client IP.
+    """
+    ip = request.client.host if request.client else "unknown"
+    ratelimit.throttle(ratelimit.mail_ip_limiter, f"subs:{ip}", ratelimit.MAIL_IP_LIMIT)
+
+
 # --- signup + double opt-in ------------------------------------------------
 
 @router.post("")
 def create_subscription(
     payload: SubscriptionCreate,
+    request: Request,
     db: Session = Depends(get_db),
     user: User | None = Depends(get_cookie_user),
 ) -> dict[str, str]:
@@ -289,14 +301,17 @@ def create_subscription(
 
     The response body is identical whether the alert is new, a duplicate, or
     already confirmed — it must not reveal whether an address is subscribed.
+    Mail over the per-recipient budget is skipped silently, for the same reason.
     """
+    _guard_mail_endpoint(request)
     existing = _matching(db, payload.email, payload)
     if existing is not None:
         # Don't stack duplicates: nudge the subscriber to the copy they have.
         try:
             if existing.confirmed_at is None:
-                _send_confirmation(existing)
-            else:
+                if ratelimit.may_mail(existing.email, f"confirm:{existing.id}"):
+                    _send_confirmation(existing)
+            elif ratelimit.may_mail(existing.email, "manage-link"):
                 _send_manage_link(existing, already_subscribed=True)
         except EmailNotConfigured as exc:
             raise HTTPException(status_code=503, detail="Email not configured") from exc
@@ -323,7 +338,10 @@ def create_subscription(
     db.flush()
 
     try:
-        _send_confirmation(sub)
+        # Over budget, the alert is still saved; its owner can re-send the
+        # confirmation from the management page later.
+        if ratelimit.may_mail(sub.email, f"confirm:{sub.id}"):
+            _send_confirmation(sub)
     except EmailNotConfigured as exc:
         db.rollback()
         raise HTTPException(status_code=503, detail="Email not configured") from exc
@@ -424,15 +442,16 @@ def _owned(db: Session, sub_id: int, subscriber: Subscriber) -> Subscription:
 
 @router.post("/manage-link")
 def request_manage_link(
-    payload: ManageLinkRequest, db: Session = Depends(get_db)
+    payload: ManageLinkRequest, request: Request, db: Session = Depends(get_db)
 ) -> dict[str, str]:
     """Email a management link for an address, if it has any alerts.
 
     Answers identically for an address with no alerts — the response must not
     reveal whether someone is subscribed.
     """
+    _guard_mail_endpoint(request)
     sub = db.scalars(select(Subscription).where(Subscription.email == payload.email)).first()
-    if sub is not None:
+    if sub is not None and ratelimit.may_mail(sub.email, "manage-link"):
         try:
             _send_manage_link(sub)
         except EmailNotConfigured as exc:
@@ -505,6 +524,12 @@ def resend_confirmation(
     sub = _owned(db, sub_id, subscriber)
     if sub.confirmed_at is not None:
         return {"status": "confirmed"}
+    # The caller already proved access to the address, so an honest 429 leaks
+    # nothing here (unlike the anonymous endpoints, which skip silently).
+    if not ratelimit.may_mail(sub.email, f"resend:{sub.id}"):
+        raise HTTPException(
+            status_code=429, detail="A confirmation was sent recently; try again later."
+        )
     try:
         _send_confirmation(sub)
     except EmailNotConfigured as exc:

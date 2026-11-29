@@ -178,3 +178,66 @@ def enforce_limits(
                 detail="Daily quota exceeded — see /api/usage for your limits.",
                 headers={"Retry-After": "3600"},
             )
+
+
+# ---------------------------------------------------------------------------
+# Abuse limits for the auth and mail-sending endpoints
+# ---------------------------------------------------------------------------
+# Same in-process caveat as the burst limiter: one pod, one uvicorn worker, so
+# these hold today; they reset on restart and would multiply by the replica
+# count if the API ever scales out.
+#
+# Per-IP limits here are deliberately loose backstops. Until the droplet passes
+# real client addresses through (w_homelab#1345) every public request shares one
+# IP, so a per-IP limit is site-wide; and because uvicorn trusts every
+# X-Forwarded-For hop (see `warn-v2 serve`), a client can also split its own
+# buckets. The tight limits are keyed on the email address instead.
+
+
+def throttle(limiter: SlidingWindowLimiter, ident: str, limit: int) -> None:
+    """Count a hit for ``ident``; raise 429 with Retry-After once over ``limit``."""
+    allowed, _, retry_after = limiter.hit(ident, limit)
+    if not allowed:
+        RATE_LIMITED_TOTAL.labels(tier="abuse").inc()
+        raise HTTPException(
+            status_code=429,
+            detail="Too many attempts; try again later.",
+            headers={"Retry-After": str(int(retry_after) + 1)},
+        )
+
+
+# Anonymous-triggered mail (signup, password reset, alert confirmation and
+# management links): per-IP backstop on the endpoints...
+MAIL_IP_LIMIT = 30  # per 10 minutes per IP
+mail_ip_limiter = SlidingWindowLimiter(window=600)
+
+# ...and a per-recipient budget on the mail itself. A repeat of the same mail
+# within the cooldown is skipped, and no address gets more than
+# RECIPIENT_DAILY_LIMIT of these per day across all endpoints.
+RECIPIENT_COOLDOWN_SECONDS = 300
+RECIPIENT_DAILY_LIMIT = 10
+_recipient_cooldown = SlidingWindowLimiter(window=RECIPIENT_COOLDOWN_SECONDS)
+_recipient_daily = SlidingWindowLimiter(window=86400)
+
+MAIL_SUPPRESSED_TOTAL = Counter(
+    "warn_api_mail_suppressed_total",
+    "Anonymous-triggered emails skipped by the per-recipient budget",
+    ["purpose"],
+)
+
+
+def may_mail(recipient: str, purpose: str) -> bool:
+    """Record and allow one mail to ``recipient``, or return False to skip it.
+
+    ``purpose`` names the repeatable message (e.g. ``reset``, ``manage-link``)
+    so the cooldown only stops repeats of the same mail. Callers skip the send
+    but keep their normal response, so the budget can't reveal whether an
+    address has an account or alerts.
+    """
+    ok = (
+        _recipient_cooldown.hit(f"{purpose}:{recipient}", 1)[0]
+        and _recipient_daily.hit(recipient, RECIPIENT_DAILY_LIMIT)[0]
+    )
+    if not ok:
+        MAIL_SUPPRESSED_TOTAL.labels(purpose=purpose.split(":")[0]).inc()
+    return ok
