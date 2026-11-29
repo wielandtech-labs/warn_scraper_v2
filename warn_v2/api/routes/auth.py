@@ -17,10 +17,9 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from warn_v2 import auth
-from warn_v2.api import ratelimit
 from warn_v2.api.deps import get_current_user, get_db
 from warn_v2.api.pages import page as _page
-from warn_v2.api.ratelimit import SlidingWindowLimiter, may_mail, throttle
+from warn_v2.api.ratelimit import SlidingWindowLimiter, guard_mail_endpoint, may_mail, throttle
 from warn_v2.api.seo import site_base_url
 from warn_v2.db.models import User, UserSession
 from warn_v2.notifications.email import EmailNotConfigured, send_email
@@ -32,15 +31,11 @@ _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 # Login: a tight per-address limit stops password guessing (and argon2 CPU
 # burn) on one account; the per-IP limit is a loose backstop because public
-# traffic currently shares one client IP (see ratelimit.throttle's notes).
-LOGIN_EMAIL_LIMIT = 5  # per 15 minutes per address
-LOGIN_IP_LIMIT = 60  # per minute per IP
+# traffic currently shares one client IP (see the notes in ratelimit.py).
+LOGIN_EMAIL_LIMIT = int(os.getenv("RATE_LOGIN_EMAIL_PER_15MIN", "5"))
+LOGIN_IP_LIMIT = int(os.getenv("RATE_LOGIN_IP_PER_MIN", "60"))
 _login_email_limiter = SlidingWindowLimiter(window=900)
 _login_ip_limiter = SlidingWindowLimiter(window=60)
-
-
-def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
 
 
 def _signup_enabled() -> bool:
@@ -51,8 +46,9 @@ def _guard_email_endpoint(request: Request) -> None:
     if not _signup_enabled():
         raise HTTPException(status_code=503, detail="Signup is not enabled")
     # Signup and forgot-password send email on anonymous input. The per-IP
-    # limit is a backstop; may_mail() caps what any one address receives.
-    throttle(ratelimit.mail_ip_limiter, f"auth:{_client_ip(request)}", ratelimit.MAIL_IP_LIMIT)
+    # limit is a backstop. Signup mails an address at most once (a second
+    # signup finds the account); may_mail() caps reset mail per address.
+    guard_mail_endpoint(request, "auth")
 
 
 class LoginIn(BaseModel):
@@ -78,11 +74,15 @@ def _cookie_secure() -> bool:
 def login(
     body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)
 ) -> MeOut:
-    # Before authenticate(), so a throttled attempt costs no argon2 hash.
-    # Every attempt counts, successful or not.
-    throttle(_login_ip_limiter, _client_ip(request), LOGIN_IP_LIMIT)
-    throttle(_login_email_limiter, body.email.strip().lower(), LOGIN_EMAIL_LIMIT)
+    # Before authenticate(), so a throttled attempt costs no argon2 hash. A
+    # successful login clears the address's count, so only failures add up.
+    email = body.email.strip().lower()
+    ip = request.client.host if request.client else "unknown"
+    throttle(_login_ip_limiter, ip, LOGIN_IP_LIMIT)
+    throttle(_login_email_limiter, email, LOGIN_EMAIL_LIMIT)
     result = auth.authenticate(db, body.email, body.password)
+    if result is not None:
+        _login_email_limiter.reset(email)
     if result is None:
         # Same message for unknown email and wrong password — no enumeration.
         raise HTTPException(status_code=401, detail="Invalid email or password")
@@ -174,8 +174,6 @@ def signup(body: SignupIn, request: Request, db: Session = Depends(get_db)) -> d
 
     # Existing address: return the same 200 without sending — no enumeration.
     if db.scalar(select(User).where(User.email == email)) is not None:
-        return {"status": "pending", "message": _PENDING_MSG}
-    if not may_mail(email, "verify"):
         return {"status": "pending", "message": _PENDING_MSG}
 
     user = User(email=email, password_hash=auth.hash_password(body.password), role="free")

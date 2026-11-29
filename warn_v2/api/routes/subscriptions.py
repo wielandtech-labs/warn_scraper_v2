@@ -278,16 +278,6 @@ def _send_manage_link(sub: Subscription, *, already_subscribed: bool = False) ->
     )
 
 
-def _guard_mail_endpoint(request: Request) -> None:
-    """Per-IP backstop for the endpoints that email an address a stranger typed.
-
-    The real cap is per recipient (``ratelimit.may_mail``); this one stays loose
-    because public traffic currently shares one client IP.
-    """
-    ip = request.client.host if request.client else "unknown"
-    ratelimit.throttle(ratelimit.mail_ip_limiter, f"subs:{ip}", ratelimit.MAIL_IP_LIMIT)
-
-
 # --- signup + double opt-in ------------------------------------------------
 
 @router.post("")
@@ -303,7 +293,7 @@ def create_subscription(
     already confirmed — it must not reveal whether an address is subscribed.
     Mail over the per-recipient budget is skipped silently, for the same reason.
     """
-    _guard_mail_endpoint(request)
+    ratelimit.guard_mail_endpoint(request, "subs")
     existing = _matching(db, payload.email, payload)
     if existing is not None:
         # Don't stack duplicates: nudge the subscriber to the copy they have.
@@ -449,7 +439,7 @@ def request_manage_link(
     Answers identically for an address with no alerts — the response must not
     reveal whether someone is subscribed.
     """
-    _guard_mail_endpoint(request)
+    ratelimit.guard_mail_endpoint(request, "subs")
     sub = db.scalars(select(Subscription).where(Subscription.email == payload.email)).first()
     if sub is not None and ratelimit.may_mail(sub.email, "manage-link"):
         try:
@@ -528,7 +518,7 @@ def resend_confirmation(
     # nothing here (unlike the anonymous endpoints, which skip silently).
     if not ratelimit.may_mail(sub.email, f"resend:{sub.id}"):
         raise HTTPException(
-            status_code=429, detail="A confirmation was sent recently; try again later."
+            status_code=429, detail="Too many confirmation emails; try again later."
         )
     try:
         _send_confirmation(sub)

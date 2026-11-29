@@ -87,6 +87,14 @@ class SlidingWindowLimiter:
             window.append(now)  # rejected requests don't extend the window
             return True, limit - len(window), 0.0
 
+    def reset(self, ident: str | None = None) -> None:
+        """Forget one identity's hits, or every identity's when ``ident`` is None."""
+        with self._lock:
+            if ident is None:
+                self._hits.clear()
+            else:
+                self._hits.pop(ident, None)
+
     def _prune(self, now: float) -> None:
         cutoff = now - self._window
         for ident in list(self._hits):
@@ -208,14 +216,26 @@ def throttle(limiter: SlidingWindowLimiter, ident: str, limit: int) -> None:
 
 # Anonymous-triggered mail (signup, password reset, alert confirmation and
 # management links): per-IP backstop on the endpoints...
-MAIL_IP_LIMIT = 30  # per 10 minutes per IP
+MAIL_IP_LIMIT = int(os.getenv("RATE_MAIL_IP_PER_10MIN", "30"))
 mail_ip_limiter = SlidingWindowLimiter(window=600)
+
+
+def guard_mail_endpoint(request: Request, scope: str) -> None:
+    """Per-IP backstop for an endpoint that emails an address a stranger typed.
+
+    ``scope`` gives each endpoint group its own bucket, so spam on alert signup
+    can't also block password resets.
+    """
+    throttle(mail_ip_limiter, f"{scope}:{_client_ip(request)}", MAIL_IP_LIMIT)
+
 
 # ...and a per-recipient budget on the mail itself. A repeat of the same mail
 # within the cooldown is skipped, and no address gets more than
-# RECIPIENT_DAILY_LIMIT of these per day across all endpoints.
+# RECIPIENT_DAILY_LIMIT mails of one kind per day. Budgets are per kind so a
+# stranger who floods an address with alert signups can't also use up its
+# password-reset or verification mail.
 RECIPIENT_COOLDOWN_SECONDS = 300
-RECIPIENT_DAILY_LIMIT = 10
+RECIPIENT_DAILY_LIMIT = int(os.getenv("RATE_MAIL_RECIPIENT_PER_DAY", "10"))
 _recipient_cooldown = SlidingWindowLimiter(window=RECIPIENT_COOLDOWN_SECONDS)
 _recipient_daily = SlidingWindowLimiter(window=86400)
 
@@ -229,15 +249,17 @@ MAIL_SUPPRESSED_TOTAL = Counter(
 def may_mail(recipient: str, purpose: str) -> bool:
     """Record and allow one mail to ``recipient``, or return False to skip it.
 
-    ``purpose`` names the repeatable message (e.g. ``reset``, ``manage-link``)
-    so the cooldown only stops repeats of the same mail. Callers skip the send
-    but keep their normal response, so the budget can't reveal whether an
-    address has an account or alerts.
+    ``purpose`` names the repeatable message (``reset``, ``manage-link``,
+    ``confirm:<alert id>``): the cooldown stops repeats of that exact mail, and
+    the daily cap counts every mail of its kind (the part before ``:``).
+    Anonymous callers skip the send but keep their normal response, so the
+    budget can't reveal whether an address has an account or alerts.
     """
+    kind = purpose.split(":")[0]
     ok = (
         _recipient_cooldown.hit(f"{purpose}:{recipient}", 1)[0]
-        and _recipient_daily.hit(recipient, RECIPIENT_DAILY_LIMIT)[0]
+        and _recipient_daily.hit(f"{kind}:{recipient}", RECIPIENT_DAILY_LIMIT)[0]
     )
     if not ok:
-        MAIL_SUPPRESSED_TOTAL.labels(purpose=purpose.split(":")[0]).inc()
+        MAIL_SUPPRESSED_TOTAL.labels(purpose=kind).inc()
     return ok

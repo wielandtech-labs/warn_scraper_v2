@@ -30,18 +30,20 @@ def _rate_limiting_off(monkeypatch: pytest.MonkeyPatch):
 
 
 @pytest.fixture(autouse=True)
-def _fresh_abuse_limiters(monkeypatch: pytest.MonkeyPatch):
+def _fresh_abuse_limiters():
     """The login and mail limiters are module state too, keyed on addresses
-    that many tests reuse; give every test empty ones. (They ignore ENABLED.)"""
+    that many tests reuse; empty them for every test. (They ignore ENABLED.)"""
     from warn_v2.api import ratelimit
     from warn_v2.api.routes import auth as auth_routes
 
-    fresh = ratelimit.SlidingWindowLimiter
-    monkeypatch.setattr(ratelimit, "mail_ip_limiter", fresh(window=600))
-    monkeypatch.setattr(ratelimit, "_recipient_cooldown", fresh(window=300))
-    monkeypatch.setattr(ratelimit, "_recipient_daily", fresh(window=86400))
-    monkeypatch.setattr(auth_routes, "_login_email_limiter", fresh(window=900))
-    monkeypatch.setattr(auth_routes, "_login_ip_limiter", fresh(window=60))
+    for limiter in (
+        ratelimit.mail_ip_limiter,
+        ratelimit._recipient_cooldown,
+        ratelimit._recipient_daily,
+        auth_routes._login_email_limiter,
+        auth_routes._login_ip_limiter,
+    ):
+        limiter.reset()
 
 
 @pytest.fixture(autouse=True)

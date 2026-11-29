@@ -104,6 +104,16 @@ def test_sixth_rapid_login_for_one_email_is_429(api_client, db, clock):
     assert _login(api_client, EMAIL, PASSWORD).status_code == 200
 
 
+def test_successful_login_clears_the_count(api_client, db, clock):
+    _user(db)
+    for _ in range(auth_routes.LOGIN_EMAIL_LIMIT - 1):
+        assert _login(api_client, EMAIL).status_code == 401
+    assert _login(api_client, EMAIL, PASSWORD).status_code == 200
+    for _ in range(auth_routes.LOGIN_EMAIL_LIMIT):
+        assert _login(api_client, EMAIL).status_code == 401
+    assert _login(api_client, EMAIL).status_code == 429
+
+
 def test_throttled_login_skips_the_password_hash(api_client, db, clock, monkeypatch):
     _user(db)
     for _ in range(auth_routes.LOGIN_EMAIL_LIMIT):
@@ -208,23 +218,10 @@ def test_reset_mail_capped_per_address_per_day(api_client, db, clock, sent):
     assert len(sent) == ratelimit.RECIPIENT_DAILY_LIMIT
 
 
-def test_daily_cap_is_shared_across_endpoints(api_client, db, clock, sent):
+def test_alert_spam_does_not_use_up_reset_mail(api_client, db, clock, sent):
     _user(db)
-    for _ in range(ratelimit.RECIPIENT_DAILY_LIMIT):
-        api_client.post("/api/auth/forgot", json={"email": EMAIL})
-        clock.advance(ratelimit.RECIPIENT_COOLDOWN_SECONDS + 1)
+    for i in range(ratelimit.RECIPIENT_DAILY_LIMIT + 3):
+        _subscribe(api_client, min_layoffs=i + 1)
     sent.clear()
-    _subscribe(api_client, state="CA")  # a third party can't top the budget up elsewhere
-    assert sent == []
-
-
-def test_signup_over_budget_sends_nothing_and_creates_nothing(api_client, db, clock, sent):
-    new = "new@example.com"
-    for _ in range(ratelimit.RECIPIENT_DAILY_LIMIT):
-        _subscribe(api_client, email=new, min_layoffs=len(sent) + 1)
-    sent.clear()
-    resp = api_client.post("/api/auth/signup", json={"email": new, "password": PASSWORD})
-    assert resp.status_code == 200
-    assert resp.json()["message"] == auth_routes._PENDING_MSG
-    assert sent == []
-    assert db.scalar(select(User).where(User.email == new)) is None
+    api_client.post("/api/auth/forgot", json={"email": EMAIL})
+    assert len(sent) == 1  # each kind of mail has its own daily budget
