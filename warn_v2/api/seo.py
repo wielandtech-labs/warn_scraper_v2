@@ -8,7 +8,8 @@ HTML *as served*. Rather than adopt SSR, we substitute those head tags into the
 served ``index.html`` based on the request path (see ``SPAStaticFiles`` in
 ``warn_v2.api``).
 
-This module is pure (no FastAPI imports) so it's trivially unit-testable.
+This module defines no routes and takes its DB session as an argument, so
+it's trivially unit-testable.
 """
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ from datetime import date
 from html import escape
 from typing import TYPE_CHECKING, Any
 
+from warn_v2.api.timeline import TTLCache
 from warn_v2.states import state_name
 
 if TYPE_CHECKING:
@@ -716,14 +718,22 @@ def _company_list(rows: list[Any]) -> str:
     return f"<ul {_LIST}>{''.join(items)}</ul>"
 
 
+_ranking_cache: TTLCache[list[tuple]] = TTLCache(max_entries=1)
+
+
+def clear_ranking_cache() -> None:
+    _ranking_cache.clear()
+
+
 def _largest_companies(
     db: Session, limit: int, offset: int = 0, where: Any = None
 ) -> tuple[int, list[Any]]:
     """One page of canonical companies, most workers affected first, and how
-    many there are in all. The companies API's default order
-    (routes/companies.py), so the list matches what the SPA shows. Unfiltered,
-    that includes companies with no visible notice, at the very end; ``where``
-    (a notice filter) keeps only companies with a matching notice."""
+    many there are in all (unfiltered) or how many came back (with ``where``).
+    The companies API's default order (routes/companies.py), so the list
+    matches what the SPA shows. Unfiltered, that includes companies with no
+    visible notice, at the very end; ``where`` (a notice filter) keeps only
+    companies with a matching notice."""
     from sqlalchemy import func, select
 
     from warn_v2.api.routes.companies import company_totals
@@ -731,18 +741,23 @@ def _largest_companies(
 
     totals = company_totals(where)
     workers = func.coalesce(totals.c.layoff_total, 0)
-    # The total rides along as a window count: one pass over the notices.
     stmt = (
-        select(Company.id, Company.name, func.coalesce(totals.c.notices, 0), workers,
-               func.count().over())
+        select(Company.id, Company.name, func.coalesce(totals.c.notices, 0), workers)
         .join(totals, totals.c.cid == Company.id, isouter=where is None)
         .where(Company.canonical_company_id.is_(None))
         .order_by(workers.desc(), Company.name, Company.id)
-        .offset(offset)
-        .limit(limit)
     )
-    rows = db.execute(stmt).all()
-    return (rows[0][4] if rows else 0), [r[:4] for r in rows]
+    if where is not None:
+        # A filtered top-N: nobody pages it, so the count is just the rows.
+        rows = [tuple(r) for r in db.execute(stmt.offset(offset).limit(limit)).all()]
+        return len(rows), rows
+    # The unfiltered ranking is the same for all ~900 pages of /companies and
+    # costs a pass over every notice (~140 ms on prod, #494), so it is ranked
+    # once per TTL and each page is a slice of it.
+    ranked = _ranking_cache.get_or_compute(
+        "all", lambda: [tuple(r) for r in db.execute(stmt).all()]
+    )
+    return len(ranked), ranked[offset:offset + limit]
 
 
 def _pager(path: str, page: int, last: int) -> str:

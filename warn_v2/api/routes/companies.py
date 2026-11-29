@@ -16,6 +16,7 @@ from warn_v2.api.schemas import (
     Page,
     RelatedCompanyOut,
 )
+from warn_v2.api.timeline import TTLCache
 from warn_v2.companies.naics import (
     SECTOR_NAME,
     industry_trusted,
@@ -239,34 +240,51 @@ def list_company_notices(
 
 
 _RELATED_LIMIT = 8
+# Every employer in one city, or one state-industry: (cid, notices, workers,
+# latest notice). The same rows serve every company in that scope, and a
+# company page asks twice (server HTML, then the React fetch), so a crawl of
+# a big city would otherwise repeat one aggregate thousands of times.
+# Measured on prod (#494): ~40 ms of a ~95 ms request for New York, NY.
+_scope_cache: TTLCache[list[tuple]] = TTLCache(max_entries=512)
 
 
-def _closest_in_time(db: Session, canonical_id: int, ref, stmt_filter) -> list[RelatedCompanyOut]:
+def clear_related_cache() -> None:
+    _scope_cache.clear()
+
+
+def _closest_in_time(
+    db: Session, canonical_id: int, ref, scope: tuple, stmt_filter
+) -> list[RelatedCompanyOut]:
     """Other logical companies with notices matching ``stmt_filter`` (a
     callable that narrows the grouped SELECT), the ones whose latest matching
-    filing is nearest ``ref`` first. Ranked in Python: the candidate set is one
-    city or one state-industry, and date arithmetic stays dialect-free."""
-    member = aliased(Company)
-    canon_id = func.coalesce(member.canonical_company_id, member.id)
-    stmt = stmt_filter(
-        select(
-            canon_id.label("cid"),
-            func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
-            func.max(Notice.notice_date),
+    filing is nearest ``ref`` first. ``scope`` names the filter, as the cache
+    key. Ranked in Python: the candidate set is one city or one
+    state-industry, and date arithmetic stays dialect-free."""
+
+    def candidates() -> list[tuple]:
+        member = aliased(Company)
+        canon_id = func.coalesce(member.canonical_company_id, member.id)
+        stmt = stmt_filter(
+            select(
+                canon_id.label("cid"),
+                func.count(Notice.notice_id),
+                func.coalesce(func.sum(Notice.layoff_count), 0),
+                func.max(Notice.notice_date),
+            )
+            .select_from(Notice)
+            .join(member, member.id == Notice.company_id)
+            .where(Notice.is_superseded.is_(False))
+            .group_by(canon_id),
+            canon_id,
         )
-        .select_from(Notice)
-        .join(member, member.id == Notice.company_id)
-        .where(Notice.is_superseded.is_(False), canon_id != canonical_id)
-        .group_by(canon_id),
-        canon_id,
-    )
+        return [tuple(row) for row in db.execute(stmt).all()]
 
     def distance(row) -> tuple:
         gap = abs((row[3] - ref).days) if row[3] is not None and ref is not None else 10**6
         return (gap, -int(row[2]), row[0])
 
-    top = sorted(db.execute(stmt).all(), key=distance)[:_RELATED_LIMIT]
+    rows = _scope_cache.get_or_compute(scope, candidates)
+    top = sorted((r for r in rows if r[0] != canonical_id), key=distance)[:_RELATED_LIMIT]
     names = dict(
         db.execute(select(Company.id, Company.name).where(Company.id.in_([r[0] for r in top])))
         .tuples()
@@ -308,7 +326,7 @@ def company_related(db: Session, company: Company) -> CompanyRelatedOut:
     nearby: list[RelatedCompanyOut] = []
     if home is not None:
         nearby = _closest_in_time(
-            db, canonical_id, ref,
+            db, canonical_id, ref, ("city", home.state, home.city),
             # Notice.state repeats the location's state so the planner can use
             # the (state, notice_date) index; notices.location_id has none.
             lambda stmt, _canon: stmt.join(Location, Notice.location_id == Location.id).where(
@@ -339,7 +357,7 @@ def company_related(db: Session, company: Company) -> CompanyRelatedOut:
         if industry:
             peer = aliased(Company)
             same_industry = _closest_in_time(
-                db, canonical_id, ref,
+                db, canonical_id, ref, ("industry", state, sector, subsector),
                 lambda stmt, canon: stmt.join(peer, peer.id == canon).where(
                     Notice.state == state,
                     naics_filter(peer.naics_code, sector, subsector),

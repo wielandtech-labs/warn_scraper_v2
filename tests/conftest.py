@@ -34,11 +34,18 @@ def _fresh_timeline_cache(monkeypatch: pytest.MonkeyPatch):
     """The /timelapse caches are module-level, so a body cached by one test
     would answer the next test's identical query from a different DB. Also
     keep the app's lifespan from starting the background warmer."""
-    from warn_v2.api.routes import map_places, stats
+    from warn_v2.api.routes import companies, map_places, stats
+
+    # Not "from warn_v2.api import seo": the package rebinds that name to
+    # routes.seo when it registers the routers.
+    from warn_v2.api.seo import clear_ranking_cache
 
     monkeypatch.setenv("TIMELINE_WARMUP", "0")
     map_places.clear_timeline_cache()
     stats.clear_industries_timeline_cache()
+    # Same hazard for the company-list ranking and related-employers scopes.
+    clear_ranking_cache()
+    companies.clear_related_cache()
 
 
 @pytest.fixture(autouse=True)
