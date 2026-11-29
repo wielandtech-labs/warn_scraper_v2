@@ -261,6 +261,7 @@ export function Layout({ children }: { children: ReactNode }) {
               {/* AGPL-3.0 section 13: offer the source to network users. */}
               <a className="hover:underline" href="https://github.com/wielandtech-labs/warn_scraper_v2">Source code</a>
               <Link className="hover:underline" to="/terms">Terms</Link>
+              <Link className="hover:underline" to="/privacy">Privacy</Link>
             </FooterColumn>
           </nav>
           <p className="text-center">
