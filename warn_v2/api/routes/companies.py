@@ -7,15 +7,25 @@ from sqlalchemy.orm import Session, aliased
 
 from warn_v2.api.deps import PaginationParams, ViewerSchemas, get_db
 from warn_v2.api.schemas import (
+    CompanyRelatedOut,
     CompanyStateOut,
     CompanySummaryOut,
     CompanyYearOut,
     FamilyMemberOut,
     MergedMemberOut,
     Page,
+    RelatedCompanyOut,
 )
-from warn_v2.companies.naics import naics_filter
-from warn_v2.db.models import Company, Notice
+from warn_v2.companies.naics import (
+    SECTOR_NAME,
+    industry_trusted,
+    industry_trusted_clause,
+    naics_filter,
+    sector_for_code,
+    subsector_for_code,
+    subsector_name,
+)
+from warn_v2.db.models import Company, Location, Notice
 from warn_v2.ml.serve import RepeatRiskOut, company_risk, public_enabled
 
 router = APIRouter(prefix="/companies", tags=["companies"])
@@ -215,6 +225,126 @@ def list_company_notices(
     total = db.scalar(count_stmt) or 0
     items = list(db.scalars(stmt.offset(pagination.offset).limit(pagination.limit)))
     return view.notice_page(items, total, pagination.limit, pagination.offset)
+
+
+_RELATED_LIMIT = 8
+
+
+def _closest_in_time(db: Session, canonical_id: int, ref, stmt_filter) -> list[RelatedCompanyOut]:
+    """Other logical companies with notices matching ``stmt_filter`` (a
+    callable that narrows the grouped SELECT), the ones whose latest matching
+    filing is nearest ``ref`` first. Ranked in Python: the candidate set is one
+    city or one state-industry, and date arithmetic stays dialect-free."""
+    member = aliased(Company)
+    canon_id = func.coalesce(member.canonical_company_id, member.id)
+    stmt = stmt_filter(
+        select(
+            canon_id.label("cid"),
+            func.count(Notice.notice_id),
+            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.max(Notice.notice_date),
+        )
+        .select_from(Notice)
+        .join(member, member.id == Notice.company_id)
+        .where(Notice.is_superseded.is_(False), canon_id != canonical_id)
+        .group_by(canon_id),
+        canon_id,
+    )
+
+    def distance(row) -> tuple:
+        gap = abs((row[3] - ref).days) if row[3] is not None and ref is not None else 10**6
+        return (gap, -int(row[2]), row[0])
+
+    top = sorted(db.execute(stmt).all(), key=distance)[:_RELATED_LIMIT]
+    names = dict(
+        db.execute(select(Company.id, Company.name).where(Company.id.in_([r[0] for r in top])))
+        .tuples()
+        .all()
+    )
+    return [
+        RelatedCompanyOut(
+            company_id=cid, name=names[cid], notice_count=int(n),
+            layoff_total=int(workers), last_notice=last,
+        )
+        for cid, n, workers, last in top
+        if cid in names
+    ]
+
+
+def company_related(db: Session, company: Company) -> CompanyRelatedOut:
+    """See CompanyRelatedOut. Shared by the endpoint below and the
+    server-rendered company page (warn_v2.api.seo)."""
+    canonical_id = company.canonical_company_id or company.id
+    canonical = company if canonical_id == company.id else db.get(Company, canonical_id)
+    own = _company_notice_filter(canonical_id)
+    ref = db.scalar(select(func.max(Notice.notice_date)).where(own))
+
+    # Home base: the city it filed for most often (latest filing breaks ties).
+    home = db.execute(
+        select(Location.state, Location.city)
+        .select_from(Notice)
+        .join(Location, Notice.location_id == Location.id)
+        .where(own, Location.city.is_not(None), Location.city != "")
+        .group_by(Location.state, Location.city)
+        .order_by(
+            func.count().desc(),
+            func.max(Notice.notice_date).desc().nullslast(),
+            Location.state,
+            Location.city,
+        )
+        .limit(1)
+    ).first()
+    nearby: list[RelatedCompanyOut] = []
+    if home is not None:
+        nearby = _closest_in_time(
+            db, canonical_id, ref,
+            lambda stmt, _canon: stmt.join(Location, Notice.location_id == Location.id).where(
+                Location.state == home.state, Location.city == home.city
+            ),
+        )
+
+    state = home.state if home is not None else db.scalar(
+        select(Notice.state).where(own).group_by(Notice.state)
+        .order_by(func.count().desc(), Notice.state).limit(1)
+    )
+    industry = None
+    same_industry: list[RelatedCompanyOut] = []
+    code = canonical.naics_code if canonical is not None else None
+    if state and code and industry_trusted(canonical.enrichment_confidence):
+        subsector = subsector_for_code(code)
+        if not subsector_name(subsector):
+            subsector = None
+        sector = sector_for_code(code)
+        industry = subsector_name(subsector) or SECTOR_NAME.get(sector or "")
+        if industry:
+            peer = aliased(Company)
+            same_industry = _closest_in_time(
+                db, canonical_id, ref,
+                lambda stmt, canon: stmt.join(peer, peer.id == canon).where(
+                    Notice.state == state,
+                    naics_filter(peer.naics_code, sector, subsector),
+                    industry_trusted_clause(peer.enrichment_confidence),
+                ),
+            )
+    return CompanyRelatedOut(
+        place=f"{home.city}, {home.state}" if home is not None else None,
+        nearby=nearby,
+        state=state,
+        industry=industry,
+        same_industry=same_industry,
+    )
+
+
+@router.get("/{company_id}/related", response_model=CompanyRelatedOut)
+def get_company_related(
+    company_id: int,
+    db: Session = Depends(get_db),
+) -> CompanyRelatedOut:
+    """Other employers with layoffs in the same city and the same industry."""
+    company = db.get(Company, company_id)
+    if company is None:
+        raise HTTPException(status_code=404, detail="Company not found")
+    return company_related(db, company)
 
 
 @router.get("/{company_id}/repeat-risk", response_model=RepeatRiskOut)

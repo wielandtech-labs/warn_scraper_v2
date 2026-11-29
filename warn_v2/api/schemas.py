@@ -100,6 +100,29 @@ class MergedMemberOut(BaseModel):
     layoff_total: int
 
 
+class RelatedCompanyOut(BaseModel):
+    """Another employer, with its filings counted inside the shared scope
+    (the city for ``nearby``, the state for ``same_industry``)."""
+
+    company_id: int
+    name: str
+    notice_count: int
+    layoff_total: int
+    last_notice: date | None
+
+
+class CompanyRelatedOut(BaseModel):
+    """Other employers around a company: in the city it filed for most, and in
+    its industry in the same state. Each list holds the ones whose latest
+    filing is closest in time to this company's, so it differs per company."""
+
+    place: str | None  # "Newark, NJ"; None when no filing carries a city
+    nearby: list[RelatedCompanyOut]
+    state: str | None
+    industry: str | None  # NAICS subsector or sector title; None if untrusted
+    same_industry: list[RelatedCompanyOut]
+
+
 class CompanyYearOut(BaseModel):
     year: int
     notice_count: int

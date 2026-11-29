@@ -577,3 +577,223 @@ def test_dataset_json_ld_links_mirrors():
     same_as = _dataset_json_ld()["sameAs"]
     assert "https://huggingface.co/datasets/warn-index/us-warn-layoffs" in same_as
     assert any(u.startswith("https://www.kaggle.com/datasets/warnindex/") for u in same_as)
+
+
+# --- Crawlable list pages ---------------------------------------------------
+
+def _many_notices(db, count):
+    out = []
+    for i in range(count):
+        n = Notice(notice_id=f"list_{i:03d}", state="CA", employer=f"Employer {i:03d}",
+                   notice_date=date(2026, 1, 1), layoff_count=10)
+        db.add(n)
+        out.append(n)
+    db.commit()
+    return out
+
+
+def test_page_from_query_only_honours_a_lone_page_param():
+    from warn_v2.api.seo import page_from_query
+
+    assert page_from_query(b"page=3") == 3
+    assert page_from_query(b"") == 1
+    assert page_from_query(b"page=abc") == 1
+    assert page_from_query(b"page=0") == 1
+    # A filtered or sorted view is not the plain list: keep its canonical unpaginated.
+    assert page_from_query(b"state=CA&page=3") == 1
+    assert page_from_query(b"page=" + b"9" * 400) == 10**6
+
+
+def test_notices_list_is_paginated_with_self_canonical_pages(db):
+    _many_notices(db, 120)  # 3 pages of 50
+
+    first = page_meta_for_path("/notices", db=db)
+    assert first.path == "/notices"
+    body = _root(render_index(_BASE_HTML, first))
+    assert body.count('href="/notices/list_') == 50
+    assert '<a href="/notices?page=2"' in body and '<a href="/notices?page=3"' in body
+
+    second = page_meta_for_path("/notices", db=db, page=2)
+    assert second.path == "/notices?page=2" and "Page 2" in second.title
+    html = render_index(_BASE_HTML, second)
+    assert '<link rel="canonical" href="https://warnindex.com/notices?page=2" />' in html
+    body = _root(html)
+    assert '<a href="/notices"' in body  # page 1 is the bare URL
+    # No row appears on two pages, and together the pages cover every notice.
+    third = _root(render_index(_BASE_HTML, page_meta_for_path("/notices", db=db, page=3)))
+    ids = [re.findall(r'href="/notices/(list_\d+)"', b) for b in (
+        _root(render_index(_BASE_HTML, first)), body, third)]
+    assert [len(x) for x in ids] == [50, 50, 20]
+    assert len({i for page in ids for i in page}) == 120
+
+
+def test_list_page_past_the_end_is_a_404(db):
+    _many_notices(db, 5)
+    meta = page_meta_for_path("/notices", db=db, page=2)
+    assert meta.status == 404 and meta.noindex
+    assert page_meta_for_path("/companies", db=db, page=9).status == 404
+
+
+def test_companies_list_links_companies_largest_first(db):
+    db.add_all([Company(id=60, name="Small Co"), Company(id=61, name="Big Co"),
+                Company(id=62, name="Big Co #2", canonical_company_id=61),
+                Company(id=63, name="No Notices Inc")])
+    a = _notice(db, employer="Small Co", layoff_count=5)
+    b = _notice(db, employer="Big Co", layoff_count=500)
+    c = _notice(db, employer="Big Co #2", layoff_count=40)
+    a.company_id, b.company_id, c.company_id = 60, 61, 62
+    db.commit()
+
+    body = _root(render_index(_BASE_HTML, page_meta_for_path("/companies", db=db)))
+    assert body.index('href="/companies/61"') < body.index('href="/companies/60"')
+    assert "2 notices · 540 workers" in body
+    # Merged duplicates and companies with nothing to show aren't listed.
+    assert 'href="/companies/62"' not in body and 'href="/companies/63"' not in body
+
+
+def test_pager_reaches_any_page_in_three_links():
+    from warn_v2.api.seo import _pager
+
+    def linked(page, last=1930):
+        html = _pager("/notices", page, last)
+        return {int(p) for p in re.findall(r"\?page=(\d+)", html)} | {1}
+
+    assert 1200 in linked(1) and 1230 in linked(1200) and 1234 in linked(1230)
+    assert _pager("/notices", 1, 1) == ""
+
+
+def test_spa_serves_paginated_list_from_query_string(tmp_path, db, monkeypatch):
+    from warn_v2.api import create_app
+    from warn_v2.db import session as session_mod
+
+    _many_notices(db, 60)
+    monkeypatch.setattr(session_mod, "get_session_factory", lambda: lambda: _Unclosed(db))
+    (tmp_path / "index.html").write_text(_BASE_HTML, encoding="utf-8")
+    client = TestClient(create_app(static_dir=tmp_path))
+
+    page2 = client.get("/notices?page=2")
+    assert page2.status_code == 200
+    assert 'href="https://warnindex.com/notices?page=2"' in page2.text
+    assert page2.text.count('href="/notices/list_') == 10
+    assert client.get("/notices?page=3").status_code == 404
+    # A filter keeps the unpaginated canonical.
+    assert 'rel="canonical" href="https://warnindex.com/notices"' in client.get(
+        "/notices?state=CA&page=2").text
+
+
+class _Unclosed:
+    """The test session, minus close(): the SPA handler closes what it opens."""
+
+    def __init__(self, db):
+        self._db = db
+
+    def __getattr__(self, name):
+        return getattr(self._db, name)
+
+    def close(self):
+        pass
+
+
+def test_state_page_links_its_largest_employers(db):
+    db.add(Company(id=70, name="Globex"))
+    n = _notice(db, state="CA", employer="Globex", layoff_count=900)
+    n.company_id = 70
+    db.commit()
+    body = _root(render_index(_BASE_HTML, page_meta_for_path("/states/CA", db=db)))
+    assert '<a href="/companies/70"' in body and "900 workers" in body
+
+
+# --- Company pages: content no other page has -------------------------------
+
+def _at(db, notice, company_id, location):
+    notice.company_id, notice.location_id = company_id, location.id
+
+
+def test_single_notice_company_page_has_more_than_its_notice(db):
+    from warn_v2.db.models import Location
+
+    newark = Location(id=80, city="Newark", state="NJ")
+    db.add(newark)
+    db.add_all([
+        Company(id=81, name="Green Beans Coffee", naics_code="722515",
+                naics_desc="Snack and Nonalcoholic Beverage Bars",
+                website="https://www.greenbeans.example/"),
+        Company(id=82, name="Newark Diner", naics_code="722511"),
+        Company(id=83, name="Newark Steel"),
+        Company(id=84, name="Trenton Cafe", naics_code="722515"),
+        # An unverified industry match must not be presented as a peer.
+        Company(id=85, name="Mislabelled LLC", naics_code="722515",
+                enrichment_confidence=0.6),
+    ])
+    db.flush()
+    trenton = Location(id=86, city="Trenton", state="NJ")
+    db.add(trenton)
+    own = _notice(db, state="NJ", employer="Green Beans Coffee", layoff_count=8,
+                  notice_date=date(2021, 8, 1), closure_category="Closure")
+    _at(db, own, 81, newark)
+    for cid, loc, emp in ((82, newark, "Newark Diner"), (83, newark, "Newark Steel"),
+                          (84, trenton, "Trenton Cafe"), (85, trenton, "Mislabelled LLC")):
+        _at(db, _notice(db, state="NJ", employer=emp, layoff_count=50,
+                        notice_date=date(2021, 9, 1)), cid, loc)
+    db.commit()
+
+    body = _root(render_index(_BASE_HTML, page_meta_for_path("/companies/81", db=db)))
+    assert "has one WARN notice on record, for its site in Newark, NJ" in body
+    assert "site closure" in body
+    assert "Snack and Nonalcoholic Beverage Bars (NAICS 722515)" in body
+    assert 'href="https://www.greenbeans.example/" rel="nofollow noopener"' in body
+    assert ">greenbeans.example</a>" in body
+
+    nearby = body.split("Other employers with WARN notices in Newark, NJ", 1)[1]
+    nearby, industry = nearby.split("Other Food Services and Drinking Places", 1)
+    assert 'href="/companies/82"' in nearby and 'href="/companies/83"' in nearby
+    assert 'href="/companies/84"' not in nearby and 'href="/companies/81"' not in nearby
+    assert "employers with layoffs in New Jersey" in industry
+    assert 'href="/companies/82"' in industry and 'href="/companies/84"' in industry
+    assert 'href="/companies/83"' not in industry and 'href="/companies/85"' not in industry
+
+
+def test_multi_notice_company_page_summarises_years_places_and_largest(db):
+    from warn_v2.db.models import Location
+
+    sf, sea = Location(id=90, city="San Francisco", state="CA"), Location(
+        id=91, city="Seattle", state="WA")
+    db.add_all([sf, sea, Company(id=92, name="Hooli"),
+                Company(id=93, name="Hooli XYZ", canonical_company_id=92)])
+    db.flush()
+    a = _notice(db, state="CA", employer="Hooli", notice_date=date(2024, 3, 1),
+                layoff_count=100)
+    b = _notice(db, state="WA", employer="Hooli XYZ", notice_date=date(2026, 2, 1),
+                layoff_count=700)
+    _at(db, a, 92, sf)
+    _at(db, b, 93, sea)
+    db.commit()
+
+    body = _root(render_index(_BASE_HTML, page_meta_for_path("/companies/92", db=db)))
+    assert ("Hooli has filed 2 WARN notices between 2024 and 2026, for 2 locations "
+            "in 2 states, covering 800 workers in total.") in body
+    assert f'<a href="/notices/{b.notice_id}"' in body and "700 workers in Seattle, WA" in body
+    assert "<li>2024: 1 notice · 100 workers</li>" in body
+    assert body.index('href="/states/WA"') < body.index('href="/states/CA"')  # most workers first
+    assert "Also filed as" in body and "Hooli XYZ" in body
+
+
+def test_related_endpoint_prefers_filings_closest_in_time(api_client, db):
+    from warn_v2.db.models import Location
+
+    city = Location(id=95, city="Reno", state="NV")
+    db.add(city)
+    db.add_all([Company(id=96, name="Subject"), Company(id=97, name="Same Month"),
+                Company(id=98, name="Years Earlier")])
+    db.flush()
+    for cid, emp, when in ((96, "Subject", date(2025, 6, 1)),
+                           (97, "Same Month", date(2025, 6, 20)),
+                           (98, "Years Earlier", date(2012, 1, 1))):
+        _at(db, _notice(db, state="NV", employer=emp, notice_date=when), cid, city)
+    db.commit()
+
+    data = api_client.get("/api/companies/96/related").json()
+    assert data["place"] == "Reno, NV"
+    assert [c["name"] for c in data["nearby"]] == ["Same Month", "Years Earlier"]
+    assert data["industry"] is None and data["same_industry"] == []
+    assert api_client.get("/api/companies/424242/related").status_code == 404
