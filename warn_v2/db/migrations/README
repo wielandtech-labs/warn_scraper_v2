@@ -19,6 +19,20 @@ incident: two PRs branched off the same head, both picked the same next id, and
 head revisions", wedging the deploy. Random ids + `%(rev)s` filenames make that
 impossible.
 
+## Autogenerate proposes dropping indexes the models don't declare
+
+Four indexes exist only in migrations: the three `*_trgm` GIN indexes and
+`ix_notices_is_superseded`. Autogenerate against a real Postgres at head
+therefore adds `op.drop_index(...)` lines for them to every new migration.
+Delete those lines (and their `create_index` twins in `downgrade()`) before
+committing; `20261129_037d3f99f083` is an example of what should be left.
+
+To autogenerate and test a migration without touching prod, run a scratch
+Postgres (`docker run -e POSTGRES_PASSWORD=... -p 127.0.0.1:55432:5432
+postgres:16`), point `DATABASE_URL` at it, `alembic upgrade head`, then
+`alembic revision --autogenerate`. Unlike SQLite, `upgrade head` runs from
+empty there, and `upgrade` / `downgrade -1` exercise the real DDL.
+
 ## Multiple heads (two migrations off the same parent)
 
 If your branch and `main` each added a migration, after rebasing you'll have two
