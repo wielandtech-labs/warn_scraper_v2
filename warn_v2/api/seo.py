@@ -21,6 +21,7 @@ from datetime import date
 from html import escape
 from typing import TYPE_CHECKING, Any
 
+from warn_v2.api.timeline import TTLCache
 from warn_v2.states import state_name
 
 if TYPE_CHECKING:
@@ -716,6 +717,13 @@ def _company_list(rows: list[Any]) -> str:
     return f"<ul {_LIST}>{''.join(items)}</ul>"
 
 
+_ranking_cache: TTLCache[list[tuple]] = TTLCache(max_entries=1)
+
+
+def clear_ranking_cache() -> None:
+    _ranking_cache.clear()
+
+
 def _largest_companies(
     db: Session, limit: int, offset: int = 0, where: Any = None
 ) -> tuple[int, list[Any]]:
@@ -731,18 +739,21 @@ def _largest_companies(
 
     totals = company_totals(where)
     workers = func.coalesce(totals.c.layoff_total, 0)
-    # The total rides along as a window count: one pass over the notices.
     stmt = (
-        select(Company.id, Company.name, func.coalesce(totals.c.notices, 0), workers,
-               func.count().over())
+        select(Company.id, Company.name, func.coalesce(totals.c.notices, 0), workers)
         .join(totals, totals.c.cid == Company.id, isouter=where is None)
         .where(Company.canonical_company_id.is_(None))
         .order_by(workers.desc(), Company.name, Company.id)
-        .offset(offset)
-        .limit(limit)
     )
-    rows = db.execute(stmt).all()
-    return (rows[0][4] if rows else 0), [r[:4] for r in rows]
+    if where is not None:
+        return 0, [tuple(r) for r in db.execute(stmt.offset(offset).limit(limit)).all()]
+    # The unfiltered ranking is the same for all ~900 pages of /companies and
+    # costs a pass over every notice (~140 ms on prod, #494), so it is ranked
+    # once per TTL and each page is a slice of it.
+    ranked = _ranking_cache.get_or_compute(
+        "all", lambda: [tuple(r) for r in db.execute(stmt).all()]
+    )
+    return len(ranked), ranked[offset:offset + limit]
 
 
 def _pager(path: str, page: int, last: int) -> str:

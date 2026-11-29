@@ -824,3 +824,40 @@ def test_related_endpoint_prefers_filings_closest_in_time(api_client, db):
     assert [c["name"] for c in data["nearby"]] == ["Same Month", "Years Earlier"]
     assert data["industry"] is None and data["same_industry"] == []
     assert api_client.get("/api/companies/424242/related").status_code == 404
+
+
+def test_related_scope_and_company_ranking_are_cached_between_requests(api_client, db):
+    from warn_v2.api.routes.companies import clear_related_cache
+    from warn_v2.api.seo import clear_ranking_cache
+    from warn_v2.db.models import Location
+
+    city = Location(id=110, city="Boise", state="ID")
+    db.add_all([city, Company(id=111, name="Subject Co"), Company(id=112, name="Neighbour One")])
+    db.flush()
+    for cid, emp in ((111, "Subject Co"), (112, "Neighbour One")):
+        _at(_notice(db, state="ID", employer=emp), cid, city)
+    db.commit()
+
+    def nearby(cid):
+        return [c["name"] for c in api_client.get(f"/api/companies/{cid}/related").json()["nearby"]]
+
+    def listed():
+        return _root(render_index(_BASE_HTML, page_meta_for_path("/companies", db=db)))
+
+    assert nearby(111) == ["Neighbour One"]
+    assert 'href="/companies/112"' in listed()
+
+    db.add(Company(id=113, name="Late Arrival"))
+    db.flush()
+    _at(_notice(db, state="ID", employer="Late Arrival"), 113, city)
+    db.commit()
+
+    # One city's rows serve every company in it: the neighbour's own request
+    # reuses them (minus itself) and doesn't see the new filing yet.
+    assert nearby(112) == ["Subject Co"]
+    assert 'href="/companies/113"' not in listed()
+
+    clear_related_cache()
+    clear_ranking_cache()
+    assert sorted(nearby(111)) == ["Late Arrival", "Neighbour One"]
+    assert 'href="/companies/113"' in listed()
