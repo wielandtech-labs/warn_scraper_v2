@@ -58,7 +58,8 @@ port back (live `ports` stayed `[]`), and #360's did. After any change to `api-d
 
 ## Cluster access
 
-- `kubectl` / `flux` live in WSL — prefix all commands with `wsl` from PowerShell.
+- `kubectl` / `flux` run natively on the Ubuntu workstation. The default context is
+  read-only (global CLAUDE.md); prefer the `homelab-ro` MCP tools for reads.
 - Credentials: always passed via `secretKeyRef` in pod specs — never decoded in transcript.
 - `DATABASE_URL` secret: name `warn-v2-db`, key `url`.
 - One-off Jobs: use `command: ["uv","run","python","-c"]` for inline python (plain
@@ -81,7 +82,7 @@ otherwise touch).
 
 ## Test suite
 
-Run with: `.venv\Scripts\python.exe -m pytest` from the main checkout root
+Run with: `.venv/bin/python -m pytest` from the main checkout root
 (`uv` is on PATH too; `uv sync` refreshes the venv). All 1900+ tests should
 pass with 0 failures before opening a PR.
 
@@ -92,7 +93,7 @@ Both count: there is no branch protection, so a red `test-slow` won't block a
 merge on its own. Mark a new test `slow` if it takes more than ~1s locally.
 
 From a git worktree (which has no `.venv` of its own): run
-`C:\Users\rapha\workspace\warn_scraper_v2\.venv\Scripts\python.exe -m pytest`
+`~/workspace/warn_scraper_v2/.venv/bin/python -m pytest`
 with the worktree as cwd — `-m` puts the cwd first on `sys.path`, so the
 worktree's `warn_v2` shadows the venv's editable install and the worktree code
 is what actually gets tested (verify once with
@@ -101,15 +102,15 @@ is what actually gets tested (verify once with
 Same trap for one-off scripts: `python some_script.py` puts the *script's*
 directory first on `sys.path`, so `warn_v2` silently resolves to the venv's
 editable install of the main checkout — old code, no error. This isn't only a
-worktree concern: `C:\Users\rapha\workspace\warn_scrapper_v2` (double-p) is a
-**stale second checkout of this same repository**. Its remote reads
+worktree concern: `warn_scrapper_v2` (double-p) was a **stale second checkout
+of this same repository** on the old Windows workstation. Its remote read
 `wielandtech/warn_scraper_v2`, which looks like a separate personal-account
 repo but is just GitHub's post-transfer redirect to
 `wielandtech-labs/warn_scraper_v2` — same repository id, one repo. Nothing
 fetches that checkout, so it drifts: seen 2026-07-21, 11 days / dozens of
 commits stale, which silently reproduced a phantom MA parser "break" already
 fixed on main. Never run a script as
-`python path\to\script.py` against the sibling venv; use
+`python path/to/script.py` against the sibling venv; use
 `python -c "..."` (cwd is `sys.path[0]` for `-c`) or `python -m` with this
 repo as cwd, and verify once with
 `python -c "import warn_v2; print(warn_v2.__file__)"` before trusting results.
