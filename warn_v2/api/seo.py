@@ -111,6 +111,11 @@ _CONTENT_PAGES: dict[str, tuple[str, str]] = {
         "API or bulk CSV and JSON downloads. Historical Worker Adjustment and "
         "Retraining Notification records.",
     ),
+    "/privacy": (
+        "Privacy Policy — WARN Index",
+        "How WARN Index collects, uses, and protects your information. No "
+        "third-party tracking, no ads, no sale of personal data.",
+    ),
 }
 
 

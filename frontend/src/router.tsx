@@ -29,6 +29,7 @@ import { DonatePage } from "./routes/content/donate";
 import { ApiDocsPage } from "./routes/content/api-docs";
 import { SocialPage } from "./routes/content/social";
 import { TermsPage } from "./routes/content/terms";
+import { PrivacyPage } from "./routes/content/privacy";
 import { LoginPage } from "./routes/login";
 import { SignupPage } from "./routes/signup";
 import { AccountPage } from "./routes/account";
@@ -384,6 +385,12 @@ const termsRoute = createRoute({
   component: TermsPage,
 });
 
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/privacy",
+  component: PrivacyPage,
+});
+
 const socialRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/social",
@@ -455,6 +462,7 @@ const routeTree = rootRoute.addChildren([
   donateRoute,
   apiDocsRoute,
   termsRoute,
+  privacyRoute,
   socialRoute,
   loginRoute,
   signupRoute,
