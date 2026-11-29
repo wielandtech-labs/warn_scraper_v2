@@ -17,6 +17,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    desc,
     func,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -233,6 +234,16 @@ class Notice(Base):
 
     __table_args__ = (
         Index("ix_notices_state_notice_date", "state", "notice_date"),
+        # The notice list's default order (routes/notices.py and the
+        # server-rendered /notices pages), so a page is an index range, not a
+        # sort of the whole table. Postgres only: SQLite has no NULLS LAST in
+        # an index, and the test database is tiny.
+        Index(
+            "ix_notices_newest_first",
+            desc("notice_date").nulls_last(),
+            desc("scraped_at"),
+            "notice_id",
+        ).ddl_if(dialect="postgresql"),
     )
 
 

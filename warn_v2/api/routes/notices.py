@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from warn_v2.api.deps import PaginationParams, ViewerSchemas, get_db
 from warn_v2.api.filters import apply_notice_filters
@@ -75,9 +75,13 @@ def list_notices(
         raise HTTPException(status_code=422, detail="sort_by=scraped_at requires a state filter")
     col = _SORT_COLUMNS.get(sort_by or "notice_date", Notice.notice_date)
     order_expr = col.asc().nullslast() if sort_dir == "asc" else col.desc().nullslast()
+    # selectinload, not joinedload: a join under OFFSET is run for every
+    # skipped row too (75k company and location lookups on a deep page, most of
+    # that page's time), where two extra queries fetch only the 50 shown. The
+    # default order is served by ix_notices_newest_first (#496).
     stmt = (
         select(Notice)
-        .options(joinedload(Notice.company), joinedload(Notice.location))
+        .options(selectinload(Notice.company), selectinload(Notice.location))
         .where(Notice.is_superseded.is_(False))
         .order_by(order_expr, Notice.scraped_at.desc(), Notice.notice_id)
     )
