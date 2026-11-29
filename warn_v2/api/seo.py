@@ -13,6 +13,7 @@ This module is pure (no FastAPI imports) so it's trivially unit-testable.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from dataclasses import dataclass
@@ -24,6 +25,8 @@ from warn_v2.states import state_name
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
+
+logger = logging.getLogger(__name__)
 
 DEFAULT_TITLE = "WARN Index — Free US WARN Layoff Tracker & Database"
 DEFAULT_DESCRIPTION = (
@@ -418,19 +421,36 @@ def _breadcrumb_json_ld(crumbs: list[tuple[str, str]]) -> dict[str, Any]:
     }
 
 
-def page_from_query(query_string: bytes) -> int:
-    """The list page a request asks for: N for exactly ``?page=N``, else 1.
+# Default sort of each paginated list in the SPA (frontend/src/router.tsx),
+# and the search params that turn it into some other view.
+_LIST_DEFAULT_SORT = {"/notices": "notice_date", "/companies": "layoff_total"}
+_LIST_VIEW_PARAMS = frozenset({
+    "state", "employer", "closure_category", "industry", "subsector", "min_layoffs",
+    "after", "before", "view", "enriched", "unique_id",
+})
 
-    Any other parameter (a filter, a sort) makes the view something other than
-    the plain paginated list, so it stays on the unpaginated canonical."""
+
+def page_from_query(path: str, query_string: bytes) -> int:
+    """The page of a paginated list a request asks for, else 1.
+
+    A filter or a non-default sort makes the view something other than the
+    plain list, so it stays on the unpaginated canonical. Anything else in
+    the query (a tracking parameter) doesn't change what is shown."""
     from urllib.parse import parse_qs
 
+    default_sort = _LIST_DEFAULT_SORT.get(path.rstrip("/"))
+    if default_sort is None:
+        return 1
     params = parse_qs(query_string.decode("latin-1"))
-    if set(params) != {"page"}:
+    if (
+        _LIST_VIEW_PARAMS & set(params)
+        or params.get("sort_by", [default_sort]) != [default_sort]
+        or params.get("sort_dir", ["desc"]) != ["desc"]
+    ):
         return 1
     try:
         # Capped so a huge number becomes an out-of-range page, not a DB error.
-        return min(max(1, int(params["page"][0])), 10**6)
+        return min(max(1, int(params.get("page", ["1"])[0])), 10**6)
     except ValueError:
         return 1
 
@@ -687,6 +707,8 @@ def _company_list(rows: list[Any]) -> str:
     """``rows``: (company id, name, notices, workers[, latest notice date])."""
     items = []
     for cid, name, notices, workers, *rest in rows:
+        if not notices:
+            continue  # nothing to show: its page is noindexed
         text = _counts(notices, workers)
         if rest and rest[0]:
             text += f" · latest {_fmt_day(rest[0])}"
@@ -694,44 +716,33 @@ def _company_list(rows: list[Any]) -> str:
     return f"<ul {_LIST}>{''.join(items)}</ul>"
 
 
-def _company_totals(where: Any = None) -> Any:
-    """Subquery: notices and workers per logical company (merged duplicates
-    rolled up to their canonical), over visible notices matching ``where``."""
+def _largest_companies(
+    db: Session, limit: int, offset: int = 0, where: Any = None
+) -> tuple[int, list[Any]]:
+    """One page of canonical companies, most workers affected first, and how
+    many there are in all. The companies API's default order
+    (routes/companies.py), so the list matches what the SPA shows. Unfiltered,
+    that includes companies with no visible notice, at the very end; ``where``
+    (a notice filter) keeps only companies with a matching notice."""
     from sqlalchemy import func, select
-    from sqlalchemy.orm import aliased
 
-    from warn_v2.db.models import Company, Notice
-
-    member = aliased(Company)
-    canon = func.coalesce(member.canonical_company_id, member.id)
-    stmt = (
-        select(
-            canon.label("cid"),
-            func.count(Notice.notice_id).label("notices"),
-            func.coalesce(func.sum(Notice.layoff_count), 0).label("workers"),
-        )
-        .select_from(Notice)
-        .join(member, member.id == Notice.company_id)
-        .where(Notice.is_superseded.is_(False))
-        .group_by(canon)
-    )
-    if where is not None:
-        stmt = stmt.where(where)
-    return stmt.subquery()
-
-
-def _largest_companies(db: Session, totals: Any, limit: int, offset: int = 0) -> list[Any]:
-    from sqlalchemy import select
-
+    from warn_v2.api.routes.companies import company_totals
     from warn_v2.db.models import Company
 
-    return list(db.execute(
-        select(Company.id, Company.name, totals.c.notices, totals.c.workers)
-        .join(totals, totals.c.cid == Company.id)
-        .order_by(totals.c.workers.desc(), Company.name, Company.id)
+    totals = company_totals(where)
+    workers = func.coalesce(totals.c.layoff_total, 0)
+    # The total rides along as a window count: one pass over the notices.
+    stmt = (
+        select(Company.id, Company.name, func.coalesce(totals.c.notices, 0), workers,
+               func.count().over())
+        .join(totals, totals.c.cid == Company.id, isouter=where is None)
+        .where(Company.canonical_company_id.is_(None))
+        .order_by(workers.desc(), Company.name, Company.id)
         .offset(offset)
         .limit(limit)
-    ).all())
+    )
+    rows = db.execute(stmt).all()
+    return (rows[0][4] if rows else 0), [r[:4] for r in rows]
 
 
 def _pager(path: str, page: int, last: int) -> str:
@@ -773,11 +784,7 @@ def _notices_page(db: Session, page: int) -> tuple[int, str]:
 
 
 def _companies_page(db: Session, page: int) -> tuple[int, str]:
-    from sqlalchemy import func, select
-
-    totals = _company_totals()
-    total = db.scalar(select(func.count()).select_from(totals)) or 0
-    rows = _largest_companies(db, totals, _PAGE_SIZE, (page - 1) * _PAGE_SIZE)
+    total, rows = _largest_companies(db, _PAGE_SIZE, (page - 1) * _PAGE_SIZE)
     return total, f"<h2 {_H2}>Employers by workers affected</h2>" + _company_list(rows)
 
 
@@ -795,6 +802,7 @@ def _list_meta(path: str, page: int, db: Session | None) -> PageMeta:
         try:
             total, body = _LIST_PAGES[path](db, page)
         except Exception:
+            logger.exception("list page %s?page=%s failed", path, page)
             body = None
         else:
             last = -(-total // _PAGE_SIZE)
@@ -810,6 +818,8 @@ def _list_meta(path: str, page: int, db: Session | None) -> PageMeta:
         path if page == 1 else f"{path}?page={page}",
         json_ld=_breadcrumb_json_ld([("Home", "/"), (name, path)]),
         fallback_html=body,
+        # Without its rows a later page can't be told from one past the end.
+        noindex=page > 1 and body is None,
     )
 
 
@@ -868,9 +878,7 @@ def _state_body(code: str, name: str, db: Session | None) -> str | None:
     try:
         from warn_v2.db.models import Notice
 
-        employers = _largest_companies(
-            db, _company_totals(Notice.state == code), _STATE_EMPLOYERS
-        )
+        _, employers = _largest_companies(db, _STATE_EMPLOYERS, where=Notice.state == code)
     except Exception:
         employers = []
     if employers:
@@ -1087,7 +1095,8 @@ def _company_body(db: Session, canon: Any, name: str) -> str | None:
         body += f"<h2 {_H2}>Companies in the same corporate family</h2>" + _company_list(
             [(m.company_id, m.name, m.notice_count, m.layoff_total) for m in family]
         )
-    aliases = list_company_members(canon.id, db)
+    # Minus this page's own name: a merged duplicate is one of the aliases.
+    aliases = [m for m in list_company_members(canon.id, db) if m.name != name]
     if aliases:
         body += f"<h2 {_H2}>Also filed as</h2><p>" + escape(
             " · ".join(m.name for m in aliases[:_COMPANY_SITES])
@@ -1178,6 +1187,7 @@ def _safe(render: Any, *args: Any) -> str | None:
     try:
         return render(*args)
     except Exception:
+        logger.exception("SEO body %s failed", getattr(render, "__name__", render))
         return None
 
 

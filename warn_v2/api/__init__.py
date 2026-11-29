@@ -194,7 +194,7 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
 
                 try:
                     meta = page_meta_for_path(
-                        path, db=db, page=page_from_query(scope.get("query_string", b""))
+                        path, db=db, page=page_from_query(path, scope.get("query_string", b""))
                     )
                 finally:
                     if db is not None:

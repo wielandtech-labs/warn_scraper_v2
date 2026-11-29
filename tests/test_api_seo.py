@@ -592,16 +592,25 @@ def _many_notices(db, count):
     return out
 
 
-def test_page_from_query_only_honours_a_lone_page_param():
+def test_page_from_query_ignores_filtered_and_sorted_views():
     from warn_v2.api.seo import page_from_query
 
-    assert page_from_query(b"page=3") == 3
-    assert page_from_query(b"") == 1
-    assert page_from_query(b"page=abc") == 1
-    assert page_from_query(b"page=0") == 1
-    # A filtered or sorted view is not the plain list: keep its canonical unpaginated.
-    assert page_from_query(b"state=CA&page=3") == 1
-    assert page_from_query(b"page=" + b"9" * 400) == 10**6
+    assert page_from_query("/notices", b"page=3") == 3
+    assert page_from_query("/notices/", b"page=3") == 3
+    assert page_from_query("/notices", b"") == 1
+    assert page_from_query("/notices", b"page=abc") == 1
+    assert page_from_query("/notices", b"page=0") == 1
+    assert page_from_query("/notices", b"page=" + b"9" * 400) == 10**6
+    # A tracking parameter, or the SPA spelling out its default sort, changes nothing.
+    assert page_from_query("/notices", b"page=3&utm_source=x") == 3
+    assert page_from_query("/notices", b"page=3&sort_by=notice_date&sort_dir=desc") == 3
+    assert page_from_query("/companies", b"page=3&sort_by=layoff_total") == 3
+    # A filtered or re-sorted view is not the plain list.
+    assert page_from_query("/notices", b"state=CA&page=3") == 1
+    assert page_from_query("/notices", b"page=3&sort_dir=asc") == 1
+    assert page_from_query("/companies", b"page=3&sort_by=name") == 1
+    # Only the two lists paginate.
+    assert page_from_query("/states/CA", b"page=3") == 1
 
 
 def test_notices_list_is_paginated_with_self_canonical_pages(db):
@@ -649,6 +658,24 @@ def test_companies_list_links_companies_largest_first(db):
     assert "2 notices · 540 workers" in body
     # Merged duplicates and companies with nothing to show aren't listed.
     assert 'href="/companies/62"' not in body and 'href="/companies/63"' not in body
+
+
+def test_list_page_without_its_rows_is_not_indexable():
+    # No DB: page 1 keeps its canonical, a later page can't be verified.
+    assert not page_meta_for_path("/notices").noindex
+    assert page_meta_for_path("/notices", page=7).noindex
+
+
+def test_merged_duplicate_page_does_not_list_itself_as_an_alias(db):
+    db.add_all([Company(id=64, name="Initech"),
+                Company(id=65, name="LLC Initech", canonical_company_id=64),
+                Company(id=66, name="Store 12 Initech", canonical_company_id=64)])
+    for cid, emp in ((64, "Initech"), (65, "LLC Initech"), (66, "Store 12 Initech")):
+        _notice(db, employer=emp).company_id = cid
+    db.commit()
+    body = _root(render_index(_BASE_HTML, page_meta_for_path("/companies/65", db=db)))
+    aliases = body.split("Also filed as", 1)[1].split("</p>", 1)[0]
+    assert "Store 12 Initech" in aliases and "LLC Initech" not in aliases
 
 
 def test_pager_reaches_any_page_in_three_links():
@@ -705,7 +732,7 @@ def test_state_page_links_its_largest_employers(db):
 
 # --- Company pages: content no other page has -------------------------------
 
-def _at(db, notice, company_id, location):
+def _at(notice, company_id, location):
     notice.company_id, notice.location_id = company_id, location.id
 
 
@@ -730,10 +757,10 @@ def test_single_notice_company_page_has_more_than_its_notice(db):
     db.add(trenton)
     own = _notice(db, state="NJ", employer="Green Beans Coffee", layoff_count=8,
                   notice_date=date(2021, 8, 1), closure_category="Closure")
-    _at(db, own, 81, newark)
+    _at(own, 81, newark)
     for cid, loc, emp in ((82, newark, "Newark Diner"), (83, newark, "Newark Steel"),
                           (84, trenton, "Trenton Cafe"), (85, trenton, "Mislabelled LLC")):
-        _at(db, _notice(db, state="NJ", employer=emp, layoff_count=50,
+        _at(_notice(db, state="NJ", employer=emp, layoff_count=50,
                         notice_date=date(2021, 9, 1)), cid, loc)
     db.commit()
 
@@ -765,8 +792,8 @@ def test_multi_notice_company_page_summarises_years_places_and_largest(db):
                 layoff_count=100)
     b = _notice(db, state="WA", employer="Hooli XYZ", notice_date=date(2026, 2, 1),
                 layoff_count=700)
-    _at(db, a, 92, sf)
-    _at(db, b, 93, sea)
+    _at(a, 92, sf)
+    _at(b, 93, sea)
     db.commit()
 
     body = _root(render_index(_BASE_HTML, page_meta_for_path("/companies/92", db=db)))
@@ -789,7 +816,7 @@ def test_related_endpoint_prefers_filings_closest_in_time(api_client, db):
     for cid, emp, when in ((96, "Subject", date(2025, 6, 1)),
                            (97, "Same Month", date(2025, 6, 20)),
                            (98, "Years Earlier", date(2012, 1, 1))):
-        _at(db, _notice(db, state="NV", employer=emp, notice_date=when), cid, city)
+        _at(_notice(db, state="NV", employer=emp, notice_date=when), cid, city)
     db.commit()
 
     data = api_client.get("/api/companies/96/related").json()

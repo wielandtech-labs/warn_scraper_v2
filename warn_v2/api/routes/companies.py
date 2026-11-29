@@ -30,6 +30,29 @@ from warn_v2.ml.serve import RepeatRiskOut, company_risk, public_enabled
 
 router = APIRouter(prefix="/companies", tags=["companies"])
 
+def company_totals(where=None):
+    """Subquery: visible notices (``notices``) and workers (``layoff_total``)
+    per logical company ``cid``, merged duplicates rolled up to their canonical
+    via coalesce(canonical_company_id, id). Shared with the server-rendered
+    list pages (warn_v2.api.seo) so both rank companies the same way."""
+    member = aliased(Company)
+    canon_id = func.coalesce(member.canonical_company_id, member.id)
+    stmt = (
+        select(
+            canon_id.label("cid"),
+            func.count(Notice.notice_id).label("notices"),
+            func.coalesce(func.sum(Notice.layoff_count), 0).label("layoff_total"),
+        )
+        .select_from(Notice)
+        .join(member, member.id == Notice.company_id)
+        .where(Notice.is_superseded.is_(False))
+        .group_by(canon_id)
+    )
+    if where is not None:
+        stmt = stmt.where(where)
+    return stmt.subquery()
+
+
 _SORT_COLUMNS = {
     "name": Company.name,
     "enriched_at": Company.enriched_at,
@@ -68,19 +91,7 @@ def list_companies(
     # (same semantics as the family endpoint and top-employers). One grouped
     # subquery joined in — merged dupes therefore show 0 under include_merged
     # (their notices roll to the canonical).
-    member = aliased(Company)
-    canon_id = func.coalesce(member.canonical_company_id, member.id)
-    totals_sq = (
-        select(
-            canon_id.label("cid"),
-            func.coalesce(func.sum(Notice.layoff_count), 0).label("layoff_total"),
-        )
-        .select_from(Notice)
-        .join(member, member.id == Notice.company_id)
-        .where(Notice.is_superseded.is_(False))
-        .group_by(canon_id)
-        .subquery()
-    )
+    totals_sq = company_totals()
     layoff_total = func.coalesce(totals_sq.c.layoff_total, 0)
 
     col = (
@@ -298,8 +309,12 @@ def company_related(db: Session, company: Company) -> CompanyRelatedOut:
     if home is not None:
         nearby = _closest_in_time(
             db, canonical_id, ref,
+            # Notice.state repeats the location's state so the planner can use
+            # the (state, notice_date) index; notices.location_id has none.
             lambda stmt, _canon: stmt.join(Location, Notice.location_id == Location.id).where(
-                Location.state == home.state, Location.city == home.city
+                Notice.state == home.state,
+                Location.state == home.state,
+                Location.city == home.city,
             ),
         )
 
