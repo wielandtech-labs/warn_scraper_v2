@@ -19,6 +19,7 @@ from sqlalchemy import (
     UniqueConstraint,
     desc,
     func,
+    text,
 )
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -117,6 +118,16 @@ class Company(Base):
     # stable id for the global ultimate (from its profile href) — exact,
     # free sibling-grouping key shared by all subsidiaries of one parent.
     parent_group_key: Mapped[str | None] = mapped_column(String(512), index=True)
+
+    __table_args__ = (
+        # The industry filters (warn_v2.companies.naics.naics_filter) compare
+        # these prefixes. Besides the lookup, an expression index makes ANALYZE
+        # keep statistics on the prefix: without them Postgres assumes every
+        # industry matches the same ~0.5% of companies, and for a rare one walks
+        # the whole notice list looking for 50 rows that aren't there (#499).
+        Index("ix_companies_naics_subsector", text("substr(naics_code, 1, 3)")),
+        Index("ix_companies_naics_sector", text("substr(naics_code, 1, 2)")),
+    )
 
 
 class CompanyMergeOverride(Base):
