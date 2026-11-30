@@ -30,6 +30,23 @@ def _rate_limiting_off(monkeypatch: pytest.MonkeyPatch):
 
 
 @pytest.fixture(autouse=True)
+def _fresh_abuse_limiters():
+    """The login and mail limiters are module state too, keyed on addresses
+    that many tests reuse; empty them for every test. (They ignore ENABLED.)"""
+    from warn_v2.api import ratelimit
+    from warn_v2.api.routes import auth as auth_routes
+
+    for limiter in (
+        ratelimit.mail_ip_limiter,
+        ratelimit._recipient_cooldown,
+        ratelimit._recipient_daily,
+        auth_routes._login_email_limiter,
+        auth_routes._login_ip_limiter,
+    ):
+        limiter.reset()
+
+
+@pytest.fixture(autouse=True)
 def _fresh_timeline_cache(monkeypatch: pytest.MonkeyPatch):
     """The /timelapse caches are module-level, so a body cached by one test
     would answer the next test's identical query from a different DB. Also

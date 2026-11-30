@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from warn_v2 import auth
 from warn_v2.api.deps import get_current_user, get_db
 from warn_v2.api.pages import page as _page
-from warn_v2.api.ratelimit import SlidingWindowLimiter
+from warn_v2.api.ratelimit import SlidingWindowLimiter, guard_mail_endpoint, may_mail, throttle
 from warn_v2.api.seo import site_base_url
 from warn_v2.db.models import User, UserSession
 from warn_v2.notifications.email import EmailNotConfigured, send_email
@@ -29,10 +29,13 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-# Signup and forgot-password send email on anonymous input — keep them on a
-# tight per-IP budget, independent of the general API limiter.
-_EMAIL_ENDPOINT_LIMIT = 5  # per hour per IP
-_email_limiter = SlidingWindowLimiter(window=3600)
+# Login: a tight per-address limit stops password guessing (and argon2 CPU
+# burn) on one account; the per-IP limit is a loose backstop because public
+# traffic currently shares one client IP (see the notes in ratelimit.py).
+LOGIN_EMAIL_LIMIT = int(os.getenv("RATE_LOGIN_EMAIL_PER_15MIN", "5"))
+LOGIN_IP_LIMIT = int(os.getenv("RATE_LOGIN_IP_PER_MIN", "60"))
+_login_email_limiter = SlidingWindowLimiter(window=900)
+_login_ip_limiter = SlidingWindowLimiter(window=60)
 
 
 def _signup_enabled() -> bool:
@@ -42,14 +45,10 @@ def _signup_enabled() -> bool:
 def _guard_email_endpoint(request: Request) -> None:
     if not _signup_enabled():
         raise HTTPException(status_code=503, detail="Signup is not enabled")
-    ip = request.client.host if request.client else "unknown"
-    allowed, _, retry_after = _email_limiter.hit(f"signup:{ip}", _EMAIL_ENDPOINT_LIMIT)
-    if not allowed:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many attempts; try again later.",
-            headers={"Retry-After": str(int(retry_after) + 1)},
-        )
+    # Signup and forgot-password send email on anonymous input. The per-IP
+    # limit is a backstop. Signup mails an address at most once (a second
+    # signup finds the account); may_mail() caps reset mail per address.
+    guard_mail_endpoint(request, "auth")
 
 
 class LoginIn(BaseModel):
@@ -72,8 +71,18 @@ def _cookie_secure() -> bool:
 
 
 @router.post("/login")
-def login(body: LoginIn, response: Response, db: Session = Depends(get_db)) -> MeOut:
+def login(
+    body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)
+) -> MeOut:
+    # Before authenticate(), so a throttled attempt costs no argon2 hash. A
+    # successful login clears the address's count, so only failures add up.
+    email = body.email.strip().lower()
+    ip = request.client.host if request.client else "unknown"
+    throttle(_login_ip_limiter, ip, LOGIN_IP_LIMIT)
+    throttle(_login_email_limiter, email, LOGIN_EMAIL_LIMIT)
     result = auth.authenticate(db, body.email, body.password)
+    if result is not None:
+        _login_email_limiter.reset(email)
     if result is None:
         # Same message for unknown email and wrong password — no enumeration.
         raise HTTPException(status_code=401, detail="Invalid email or password")
@@ -209,7 +218,7 @@ def forgot_password(
     _guard_email_endpoint(request)
     email = body.email.strip().lower()
     user = db.scalar(select(User).where(User.email == email))
-    if user is None:
+    if user is None or not may_mail(email, "reset"):
         return {"status": "pending", "message": _RESET_MSG}  # no enumeration
 
     token = auth.issue_token(db, user, "reset")

@@ -87,6 +87,14 @@ class SlidingWindowLimiter:
             window.append(now)  # rejected requests don't extend the window
             return True, limit - len(window), 0.0
 
+    def reset(self, ident: str | None = None) -> None:
+        """Forget one identity's hits, or every identity's when ``ident`` is None."""
+        with self._lock:
+            if ident is None:
+                self._hits.clear()
+            else:
+                self._hits.pop(ident, None)
+
     def _prune(self, now: float) -> None:
         cutoff = now - self._window
         for ident in list(self._hits):
@@ -178,3 +186,80 @@ def enforce_limits(
                 detail="Daily quota exceeded — see /api/usage for your limits.",
                 headers={"Retry-After": "3600"},
             )
+
+
+# ---------------------------------------------------------------------------
+# Abuse limits for the auth and mail-sending endpoints
+# ---------------------------------------------------------------------------
+# Same in-process caveat as the burst limiter: one pod, one uvicorn worker, so
+# these hold today; they reset on restart and would multiply by the replica
+# count if the API ever scales out.
+#
+# Per-IP limits here are deliberately loose backstops. Until the droplet passes
+# real client addresses through (w_homelab#1345) every public request shares one
+# IP, so a per-IP limit is site-wide; and because uvicorn trusts every
+# X-Forwarded-For hop (see `warn-v2 serve`), a client can also split its own
+# buckets. The tight limits are keyed on the email address instead.
+
+
+def throttle(limiter: SlidingWindowLimiter, ident: str, limit: int) -> None:
+    """Count a hit for ``ident``; raise 429 with Retry-After once over ``limit``."""
+    allowed, _, retry_after = limiter.hit(ident, limit)
+    if not allowed:
+        RATE_LIMITED_TOTAL.labels(tier="abuse").inc()
+        raise HTTPException(
+            status_code=429,
+            detail="Too many attempts; try again later.",
+            headers={"Retry-After": str(int(retry_after) + 1)},
+        )
+
+
+# Anonymous-triggered mail (signup, password reset, alert confirmation and
+# management links): per-IP backstop on the endpoints...
+MAIL_IP_LIMIT = int(os.getenv("RATE_MAIL_IP_PER_10MIN", "30"))
+mail_ip_limiter = SlidingWindowLimiter(window=600)
+
+
+def guard_mail_endpoint(request: Request, scope: str) -> None:
+    """Per-IP backstop for an endpoint that emails an address a stranger typed.
+
+    ``scope`` gives each endpoint group its own bucket, so spam on alert signup
+    can't also block password resets.
+    """
+    throttle(mail_ip_limiter, f"{scope}:{_client_ip(request)}", MAIL_IP_LIMIT)
+
+
+# ...and a per-recipient budget on the mail itself. A repeat of the same mail
+# within the cooldown is skipped, and no address gets more than
+# RECIPIENT_DAILY_LIMIT mails of one kind per day. Budgets are per kind so a
+# stranger who floods an address with alert signups can't also use up its
+# password-reset or verification mail.
+RECIPIENT_COOLDOWN_SECONDS = 300
+RECIPIENT_DAILY_LIMIT = int(os.getenv("RATE_MAIL_RECIPIENT_PER_DAY", "10"))
+_recipient_cooldown = SlidingWindowLimiter(window=RECIPIENT_COOLDOWN_SECONDS)
+_recipient_daily = SlidingWindowLimiter(window=86400)
+
+MAIL_SUPPRESSED_TOTAL = Counter(
+    "warn_api_mail_suppressed_total",
+    "Anonymous-triggered emails skipped by the per-recipient budget",
+    ["purpose"],
+)
+
+
+def may_mail(recipient: str, purpose: str) -> bool:
+    """Record and allow one mail to ``recipient``, or return False to skip it.
+
+    ``purpose`` names the repeatable message (``reset``, ``manage-link``,
+    ``confirm:<alert id>``): the cooldown stops repeats of that exact mail, and
+    the daily cap counts every mail of its kind (the part before ``:``).
+    Anonymous callers skip the send but keep their normal response, so the
+    budget can't reveal whether an address has an account or alerts.
+    """
+    kind = purpose.split(":")[0]
+    ok = (
+        _recipient_cooldown.hit(f"{purpose}:{recipient}", 1)[0]
+        and _recipient_daily.hit(f"{kind}:{recipient}", RECIPIENT_DAILY_LIMIT)[0]
+    )
+    if not ok:
+        MAIL_SUPPRESSED_TOTAL.labels(purpose=kind).inc()
+    return ok

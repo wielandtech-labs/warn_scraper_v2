@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from warn_v2 import auth
+from warn_v2.api import ratelimit
 from warn_v2.api.routes import auth as auth_routes
 from warn_v2.db.models import AuthToken, User, UserSession
 
@@ -31,11 +32,6 @@ def api_client(db, monkeypatch, sent):
     from warn_v2.api.deps import get_db
 
     monkeypatch.setenv("SIGNUP_ENABLED", "1")
-    # Fresh per-test limiter: the signup limiter is module state keyed on the
-    # shared TestClient IP.
-    monkeypatch.setattr(
-        auth_routes, "_email_limiter", auth_routes.SlidingWindowLimiter(window=3600)
-    )
 
     def _override():
         yield db
@@ -124,7 +120,7 @@ def test_signup_disabled_by_default(api_client, db, monkeypatch):
 
 
 def test_signup_ip_rate_limit(api_client, db, sent):
-    for i in range(auth_routes._EMAIL_ENDPOINT_LIMIT):
+    for i in range(ratelimit.MAIL_IP_LIMIT):
         assert api_client.post(
             "/api/auth/signup", json={"email": f"u{i}@example.com", "password": PASSWORD}
         ).status_code == 200
