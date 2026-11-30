@@ -32,6 +32,9 @@ export default defineConfig({
   build: {
     outDir: "dist",
     sourcemap: true,
+    // Vite 7+ defaults to 'baseline-widely-available' (Chrome 107, Safari 16);
+    // keep Vite 5's browser reach for the public site.
+    target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
     // Increase chunk size warning threshold: the map chunk carries MapLibre GL
     // (~1.1 MB minified), lazy-loaded with the routes that show a map.
     chunkSizeWarningLimit: 1200,
