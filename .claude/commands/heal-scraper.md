@@ -27,8 +27,8 @@ style. **Never merge** a PR: merging `main` is a production deploy.
 # Work from the repo/worktree root. The scraper deps live in the main checkout's
 # venv (project CLAUDE.md): use its python with the worktree as cwd so the
 # worktree's warn_v2 shadows the venv's editable install.
-PY="C:/Users/rapha/workspace/warn_scraper_v2/.venv/Scripts/python.exe"
-# gh auth: GH_TOKEN is preset in Bash by a SessionStart hook (global CLAUDE.md).
+PY="$(git rev-parse --path-format=absolute --git-common-dir)/../.venv/bin/python"
+# gh auth: gh's stored login, or GH_TOKEN where the task runner sets one.
 ```
 
 ## Targets
@@ -167,9 +167,8 @@ snapshot the same way (swap `s.fetch()` for `open(snapshot,'rb').read()`).
 "$PY" -m pytest -q                        # then the full suite
 ```
 
-Both must be green. (Some pandas-touching tests can fail locally under Windows
-Smart App Control — see README; if so, lean on the GitHub Actions run, but a
-broken *scraper* test is on you.)
+Both must be green. (If an unrelated test fails only locally, lean on the GitHub
+Actions run, but a broken *scraper* test is on you.)
 
 ### 5. Open a PR (never merge)
 
@@ -203,27 +202,16 @@ a short roll-up.
 ### Unattended local scheduled task
 
 The op needs only the local venv, `git`, and `gh` — no cluster access (it
-reproduces live). Run it headless on the dev machine shortly after the nightly
-prod scrape (`17 7 * * *`). Windows Task Scheduler example (daily 08:30):
+reproduces live). On the Ubuntu admin workstation it runs headless as the
+`daily-heal-scraper` scheduled task, shortly after the nightly prod scrape
+(`17 7 * * *`): a user systemd timer runs `claude-task daily-heal-scraper`
+(`claude -p` with that task's own `ALLOWED_TOOLS` allowlist, never
+`--dangerously-skip-permissions`) as the unprivileged `claude-agent` user, from
+its own clone, with a write token for this repo in `GH_TOKEN`. The runner and its
+config are described in the workstation's global CLAUDE.md.
 
-```powershell
-$claude = (Get-Command claude).Source
-$action = New-ScheduledTaskAction -Execute $claude `
-  -Argument '-p "/heal-scraper" --dangerously-skip-permissions' `
-  -WorkingDirectory 'C:\Users\rapha\workspace\warn_scraper_v2'
-$trigger = New-ScheduledTaskTrigger -Daily -At 8:30am
-Register-ScheduledTask -TaskName 'warn-heal-scraper' -Action $action -Trigger $trigger
-```
-
-**Why `--dangerously-skip-permissions` (auto mode).** In headless `-p` mode the
-first un-allowlisted tool call aborts the whole run (no one to answer a prompt);
-`--permission-mode acceptEdits` clears file edits but **not** the venv-python /
-`git` / `gh` Bash this op runs, so it would abort at the first such step. For a
-trusted task that only opens draft PRs (never merges), bypassing prompts is safe —
-the "never merge" rule is what bounds it. Don't pair this flag with anything that
-merges.
-
-Output is draft PRs for human review — nothing deploys until you merge. Validate
-the headless `claude -p "/heal-scraper"` invocation once interactively before
-trusting the scheduled run; confirm `gh` auth resolves non-interactively in that
-context (`GH_TOKEN` from the SessionStart hook).
+In headless `-p` mode the first un-allowlisted tool call is denied, not prompted,
+so a new step that needs another command shows up as a permission denial in the
+run's result: widen that task's allowlist narrowly rather than bypassing
+permissions. Output is draft PRs for human review — nothing deploys until you
+merge.

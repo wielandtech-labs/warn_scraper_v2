@@ -11,7 +11,7 @@ tried that" finding.
 Run ruff before committing or pushing to avoid CI failures:
 
 ```bash
-.venv\Scripts\ruff check --fix .
+.venv/bin/ruff check --fix .
 ```
 
 Common violations to watch for: unused imports (`F401`), unsorted inline import
@@ -42,7 +42,7 @@ the latest `main`:
 ```bash
 git fetch origin main
 # rebase/merge main in, then:
-DATABASE_URL=sqlite:///./_scratch.db .venv\Scripts\python -m alembic heads   # expect ONE "(head)"
+DATABASE_URL=sqlite:///./_scratch.db .venv/bin/python -m alembic heads   # expect ONE "(head)"
 ```
 
 If a migration merged ahead of you, re-point your `down_revision` to that new
@@ -58,19 +58,14 @@ upgrade head && alembic downgrade -1` on a scratch SQLite DB. (Full
 ## Kubernetes access
 
 **Reads:** use the `homelab-ro` MCP tools (`pods`, `logs`, `events`,
-`k8s_get`), or plain Windows `kubectl get|logs|describe ...` — its only context
-is the read-only tailnet one (global CLAUDE.md), and those verbs are allowlisted.
+`k8s_get`), or plain `kubectl get|logs|describe ...` — its default context is
+the read-only tailnet one (global CLAUDE.md), and those verbs are allowlisted.
 Don't hand-roll `curl` against the tailnet API.
 
-**Writes** (e.g. the `/refresh-audit` Job): `wsl kubectl` is the **admin**
-context — use it only where a skill says so; the auto-mode classifier may block it.
-
-```bash
-kubectl get pods -n warn-v2                      # read-only, Windows
-wsl kubectl apply -f - -n warn-v2 <<'EOF'        # admin, writes only
-...
-EOF
-```
+**Writes:** none of this repo's commands need one (`/refresh-audit` reads the
+weekly audit CronJob's output since #479). Cluster changes go through w_homelab
+PRs; the admin context (`kubectl --context homelab-admin`) is break-glass only,
+when the user asks.
 
 ---
 
