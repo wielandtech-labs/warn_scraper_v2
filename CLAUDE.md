@@ -92,6 +92,14 @@ before a PR. CI runs the two halves as parallel jobs, `test` and `test-slow`.
 Both count: there is no branch protection, so a red `test-slow` won't block a
 merge on its own. Mark a new test `slow` if it takes more than ~1s locally.
 
+Cap BLAS/OpenMP threads when running xdist on the workstation: each worker's
+ML tests otherwise spawn a thread per core. On 2026-12-01, `-n 8` with
+uncapped threads (8 workers × ~8 threads, load average 63, on a box that is
+also a k3s node) stalled at ~92% for 30 minutes. The same suite with
+`OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=2 MKL_NUM_THREADS=2 ... -n 4` took
+52 s. If a run hangs, killing pytest orphans its xdist workers, so check for
+leftover `python -u -c import sys;exec(...)` processes.
+
 From a git worktree (which has no `.venv` of its own): run
 `~/workspace/warn_scraper_v2/.venv/bin/python -m pytest`
 with the worktree as cwd — `-m` puts the cwd first on `sys.path`, so the
