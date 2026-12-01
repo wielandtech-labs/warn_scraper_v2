@@ -69,12 +69,16 @@ def backfill_notice_dates(
                     log.info("Dry run — no changes written.")
                 return stats
 
-            # All RHS expressions reference the pre-update row, so COALESCE sees
-            # the old notice_date before notice_date is reassigned.
+            # All RHS expressions reference the pre-update row, so the CASE sees
+            # the old notice_date before notice_date is reassigned. The source's
+            # forward date beats our estimate, which was computed from it.
             session.execute(
                 text(f"""
                     UPDATE notices
-                    SET    effective_date = COALESCE(effective_date, notice_date),
+                    SET    effective_date = CASE
+                               WHEN effective_date IS NULL OR effective_date_estimated
+                               THEN notice_date ELSE effective_date END,
+                           effective_date_estimated = false,
                            notice_date    = scraped_at::date
                     {where}
                 """),
@@ -103,8 +107,9 @@ def backfill_notice_dates(
             return stats
 
         for notice in candidates:
-            if notice.effective_date is None:
+            if notice.effective_date is None or notice.effective_date_estimated:
                 notice.effective_date = notice.notice_date
+                notice.effective_date_estimated = False
             notice.notice_date = notice.scraped_at.date()
 
         session.commit()

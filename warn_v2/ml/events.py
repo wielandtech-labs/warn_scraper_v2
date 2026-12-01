@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session
 from warn_v2.companies.normalize import canonical_name
 from warn_v2.db.models import Company, Notice
 from warn_v2.ml import HORIZON_DAYS as HORIZON_DAYS
-from warn_v2.notice_period import notice_period_days
+from warn_v2.notice_period import estimated_effective_date, notice_period_days
 from warn_v2.outlook.coverage import usable_months
 from warn_v2.outlook.panel import month_range
 
@@ -79,6 +79,9 @@ NUMERIC_FEATURES = [
 ]
 CATEGORICAL_FEATURES = ["state"]
 FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+# Bump when a feature keeps its name but changes meaning, so a champion built
+# on the old meaning is not used to score. 2: leads ignore estimated dates.
+FEATURE_VERSION = 2
 
 
 def _clean(df: pd.DataFrame) -> pd.DataFrame:
@@ -86,7 +89,7 @@ def _clean(df: pd.DataFrame) -> pd.DataFrame:
     df["notice_date"] = pd.to_datetime(df["notice_date"], errors="coerce")
     df["effective_date"] = pd.to_datetime(df["effective_date"], errors="coerce")
     # An estimated effective_date is ours, not the filer's: no lead signal.
-    estimated = df["effective_date_estimated"].fillna(False).astype(bool)
+    estimated = df["effective_date_estimated"].eq(True)
     df.loc[estimated, "effective_date"] = pd.NaT
     df = df[df["notice_date"].notna() & (df["notice_date"] >= pd.Timestamp(MIN_DATE))]
     df = df[df["closure_category"].fillna("") != "Non-WARN"]
@@ -150,6 +153,17 @@ def load_notices(session: Session, key_map: dict[int, str] | None = None) -> pd.
     return _clean(_resolve_keys(pd.DataFrame(rows, columns=NOTICE_COLUMNS)))
 
 
+def _estimated_flag(n: dict) -> bool:
+    """A snapshot notice's effective_date_estimated. Snapshots taken before the
+    field existed lack it: fall back to "equals the estimate we'd impute"."""
+    if "effective_date_estimated" in n:
+        return bool(n["effective_date_estimated"])
+    if not n.get("notice_date") or not n.get("effective_date"):
+        return False
+    nd = date.fromisoformat(n["notice_date"])
+    return date.fromisoformat(n["effective_date"]) == estimated_effective_date(n["state"], nd)
+
+
 def load_notices_jsonl(path: Path) -> pd.DataFrame:
     """The same frame from a snapshot of the public /api/notices payload
     (one notice object per line) — for offline study without DB access."""
@@ -160,7 +174,7 @@ def load_notices_jsonl(path: Path) -> pd.DataFrame:
             co = n.get("company") or {}
             rows.append((
                 n["notice_id"], n["state"], n["employer"], n["notice_date"],
-                n["effective_date"], n.get("effective_date_estimated", False),
+                n["effective_date"], _estimated_flag(n),
                 n["layoff_count"], n["closure_category"],
                 _linked_key(co.get("id"), co.get("canonical_company_id")),
             ))

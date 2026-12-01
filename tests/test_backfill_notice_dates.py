@@ -14,6 +14,7 @@ def _notice(
     state: str = "MI",
     notice_date: date,
     effective_date: date | None = None,
+    effective_date_estimated: bool = False,
     scraped_at: datetime,
 ) -> Notice:
     n = Notice(
@@ -22,6 +23,7 @@ def _notice(
         employer="Acme",
         notice_date=notice_date,
         effective_date=effective_date,
+        effective_date_estimated=effective_date_estimated,
         scraped_at=scraped_at,
     )
     db.add(n)
@@ -126,3 +128,19 @@ def test_state_filter_scopes_updates(db) -> None:
     db.expire_all()
     assert db.get(Notice, "mi-x").notice_date == scraped.date()
     assert db.get(Notice, "ca-x").notice_date == future  # untouched
+
+
+def test_future_notice_date_replaces_estimated_effective_date(db) -> None:
+    """The source's forward date beats an estimate computed from it."""
+    scraped = datetime(2026, 6, 1, 12, 0, 0)
+    future = date(2026, 9, 15)
+    _notice(db, notice_id="mi-est", notice_date=future, effective_date=date(2026, 11, 14),
+            effective_date_estimated=True, scraped_at=scraped)
+    db.commit()
+
+    backfill_notice_dates(dry_run=False)
+
+    db.expire_all()
+    n = db.get(Notice, "mi-est")
+    assert (n.notice_date, n.effective_date, n.effective_date_estimated) == (
+        scraped.date(), future, False)

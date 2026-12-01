@@ -327,14 +327,11 @@ def _apply_text_fields(
         sep_date = _parse_mdY(sep_str)
         if sep_date is not None:
             if notice.effective_date is None or notice.effective_date_estimated:
-                if notice.effective_date != sep_date or notice.effective_date_estimated:
-                    if not dry_run:
-                        notice.effective_date = sep_date
-                        notice.effective_date_estimated = False
-                    changed = True
-                    log.debug(
-                        "GA %s: effective_date=%s", notice.notice_id[:10], sep_date
-                    )
+                if not dry_run:
+                    notice.effective_date = sep_date
+                    notice.effective_date_estimated = False
+                changed = True
+                log.debug("GA %s: effective_date=%s", notice.notice_id[:10], sep_date)
 
     # address — strip the "Map It" widget text appended to the field value
     addr_raw = fields.get("Company Address")

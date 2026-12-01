@@ -42,9 +42,10 @@ _YIELD_PER = 1_000  # rows fetched per server-side cursor batch
 
 NOTICE_PUBLIC_COLS = [
     "notice_id", "state", "employer", "notice_date", "effective_date",
-    "effective_date_estimated", "layoff_count", "closure_category", "company_name",
-    "naics_code", "naics_desc",
+    "layoff_count", "closure_category", "company_name", "naics_code", "naics_desc",
     "city", "county", "zip", "lat", "lon", "source_url", "raw_notice_url",
+    # Added later: last, so existing columns keep their positions.
+    "effective_date_estimated",
 ]
 _NOTICE_ENRICHED_COLS = [
     "parent_company_name", "global_ultimate_name", "employee_count",

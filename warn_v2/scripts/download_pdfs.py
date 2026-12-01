@@ -425,10 +425,9 @@ def _apply_fields(
     new_date = fields.get("effective_date")
     if new_date is not None:
         if notice.effective_date is None or notice.effective_date_estimated:
-            if notice.effective_date != new_date or notice.effective_date_estimated:
-                notice.effective_date = new_date
-                notice.effective_date_estimated = False
-                changed = True
+            notice.effective_date = new_date
+            notice.effective_date_estimated = False
+            changed = True
 
     # location: create/upgrade using extracted city/zip
     if fields.get("city") or fields.get("zip"):

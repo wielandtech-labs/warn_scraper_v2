@@ -66,8 +66,6 @@ COLUMN_DOCS: dict[str, tuple[str, str]] = {
                        "the minimum notice period, 60 days or a state's longer one, when "
                        "the state omits it). Empty when the state's date is more "
                        "than 2 years before or 5 years after notice_date (a source typo)."),
-    "effective_date_estimated": ("boolean", "True when effective_date is that estimate rather "
-                                 "than a date the state published."),
     "layoff_count": ("integer", "Number of workers affected, summed across the worksites of one "
                      "filing. Empty when the state does not publish a count, or publishes a "
                      "negative one."),
@@ -88,6 +86,9 @@ COLUMN_DOCS: dict[str, tuple[str, str]] = {
     "source_url": ("url", "State web page the notice was collected from."),
     "raw_notice_url": ("url", "The notice's own detail page or PDF on the state site, when "
                        "there is one (state links can go stale)."),
+    "effective_date_estimated": ("boolean", "True when effective_date is the notice-period "
+                                 "estimate described above rather than a date the state "
+                                 "published."),
     "detail_url": ("url", "The notice's page on WARN Index."),
 }
 # Kaggle unpacks the uploaded .csv.gz and stores it as plain .csv.
