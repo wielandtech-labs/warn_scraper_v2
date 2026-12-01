@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable
 from dataclasses import replace
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 from sqlalchemy import func, or_, select
@@ -16,6 +16,7 @@ from warn_v2.companies.normalize import canonical_name
 from warn_v2.db.models import Company, Location, Notice
 from warn_v2.geo.city_centroids import city_from_address_tail
 from warn_v2.geo.geocoder import geocode as _geocode
+from warn_v2.notice_period import estimated_effective_date
 from warn_v2.pipeline.dedup import notice_id
 from warn_v2.scrapers._helpers import norm
 from warn_v2.scrapers.base import NoticeRow
@@ -196,7 +197,7 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
         # forward-looking date as effective_date.  `nid` was computed from the
         # original row above, so re-scrapes still map to this same row — the
         # stored notice_date diverging from the hashed value does NOT cause
-        # duplicate churn.  Runs before the 60-day fallback so MI (which already
+        # duplicate churn.  Runs before the notice-period fallback so MI (which already
         # carries effective_date == layoff date) keeps its real layoff date.
         if (
             existing is None
@@ -207,13 +208,14 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
                 payload["effective_date"] = payload["notice_date"]
             payload["notice_date"] = now.date()
 
-        # Apply 60-day WARN Act fallback for effective_date on new inserts only.
+        # Estimate effective_date from the state's minimum notice period (60-day
+        # federal WARN, longer under some mini-WARN laws) on new inserts only.
         # We deliberately do NOT apply it on re-upserts so that a real
         # source-provided date stored from a previous scrape is never overwritten
         # by our estimate.  Amendments that supply a new non-null date still win
         # via _UPDATE_FIELDS ("last non-null wins").
         if existing is None and payload["effective_date"] is None and row.notice_date is not None:
-            payload["effective_date"] = row.notice_date + timedelta(days=60)
+            payload["effective_date"] = estimated_effective_date(row.state, row.notice_date)
 
         if dialect == "postgresql":
             stmt = pg_insert(Notice).values(**payload)

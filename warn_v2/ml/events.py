@@ -39,13 +39,13 @@ from sqlalchemy.orm import Session
 from warn_v2.companies.normalize import canonical_name
 from warn_v2.db.models import Company, Notice
 from warn_v2.ml import HORIZON_DAYS as HORIZON_DAYS
+from warn_v2.notice_period import notice_period_days
 from warn_v2.outlook.coverage import usable_months
 from warn_v2.outlook.panel import month_range
 
 EVENT_GAP_DAYS = 30
 MIN_DATE = date(1988, 1, 1)
 MAX_COUNT = 50_000  # the audit's sanity ceiling; larger counts are typos
-DEFAULT_LEAD_DAYS = 60  # effective_date imputed as notice_date + 60 when missing
 # SC published only the year for 2013-2021 (notice_date = Jan 1), which would
 # fuse a year of filings into one fake event.
 PLACEHOLDER_DATES = {"SC": (2013, 2021)}
@@ -65,7 +65,7 @@ NUMERIC_FEATURES = [
     "day_layoffs_log",      # log1p(known affected workers on t0); 0 = no count given
     "day_closure_frac",     # share of t0 notices that are closures
     "lead_days",            # median effective - notice gap on t0
-    "lead_is_default",      # that gap is exactly the imputed 60-day default
+    "lead_is_default",      # that gap is exactly the imputed notice-period default
     "prior_notices_1y",
     "prior_notices_3y",
     "prior_events",         # events before this one, all history
@@ -309,9 +309,15 @@ def build_events(notices: pd.DataFrame, *, as_of: date) -> pd.DataFrame:
     ev_state = mode["state"].to_numpy()
     if len(ev_state) != n_ev:  # a null state would shift every later event's state
         raise ValueError("notices with no state")
+    # The imputed lead for the event's state and date (60, or 90 under the
+    # longer mini-WARN laws; see warn_v2.notice_period).
+    t0_dates = t0.astype("datetime64[D]").astype(object)
+    default_lead = np.array(
+        [notice_period_days(st, d) for st, d in zip(ev_state, t0_dates, strict=True)]
+    )
     lead_med = (
         pd.Series(leads[pos]).groupby(ev_rep).median()
-        .reindex(ev_idx).fillna(float(DEFAULT_LEAD_DAYS)).to_numpy()
+        .reindex(ev_idx).fillna(pd.Series(default_lead, dtype=float)).to_numpy()
     )
     csum = np.r_[0.0, np.cumsum(np.nan_to_num(counts))]  # integer counts: exact
     cclosure = np.r_[0, np.cumsum(closure)]
@@ -357,7 +363,7 @@ def build_events(notices: pd.DataFrame, *, as_of: date) -> pd.DataFrame:
         "day_layoffs_log": _log1p_each(csum[day_end] - csum[s]),
         "day_closure_frac": (cclosure[day_end] - cclosure[s]) / day_n,
         "lead_days": np.clip(lead_med, -30, 365),
-        "lead_is_default": (lead_med == DEFAULT_LEAD_DAYS).astype(float),
+        "lead_is_default": (lead_med == default_lead).astype(float),
         "prior_notices_1y": trailing_prior(365).astype(np.int64),
         "prior_notices_3y": trailing_prior(3 * 365).astype(np.int64),
         "prior_events": prior_events.astype(np.int64),

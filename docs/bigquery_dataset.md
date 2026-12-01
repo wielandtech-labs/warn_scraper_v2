@@ -39,7 +39,7 @@ WHERE snapshot_date = "2026-07-01" AND state = "CA" AND NOT is_superseded
 | `state` | STRING | Two-letter filing jurisdiction. |
 | `employer` | STRING | Employer name as published by the state. |
 | `notice_date` | DATE | Date the notice was filed/published. |
-| `effective_date` | DATE | Layoff/closure effective date (60-day WARN default when the source omits it). |
+| `effective_date` | DATE | Layoff/closure effective date (estimated from the state's minimum notice period, 60 days or 90 in NY/NJ/ME/NE, when the source omits it). |
 | `layoff_count` | INTEGER | Workers affected; summed across worksites of one filing. |
 | `closure_type` | STRING | Raw source wording (e.g. "Layoff Permanent"). |
 | `closure_category` | STRING | Normalized bucket: `Closure` \| `Layoff` \| `Non-WARN` (MS Rapid Response events, not statutory notices) \| NULL. |
@@ -99,6 +99,8 @@ GROUP BY 1 ORDER BY workers DESC LIMIT 25
   known gaps. `layoff_count` is NULL where the source never publishes it.
 - Geocoding is best-effort — filter on `geocode_source = 'census'` when you
   need street-level precision.
-- `effective_date` is estimated (notice_date + 60 days) for sources that omit
-  it, per the WARN Act default notice period.
+- `effective_date` is estimated for sources that omit it: notice_date + the
+  minimum notice period, 60 days under federal WARN, 90 days in states whose
+  mini-WARN law requires it (NY, NJ since 2023-04-10, ME since 2019-09-19,
+  NE since 2026-07-18).
 - Provided as-is; underlying records are public state filings.

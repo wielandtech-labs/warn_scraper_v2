@@ -572,22 +572,31 @@ def backfill_county_cmd(dry_run: bool, state: str | None, repair_names: bool) ->
 @main.command("backfill-effective-dates")
 @click.option("--dry-run", is_flag=True, help="Preview count without writing")
 @click.option("--state", default=None, help="Limit to one state abbreviation, e.g. KY")
-def backfill_effective_dates_cmd(dry_run: bool, state: str | None) -> None:
-    """Fill in missing effective_date as notice_date + 60 days (WARN Act minimum).
+@click.option(
+    "--reestimate", is_flag=True,
+    help="Also move old flat +60 estimates in states with a longer notice period (NY, NJ, ME, NE)",
+)
+def backfill_effective_dates_cmd(dry_run: bool, state: str | None, reestimate: bool) -> None:
+    """Fill in missing effective_date as notice_date + the state's notice period.
 
-    Targets notices that have a notice_date but a NULL effective_date — typically
-    from state sources that omit the layoff/closure start date.  Safe to re-run:
-    notices that already have an effective_date are untouched.
+    The period is 60 days (federal WARN) or longer where a state mini-WARN law
+    requires it (see warn_v2/notice_period.py). Targets notices that have a
+    notice_date but a NULL effective_date — typically from state sources that
+    omit the layoff/closure start date. Safe to re-run: notices that already
+    have an effective_date are untouched, unless --reestimate is given.
 
     \b
     Examples:
       warn-v2 backfill-effective-dates --dry-run     # preview count
       warn-v2 backfill-effective-dates               # commit all states
       warn-v2 backfill-effective-dates --state KY    # one state only
+      warn-v2 backfill-effective-dates --reestimate  # re-date old +60 estimates
     """
     from warn_v2.scripts.backfill_effective_dates import backfill_effective_dates
 
-    stats = backfill_effective_dates(dry_run=dry_run, state_filter=state)
+    stats = backfill_effective_dates(
+        dry_run=dry_run, state_filter=state, reestimate=reestimate
+    )
     suffix = " (dry run — nothing written)" if dry_run else ""
     click.echo(f"updated={stats['updated']}{suffix}")
 

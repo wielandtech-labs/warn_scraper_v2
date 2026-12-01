@@ -34,7 +34,7 @@ can show honestly as tiers.
 
 ### Features (all known at t0)
 
-- **The filing itself:** notices and states filed on t0; log of affected workers (0 when no count was given, since valid counts are positive); closure share; notice-to-effective lead time (with a flag when it equals the imputed 60-day default).
+- **The filing itself:** notices and states filed on t0; log of affected workers (0 when no count was given, since valid counts are positive); closure share; notice-to-effective lead time (with a flag when it equals the imputed default: 60 days, or 90 in NY/NJ/ME/NE under their mini-WARN laws).
 - **Company history:** notices in the prior 1 and 3 years; number of prior events; days since the previous notice; prior affected workers; distinct prior states.
 - **Context:** the state (categorical); how many years the state has been covered (left truncation: a "first-time filer" in a newly covered state may simply be unobserved); the state's and the nation's filing pace over the trailing 90 days; month of the year.
 
