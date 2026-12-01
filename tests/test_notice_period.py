@@ -1,13 +1,13 @@
 """Per-state notice periods for the estimated effective_date."""
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
 
 from warn_v2.db.models import Company, Notice
 from warn_v2.notice_period import (
-    is_estimated_effective_date,
     notice_period_days,
 )
 from warn_v2.pipeline.storage import upsert_notices
@@ -38,17 +38,6 @@ def test_notice_period_days(state, notice_date, days):
     assert notice_period_days(state, notice_date) == days
 
 
-def test_is_estimated_effective_date():
-    nd = date(2026, 3, 1)
-    assert is_estimated_effective_date("NY", nd, nd + timedelta(days=90))
-    assert is_estimated_effective_date("CA", nd, nd + timedelta(days=60))
-    assert not is_estimated_effective_date("NY", nd, nd + timedelta(days=60))
-    assert not is_estimated_effective_date("NY", nd, nd + timedelta(days=91))
-    assert not is_estimated_effective_date("CA", nd, nd + timedelta(days=90))
-    assert not is_estimated_effective_date("NY", None, nd)
-    assert not is_estimated_effective_date("NY", nd, None)
-
-
 def test_insert_uses_state_notice_period(db):
     nd = date(2026, 3, 1)
     upsert_notices(db, [
@@ -57,16 +46,44 @@ def test_insert_uses_state_notice_period(db):
     ])
     db.commit()
 
-    by_state = {n.state: n.effective_date for n in db.query(Notice)}
-    assert by_state == {"NY": nd + timedelta(days=90), "KY": nd + timedelta(days=60)}
+    by_state = {n.state: (n.effective_date, n.effective_date_estimated) for n in db.query(Notice)}
+    assert by_state == {"NY": (nd + timedelta(days=90), True),
+                        "KY": (nd + timedelta(days=60), True)}
 
 
-def _bare(db, nid, state, notice_date, effective_date=None):
+def test_insert_with_source_date_is_not_estimated(db):
+    upsert_notices(db, [NoticeRow(state="NY", employer="Acme", notice_date=date(2026, 3, 1),
+                                  effective_date=date(2026, 5, 30), city="Albany")])
+    db.commit()
+    assert not db.query(Notice).one().effective_date_estimated
+
+
+def test_reupsert_with_source_date_clears_flag_and_without_keeps_it(db):
+    nd = date(2026, 3, 1)
+    row = NoticeRow(state="NY", employer="Acme", notice_date=nd, city="Albany")
+    upsert_notices(db, [row])
+    db.commit()
+
+    upsert_notices(db, [row])  # re-scrape, still no date: estimate stays
+    db.commit()
+    notice = db.query(Notice).one()
+    assert (notice.effective_date, notice.effective_date_estimated) == (
+        nd + timedelta(days=90), True)
+
+    upsert_notices(db, [replace(row, effective_date=date(2026, 6, 15))])  # amendment
+    db.commit()
+    db.expire_all()
+    notice = db.query(Notice).one()
+    assert (notice.effective_date, notice.effective_date_estimated) == (date(2026, 6, 15), False)
+
+
+def _bare(db, nid, state, notice_date, effective_date=None, estimated=False):
     company = Company(name=nid)
     db.add(company)
     db.flush()
     db.add(Notice(notice_id=nid, state=state, employer=nid, notice_date=notice_date,
-                  effective_date=effective_date, company_id=company.id))
+                  effective_date=effective_date, effective_date_estimated=estimated,
+                  company_id=company.id))
     db.commit()
 
 
@@ -76,13 +93,15 @@ def test_backfill_fills_missing_with_state_period(db):
 
     assert backfill_effective_dates(dry_run=False) == {"updated": 1}
     db.expire_all()
-    assert db.query(Notice).one().effective_date == nd + timedelta(days=90)
+    notice = db.query(Notice).one()
+    assert notice.effective_date == nd + timedelta(days=90)
+    assert notice.effective_date_estimated
 
 
-def test_audit_counts_state_period_estimates(db):
+def test_audit_counts_flagged_estimates(db):
     nd = date(2026, 3, 1)
-    _bare(db, "a", "NY", nd, nd + timedelta(days=90))
-    _bare(db, "b", "NY", nd, nd + timedelta(days=60))
+    _bare(db, "a", "NY", nd, nd + timedelta(days=90), estimated=True)
+    _bare(db, "b", "NY", nd, nd + timedelta(days=90))  # real date at the minimum
     _bare(db, "c", "NY", nd, nd + timedelta(days=75))
 
     [ny] = [a for a in audit_states(db, state_filter="NY", today=date(2026, 12, 1))

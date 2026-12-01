@@ -71,6 +71,7 @@ def test_notices_export_csv(api_client, db):
     assert "attachment" in resp.headers["content-disposition"]
     rows = _rows(resp.text)
     assert rows[0][:3] == ["notice_id", "state", "employer"]
+    assert "effective_date_estimated" in rows[0]
     assert len(rows) == 3  # header + 2 notices
     assert "company_unique_id" not in rows[0]  # enriched columns hidden for anon
 

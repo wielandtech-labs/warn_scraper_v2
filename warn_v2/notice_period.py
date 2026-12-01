@@ -39,14 +39,3 @@ def estimated_effective_date(state: str | None, notice_date: date) -> date:
     """The effective_date we impute when the source gives none."""
     return notice_date + timedelta(days=notice_period_days(state, notice_date))
 
-
-def is_estimated_effective_date(
-    state: str | None, notice_date: date | None, effective_date: date | None
-) -> bool:
-    """True when *effective_date* equals the estimate we would impute.
-
-    A real date that lands exactly on the minimum period looks the same.
-    """
-    if notice_date is None or effective_date is None:
-        return False
-    return effective_date == estimated_effective_date(state, notice_date)

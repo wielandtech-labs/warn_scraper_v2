@@ -78,6 +78,9 @@ SCHEMA_SPEC: list[tuple[str, str, str]] = [
      "Use the notices_active view for the clean cut."),
     ("scraped_at", "TIMESTAMP", "When this notice was first seen by the scraper (UTC)."),
     ("exported_at", "TIMESTAMP", "When this export run started (UTC)."),
+    # Added after the tables existed: new fields go last, where BigQuery appends them.
+    ("effective_date_estimated", "BOOLEAN",
+     "True when effective_date is the notice-period estimate rather than a source date."),
 ]
 
 SNAPSHOT_EXTRA = ("snapshot_date", "DATE", "UTC date of the daily export run.")
@@ -117,6 +120,7 @@ def fetch_export_rows(db: Session, exported_at: datetime | None = None) -> list[
             "employer": n.employer,
             "notice_date": _coerce(n.notice_date),
             "effective_date": _coerce(n.effective_date),
+            "effective_date_estimated": n.effective_date_estimated,
             "layoff_count": n.layoff_count,
             "closure_type": n.closure_type,
             "closure_category": n.closure_category,
@@ -202,6 +206,8 @@ def load_to_bigquery(
             # Decorator target replaces only today's partition — re-runs are
             # idempotent, history is append-only.
             write_disposition=bigquery.WriteDisposition.WRITE_TRUNCATE,
+            # A partition load can't change the table schema without this.
+            schema_update_options=[bigquery.SchemaUpdateOption.ALLOW_FIELD_ADDITION],
             time_partitioning=bigquery.TimePartitioning(
                 type_=bigquery.TimePartitioningType.DAY, field="snapshot_date"
             ),

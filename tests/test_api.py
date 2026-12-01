@@ -107,6 +107,18 @@ def test_notices_returns_data(api_client, db):
     assert resp.json()["total"] == 2
 
 
+def test_notices_expose_effective_date_estimated(api_client, db):
+    est = _notice(db, state="NY")
+    est.effective_date, est.effective_date_estimated = date(2026, 4, 15), True
+    _notice(db, state="TX", employer="Texas Co")
+    db.commit()
+
+    items = api_client.get("/api/notices").json()["items"]
+    assert {i["state"]: i["effective_date_estimated"] for i in items} == {"NY": True, "TX": False}
+    detail = api_client.get(f"/api/notices/{est.notice_id}").json()
+    assert detail["effective_date_estimated"] is True
+
+
 def test_notices_state_filter(api_client, db):
     _notice(db, state="CA")
     _notice(db, state="TX", employer="Texas Co", notice_date=date(2026, 2, 1))

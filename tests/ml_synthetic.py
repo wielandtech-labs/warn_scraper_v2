@@ -20,6 +20,7 @@ def notices_frame(rows: list[dict]) -> pd.DataFrame:
             "employer": r.get("employer", r["company_key"]),
             "notice_date": r["notice_date"],
             "effective_date": r.get("effective_date"),
+            "effective_date_estimated": r.get("effective_date_estimated", False),
             "layoff_count": r.get("layoff_count", 50),
             "closure_category": r.get("closure_category", "Layoff"),
             "company_key": r["company_key"],

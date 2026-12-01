@@ -59,13 +59,14 @@ def test_fill_rates_counted(db) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Estimated-date detection (notice_date + 60d)
+# Estimated-date detection (effective_date_estimated flag)
 # ---------------------------------------------------------------------------
 
 def test_estimated_date_ratio(db) -> None:
     nd = date(2026, 1, 1)
-    _notice(db, nid="e1", state="CA", notice_date=nd, effective_date=nd + timedelta(days=60))
-    _notice(db, nid="e2", state="CA", notice_date=nd, effective_date=nd + timedelta(days=90))
+    _notice(db, nid="e1", state="CA", notice_date=nd, effective_date=nd + timedelta(days=60),
+            effective_date_estimated=True)
+    _notice(db, nid="e2", state="CA", notice_date=nd, effective_date=nd + timedelta(days=60))
     db.commit()
 
     ca = _one(audit_states(db, state_filter="CA", today=REF), "CA")
@@ -77,7 +78,7 @@ def test_mostly_estimated_dates_flag(db) -> None:
     nd = date(2026, 1, 1)
     for i in range(3):
         _notice(db, nid=f"m{i}", state="CA", notice_date=nd,
-                effective_date=nd + timedelta(days=60))
+                effective_date=nd + timedelta(days=60), effective_date_estimated=True)
     db.commit()
 
     ca = _one(audit_states(db, state_filter="CA", today=REF), "CA")

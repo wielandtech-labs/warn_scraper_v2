@@ -23,6 +23,7 @@ import { StateSilhouette } from "../components/StateSilhouette";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useTheme } from "../hooks/useTheme";
 import { daysAgoIso, fmtDate, fmtNum } from "../lib/format";
+import { EstimatedMark } from "../components/EstimatedMark";
 import { CHART_COLORS } from "../lib/themeColors";
 import type { NoticeOut } from "../api/types";
 
@@ -234,6 +235,7 @@ export function NoticesPage() {
         cell: (info) => (
           <span className="whitespace-nowrap text-slate-600 dark:text-slate-400">
             {fmtDate(info.getValue() as string | null)}
+            {info.row.original.effective_date_estimated && <EstimatedMark />}
           </span>
         ),
       },

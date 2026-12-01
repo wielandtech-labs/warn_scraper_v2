@@ -295,7 +295,8 @@ def notice_card_png(notice: Notice) -> bytes:
     place = f"{city}, {notice.state}" if city else st_name
     dates = [f"Filed {fmt_date(notice.notice_date)}"] if notice.notice_date else []
     if notice.effective_date:
-        dates.append(f"Effective {fmt_date(notice.effective_date)}")
+        est = " (est.)" if notice.effective_date_estimated else ""
+        dates.append(f"Effective {fmt_date(notice.effective_date)}{est}")
     return render_notice_card(
         employer=notice.employer,
         code=notice.state,

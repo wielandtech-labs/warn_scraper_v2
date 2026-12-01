@@ -159,6 +159,8 @@ class NoticeOut(BaseModel):
     employer: str
     notice_date: date | None
     effective_date: date | None
+    # True when effective_date is our notice-period estimate, not the source's.
+    effective_date_estimated: bool
     layoff_count: int | None
     closure_type: str | None
     closure_category: str | None

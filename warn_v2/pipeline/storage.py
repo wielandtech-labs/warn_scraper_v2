@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import case, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -167,6 +167,7 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
             "employer": row.employer,
             "notice_date": row.notice_date,
             "effective_date": row.effective_date,
+            "effective_date_estimated": False,
             "layoff_count": row.layoff_count,
             "closure_type": row.closure_type,
             # Non-WARN Rapid Response events (flagged by the parser, currently
@@ -216,6 +217,7 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
         # via _UPDATE_FIELDS ("last non-null wins").
         if existing is None and payload["effective_date"] is None and row.notice_date is not None:
             payload["effective_date"] = estimated_effective_date(row.state, row.notice_date)
+            payload["effective_date_estimated"] = True
 
         if dialect == "postgresql":
             stmt = pg_insert(Notice).values(**payload)
@@ -227,6 +229,11 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
                 f: func.coalesce(getattr(stmt.excluded, f), getattr(Notice, f))
                 for f in _UPDATE_FIELDS
             })
+            # The flag follows whichever effective_date the row ends up with.
+            set_["effective_date_estimated"] = case(
+                (stmt.excluded.effective_date.is_(None), Notice.effective_date_estimated),
+                else_=stmt.excluded.effective_date_estimated,
+            )
             stmt = stmt.on_conflict_do_update(
                 index_elements=["notice_id"],
                 set_=set_,
@@ -248,6 +255,8 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
                     new_val = payload.get(field)
                     if new_val is not None:
                         setattr(existing, field, new_val)
+                if payload["effective_date"] is not None:
+                    existing.effective_date_estimated = payload["effective_date_estimated"]
 
     session.flush()
     return seen, new

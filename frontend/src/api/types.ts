@@ -80,6 +80,9 @@ export interface NoticeOut {
   employer: string;
   notice_date: string | null;
   effective_date: string | null;
+  // True when effective_date is our estimate (notice date + the state's
+  // minimum notice period) because the filing gave none.
+  effective_date_estimated: boolean;
   layoff_count: number | null;
   closure_type: string | null;
   closure_category: string | null;
@@ -117,6 +120,7 @@ export interface RadarNoticeOut {
   county: string | null;
   notice_date: string | null;
   effective_date: string;
+  effective_date_estimated: boolean;
   days_until: number;
   layoff_count: number | null;
   closure_category: string | null;
