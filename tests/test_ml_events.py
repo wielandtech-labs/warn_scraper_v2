@@ -152,3 +152,18 @@ def test_unlinked_notice_with_ambiguous_name_stays_separate(db):
     ])
     db.commit()
     assert load_notices(db).set_index("notice_id").loc["c", "company_key"] == "nacme"
+
+
+def test_lead_default_follows_state_notice_period():
+    rows = [  # NY requires 90 days, AA (no mini-WARN law) the federal 60
+        {"company_key": "ny-est", "state": "NY", "notice_date": D0,
+         "effective_date": D0 + timedelta(days=90)},
+        {"company_key": "ny-none", "state": "NY", "notice_date": D0},
+        {"company_key": "aa-90", "state": "AA", "notice_date": D0,
+         "effective_date": D0 + timedelta(days=90)},
+        {"company_key": "aa-none", "state": "AA", "notice_date": D0},
+    ]
+    ev = _events(rows)
+    got = {k: (_company(ev, k).loc[0, "lead_days"], _company(ev, k).loc[0, "lead_is_default"])
+           for k in ("ny-est", "ny-none", "aa-90", "aa-none")}
+    assert got == {"ny-est": (90, 1), "ny-none": (90, 1), "aa-90": (90, 0), "aa-none": (60, 1)}

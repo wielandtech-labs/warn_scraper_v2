@@ -16,7 +16,6 @@ Usage::
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
 from pathlib import Path
 
 import httpx
@@ -25,6 +24,7 @@ from sqlalchemy.orm import Session
 
 from warn_v2.db.models import Notice, NoticeOccupation
 from warn_v2.db.session import session_scope
+from warn_v2.notice_period import is_estimated_effective_date
 from warn_v2.pdf_extract import extract_warn_fields
 from warn_v2.pipeline.storage import enrich_notice_location
 from warn_v2.scrapers.registry import all_states, get_scraper
@@ -422,13 +422,12 @@ def _apply_fields(
         notice.layoff_count = new_count
         changed = True
 
-    # effective_date: update if NULL or equals the 60-day WARN Act estimate
+    # effective_date: update if NULL or equals our notice-period estimate
     new_date = fields.get("effective_date")
     if new_date is not None:
-        estimated = (
-            notice.notice_date + timedelta(days=60) if notice.notice_date else None
-        )
-        if notice.effective_date is None or notice.effective_date == estimated:
+        if notice.effective_date is None or is_estimated_effective_date(
+            notice.state, notice.notice_date, notice.effective_date
+        ):
             if notice.effective_date != new_date:
                 notice.effective_date = new_date
                 changed = True

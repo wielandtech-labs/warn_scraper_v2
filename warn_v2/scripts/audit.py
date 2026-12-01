@@ -11,8 +11,8 @@ noted):
   * per-year notice counts, with gap flags for empty interior years
   * field fill-rates: effective_date, layoff_count, closure_type, address,
     raw_notice_url, pdf_path, location_id, company naics_code, company enriched
-  * estimated_date ratio — share of effective_dates that equal notice_date+60d
-    (the WARN-Act fallback rather than a real source date)
+  * estimated_date ratio — share of effective_dates equal to notice_date + the
+    state's notice period (our fallback rather than a real source date)
   * PDF coverage — for direct-PDF states, share with a stored pdf_path
   * geocoding — locations with NULL coords; coords outside the state bbox;
     notices carrying a street address (``backfill-geo --rerun-address`` targets);
@@ -34,7 +34,7 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import asdict, dataclass, field
-from datetime import date, timedelta
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -47,14 +47,11 @@ from warn_v2.db.models import (
     ScraperRun,
 )
 from warn_v2.geo.bbox import STATE_BBOX as _BBOX
+from warn_v2.notice_period import is_estimated_effective_date
 from warn_v2.scrapers.registry import all_states, get_scraper
 
 log = logging.getLogger(__name__)
 
-# The 60-day WARN-Act minimum used as effective_date fallback on insert
-# (see pipeline/storage.py). Notices whose effective_date equals notice_date +
-# this delta almost certainly carry the estimate, not a real source date.
-_WARN_FALLBACK = timedelta(days=60)
 
 # Flag thresholds (kept conservative so the report isn't all-red).
 _GEO_OK = 0.95          # geocoded fraction below this -> low_geo
@@ -285,7 +282,9 @@ def audit_states(
 
         if effective_date is not None:
             sa.fill["effective_date"] += 1
-            if notice_date is not None and effective_date == notice_date + _WARN_FALLBACK:
+            # Equal to the notice-period fallback set on insert (pipeline/storage.py):
+            # almost certainly our estimate, not a real source date.
+            if is_estimated_effective_date(state, notice_date, effective_date):
                 sa.estimated_dates += 1
             if notice_date is not None and effective_date < notice_date:
                 sa.eff_before_notice += 1

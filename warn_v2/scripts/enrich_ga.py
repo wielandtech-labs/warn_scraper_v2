@@ -25,7 +25,7 @@ from __future__ import annotations
 import logging
 import re
 import time
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import httpx
@@ -36,6 +36,7 @@ from warn_v2.attachment_extract import extract_attachment_fields
 from warn_v2.closure import normalize_closure_category
 from warn_v2.db.models import Location, Notice
 from warn_v2.db.session import session_scope
+from warn_v2.notice_period import is_estimated_effective_date
 from warn_v2.pipeline.storage import enrich_notice_location
 from warn_v2.scripts.download_pdfs import _apply_fields
 
@@ -321,15 +322,14 @@ def _apply_text_fields(
         changed = True
         log.debug("GA %s: closure_type=%r", notice.notice_id[:10], closure)
 
-    # effective_date — update if NULL or equals the 60-day estimate
+    # effective_date — update if NULL or equals our notice-period estimate
     sep_str = fields.get("First Date of Separation")
     if sep_str:
         sep_date = _parse_mdY(sep_str)
         if sep_date is not None:
-            estimated = (
-                notice.notice_date + timedelta(days=60) if notice.notice_date else None
-            )
-            if notice.effective_date is None or notice.effective_date == estimated:
+            if notice.effective_date is None or is_estimated_effective_date(
+                notice.state, notice.notice_date, notice.effective_date
+            ):
                 if notice.effective_date != sep_date:
                     if not dry_run:
                         notice.effective_date = sep_date

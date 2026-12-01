@@ -45,7 +45,8 @@ SCHEMA_SPEC: list[tuple[str, str, str]] = [
     ("employer", "STRING", "Employer name as published by the state."),
     ("notice_date", "DATE", "Date the notice was filed/published."),
     ("effective_date", "DATE",
-     "Layoff/closure effective date (60-day WARN default when the source omits it)."),
+     "Layoff/closure effective date (estimated from the 60-day WARN period, or a "
+     "state's longer one, when the source omits it)."),
     ("layoff_count", "INTEGER", "Workers affected; summed across worksites of one filing."),
     ("closure_type", "STRING", "Raw source wording (e.g. 'Layoff Permanent')."),
     ("closure_category", "STRING", "Normalized bucket: 'Closure' | 'Layoff' | NULL."),

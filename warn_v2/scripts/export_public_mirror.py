@@ -62,8 +62,9 @@ COLUMN_DOCS: dict[str, tuple[str, str]] = {
               "notice."),
     "employer": ("string", "Employer name exactly as published by the state."),
     "notice_date": ("datetime", "Date the notice was filed or published by the state."),
-    "effective_date": ("datetime", "Date the layoff or closure takes effect (the 60-day WARN "
-                       "default when the state omits it). Empty when the state's date is more "
+    "effective_date": ("datetime", "Date the layoff or closure takes effect (notice_date plus "
+                       "the minimum notice period, 60 days or a state's longer one, when "
+                       "the state omits it). Empty when the state's date is more "
                        "than 2 years before or 5 years after notice_date (a source typo)."),
     "layoff_count": ("integer", "Number of workers affected, summed across the worksites of one "
                      "filing. Empty when the state does not publish a count, or publishes a "

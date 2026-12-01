@@ -1,12 +1,12 @@
-"""Backfill effective_date = notice_date + 60 days for notices that have none.
+"""Backfill an estimated effective_date for notices whose source gives none.
 
-The WARN Act requires a minimum of 60 calendar days notice, so this is a
-legally-grounded estimate for the handful of states whose source data omits
-the effective date.
+The estimate is notice_date + the state's minimum notice period: 60 days
+under federal WARN, more under some state mini-WARN laws (see
+warn_v2.notice_period).
 
-Historical notices ingested before the 60-day derivation was added to
-NoticeRow.__post_init__ have a NULL effective_date.  This script fills them in
-so the field is useful for filtering and reporting across the full dataset.
+Historical notices ingested before the derivation was added have a NULL
+effective_date; this fills them in so the field is useful for filtering and
+reporting across the full dataset.
 
 Usage::
 
@@ -18,14 +18,13 @@ from __future__ import annotations
 
 import logging
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from warn_v2.db.models import Notice
 from warn_v2.db.session import session_scope
+from warn_v2.notice_period import estimated_effective_date
 
 log = logging.getLogger(__name__)
-
-_OFFSET_DAYS = 60
 
 
 def backfill_effective_dates(
@@ -33,72 +32,31 @@ def backfill_effective_dates(
     dry_run: bool = True,
     state_filter: str | None = None,
 ) -> dict[str, int]:
-    """Set effective_date = notice_date + 60 days where effective_date IS NULL.
+    """Set effective_date to the notice-period estimate where it is NULL.
 
     Returns ``{"updated": N}``.
     """
-    stats: dict[str, int] = {"updated": 0}
-
     with session_scope() as session:
-        # Count first so we can report sensibly in both dry-run and live modes.
-        count_stmt = select(func.count(Notice.notice_id)).where(
+        stmt = select(Notice).where(
             Notice.effective_date.is_(None),
             Notice.notice_date.is_not(None),
         )
         if state_filter:
-            count_stmt = count_stmt.where(Notice.state == state_filter.upper())
-        count: int = session.execute(count_stmt).scalar_one()
+            stmt = stmt.where(Notice.state == state_filter.upper())
+        notices = session.execute(stmt).scalars().all()
 
-        stats["updated"] = count
         log.info(
             "%d notice(s) have notice_date but no effective_date%s",
-            count,
+            len(notices),
             f" for state {state_filter.upper()}" if state_filter else "",
         )
-
-        if count == 0 or dry_run:
-            if dry_run and count:
-                log.info("Dry run — no changes written.")
-            return stats
-
-        # Postgres supports UPDATE … SET effective_date = notice_date + INTERVAL.
-        # SQLite (tests) needs the same: both engines handle date arithmetic via
-        # SQLAlchemy's func.date() + timedelta-style expression, but the cleanest
-        # cross-engine approach is to use a Python-side loop for correctness.
-        # For production (Postgres at scale) we use a single UPDATE statement.
-
-        dialect = session.bind.dialect.name if session.bind is not None else ""
-
-        if dialect == "postgresql":
-            from sqlalchemy import text
-
-            state_clause = "AND state = :state" if state_filter else ""
-            params: dict = {"state": state_filter.upper()} if state_filter else {}
-            session.execute(
-                text(f"""
-                    UPDATE notices
-                    SET    effective_date = notice_date + INTERVAL '{_OFFSET_DAYS} days'
-                    WHERE  effective_date IS NULL
-                      AND  notice_date IS NOT NULL
-                      {state_clause}
-                """),
-                params,
-            )
-        else:
-            # SQLite / test path: iterate and update row-by-row.
-            from datetime import timedelta
-
-            fetch_stmt = select(Notice).where(
-                Notice.effective_date.is_(None),
-                Notice.notice_date.is_not(None),
-            )
-            if state_filter:
-                fetch_stmt = fetch_stmt.where(Notice.state == state_filter.upper())
-            notices = session.execute(fetch_stmt).scalars().all()
+        if notices and not dry_run:
+            # Row by row: the period depends on state and date. Few rows are
+            # ever NULL, since inserts already apply the estimate.
             for notice in notices:
-                notice.effective_date = notice.notice_date + timedelta(days=_OFFSET_DAYS)
+                notice.effective_date = estimated_effective_date(
+                    notice.state, notice.notice_date
+                )
+            session.commit()
 
-        session.commit()
-        log.info("Updated %d notice(s).", count)
-
-    return stats
+    return {"updated": len(notices)}
