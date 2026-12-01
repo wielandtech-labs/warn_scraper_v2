@@ -7,14 +7,15 @@ The dashboard replaced dol.ny.gov/warn-notices on April 1, 2025 and is backed
 by the Tableau Public workbook ``WorkerAdjustmentRetrainingNotificationWARN``.
 The direct ``.csv`` download endpoint on public.tableau.com was removed in late
 2026 (returns 404 for all workbooks).  The scraper now loads the embed page in
-headless Chromium and triggers a Crosstab export from the toolbar, which yields
-the same CSV column schema as the retired endpoint.
+headless Chromium and exports the ``A_Excel_Table`` sheet as a Crosstab CSV:
+the same columns as the retired endpoint plus "Reason for Layoff/Closure", but
+encoded as UTF-16 and tab-separated.
 
-CSV columns (confirmed May 2026):
-  Business Legal Name | Date Layoff/Closure Starts | Date of WARN Notice |
-  Date Posted | Impacted Site Address | Impacted Site County |
-  Layoff or Closure? | Permanent or Temporary Layoff? | Index |
-  Number of Affected Workers
+Crosstab columns (confirmed Dec 2026; parse() reads them by name):
+  Index | Date Posted | Date of WARN Notice | Impacted Site County |
+  Business Legal Name | Impacted Site Address | Layoff or Closure? |
+  Date Layoff/Closure Starts | Reason for Layoff/Closure |
+  Permanent or Temporary Layoff? | Number of Affected Workers
 
 The Impacted Site Address field uses a double-space as a separator between the
 street portion and the ``City, NY, ZIP`` portion (e.g. ``"1440 Broadway  New
@@ -47,25 +48,40 @@ _EMBED_URL = (
 )
 
 
+# Tableau toolbar test ids (renamed by Tableau Public in late 2026).
+_TB_DOWNLOAD_BTN = "[data-tb-test-id='viz-viewer-toolbar-button-download']"
+_TB_CROSSTAB_ITEM = "[data-tb-test-id='download-flyout-download-crosstab-MenuItem']"
+_TB_SHEET_THUMBS = "[data-tb-test-id^='sheet-thumbnail-']"
+_TB_CSV_RADIO = "[data-tb-test-id='crosstab-options-dialog-radio-csv-RadioButton']"
+_TB_EXPORT_BTN = "[data-tb-test-id='export-crosstab-export-Button']"
+# The flat notice table. The dialog preselects "Dash_Table", which is pivoted.
+_TB_SHEET = "A_Excel_Table"
+
+
 def _crosstab_download(page) -> bytes:
-    """Click Download -> Crosstab in the Tableau toolbar and return CSV bytes."""
-    page.click("[data-tb-test-id='download-ToolbarButton']")
-    crosstab_sel = "[data-tb-test-id='DownloadCrosstab-Button']"
-    page.wait_for_selector(crosstab_sel, state="visible", timeout=10_000)
+    """Export the ``_TB_SHEET`` sheet as a CSV crosstab and return its bytes."""
+    page.click(_TB_DOWNLOAD_BTN)
+    page.click(_TB_CROSSTAB_ITEM, timeout=10_000)
 
+    # The sheet picker is multi-select and clicking toggles, so select exactly
+    # the target sheet. Export stays disabled while nothing is selected.
+    thumbs = page.locator(_TB_SHEET_THUMBS)
+    thumbs.first.wait_for(state="visible", timeout=15_000)
+    names = []
+    for i in range(thumbs.count()):
+        thumb = thumbs.nth(i)
+        name = thumb.inner_text().strip()
+        names.append(name)
+        if (thumb.get_attribute("aria-selected") == "true") != (name == _TB_SHEET):
+            thumb.click()
+    if _TB_SHEET not in names:
+        raise ScrapeFailed(f"NY: sheet {_TB_SHEET!r} not in crosstab dialog: {names}")
+
+    page.check(_TB_CSV_RADIO)  # the dialog defaults to Excel
     with page.expect_download(timeout=60_000) as dl_info:
-        page.click(crosstab_sel)
-        dialog_btn = page.locator(
-            "[data-tb-test-id='export-crosstab-export-Button']"
-        )
-        try:
-            dialog_btn.wait_for(state="visible", timeout=5_000)
-            dialog_btn.click()
-        except Exception:
-            pass
+        page.click(_TB_EXPORT_BTN)
 
-    download = dl_info.value
-    path = download.path()
+    path = dl_info.value.path()
     if path is None:
         raise ScrapeFailed("NY: crosstab download produced no file")
     return Path(path).read_bytes()
@@ -106,9 +122,7 @@ class NYScraper:
                 page = browser.new_page()
                 page.goto(_EMBED_URL, wait_until="load", timeout=120_000)
                 page.wait_for_selector(
-                    "[data-tb-test-id='download-ToolbarButton']",
-                    state="visible",
-                    timeout=90_000,
+                    _TB_DOWNLOAD_BTN, state="visible", timeout=90_000
                 )
                 return _crosstab_download(page)
             except ScrapeFailed:
@@ -119,8 +133,13 @@ class NYScraper:
                 browser.close()
 
     def parse(self, raw: bytes) -> list[NoticeRow]:
-        text = raw.decode("utf-8-sig")
-        reader = csv.DictReader(io.StringIO(text))
+        # Tableau's crosstab export is UTF-16 (with BOM) and tab-separated;
+        # the retired .csv endpoint served UTF-8 with commas.
+        if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+            text, delimiter = raw.decode("utf-16"), "\t"
+        else:
+            text, delimiter = raw.decode("utf-8-sig"), ","
+        reader = csv.DictReader(io.StringIO(text), delimiter=delimiter)
         if reader.fieldnames is None:
             raise ParseFailed("NY: CSV has no header row")
 
@@ -135,7 +154,7 @@ class NYScraper:
         rows: list[NoticeRow] = []
         for record in reader:
             # Normalise column access: strip whitespace from each key.
-            rec = {k.strip(): v.strip() for k, v in record.items() if k}
+            rec = {k.strip(): (v or "").strip() for k, v in record.items() if k}
 
             employer = as_str(rec.get("Business Legal Name"))
             if not employer:
@@ -303,10 +322,10 @@ register(NYScraper())
 # ---------------------------------------------------------------------------
 # Historical backfill: the dol.ny.gov dashboard's full crosstab export
 # ---------------------------------------------------------------------------
-# The live scraper's default Tableau CSV endpoint returns the current year
-# only, but the dashboard's "Download -> Crosstab" export carries the full
-# 2006-2026 history in the SAME column schema. That export needs a browser
-# session, so a one-time normalized snapshot is bundled here (gzipped) and
+# The live scraper's export holds recent notices only (245 rows in Dec 2026),
+# but a full "Download -> Crosstab" export taken 2026-07-08 carried the
+# 2006-2026 history in the same column schema. A one-time normalized
+# snapshot of it is bundled here (gzipped) and
 # ingested via ``backfill-historical --state NY``, parsed by the same
 # ``NYScraper.parse`` the live pipeline uses. Refresh: re-download the
 # crosstab and regenerate the .gz (see docs/historical-sources.md).
