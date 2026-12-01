@@ -221,7 +221,7 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
 
         if dialect == "postgresql":
             stmt = pg_insert(Notice).values(**payload)
-            set_ = {
+            set_: dict[str, Any] = {
                 f: func.coalesce(getattr(Notice, f), getattr(stmt.excluded, f))
                 for f in _FILL_IN_FIELDS
             }
