@@ -79,6 +79,10 @@ COPY --chown=warn:warn --from=frontend /build/dist /app/warn_v2/api/static
 RUN UV_CACHE_DIR=/tmp/uv-cache uv sync $UV_SYNC_FLAGS \
     && chown -R warn:warn /app/.venv
 
+# pip is only needed to build. Its bundled urllib3, msgpack and setuptools
+# (pip/_vendor/vendor.txt) carry High CVEs; nothing installs packages at runtime.
+RUN /usr/local/bin/python -m pip uninstall -y -q --root-user-action=ignore pip
+
 USER warn
 
 # Never sync or rebuild at container start: the image is complete as built.
