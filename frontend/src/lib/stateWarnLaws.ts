@@ -1,6 +1,8 @@
 /* State "mini-WARN" laws: the data behind the /mini-warn-laws guide and the
    "WARN rules" card on each state page, kept in one place so the two can't
-   disagree. Plain-language summaries, not legal advice. */
+   disagree. Plain-language summaries, not legal advice. A notice period longer
+   than 60 days also belongs in warn_v2/notice_period.py, which estimates
+   missing effective dates from it. */
 
 export interface StateRule {
   state: string;

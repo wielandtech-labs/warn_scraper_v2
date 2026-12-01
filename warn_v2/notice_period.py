@@ -25,7 +25,6 @@ _LONGER_STATE_PERIODS: dict[str, tuple[date, int]] = {
     "ME": (date(2019, 9, 19), 90),  # P.L. 2019 c. 118, 26 M.R.S. § 625-B
     "NE": (date(2026, 7, 18), 90),  # Neb. Rev. Stat. §§ 48-4001 to 48-4006
 }
-LONGER_PERIOD_STATES = frozenset(_LONGER_STATE_PERIODS)
 
 
 def notice_period_days(state: str | None, notice_date: date) -> int:
@@ -44,14 +43,10 @@ def estimated_effective_date(state: str | None, notice_date: date) -> date:
 def is_estimated_effective_date(
     state: str | None, notice_date: date | None, effective_date: date | None
 ) -> bool:
-    """True when *effective_date* looks like our imputed estimate.
+    """True when *effective_date* equals the estimate we would impute.
 
-    Also matches the flat 60-day estimate that rows imputed before the
-    per-state rule still carry.
+    A real date that lands exactly on the minimum period looks the same.
     """
     if notice_date is None or effective_date is None:
         return False
-    return effective_date in (
-        estimated_effective_date(state, notice_date),
-        notice_date + timedelta(days=FEDERAL_NOTICE_DAYS),
-    )
+    return effective_date == estimated_effective_date(state, notice_date)

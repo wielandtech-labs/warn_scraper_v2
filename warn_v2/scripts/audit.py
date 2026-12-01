@@ -11,8 +11,8 @@ noted):
   * per-year notice counts, with gap flags for empty interior years
   * field fill-rates: effective_date, layoff_count, closure_type, address,
     raw_notice_url, pdf_path, location_id, company naics_code, company enriched
-  * estimated_date ratio — share of effective_dates that equal notice_date+60d
-    (the WARN-Act fallback rather than a real source date)
+  * estimated_date ratio — share of effective_dates equal to notice_date + the
+    state's notice period (our fallback rather than a real source date)
   * PDF coverage — for direct-PDF states, share with a stored pdf_path
   * geocoding — locations with NULL coords; coords outside the state bbox;
     notices carrying a street address (``backfill-geo --rerun-address`` targets);
