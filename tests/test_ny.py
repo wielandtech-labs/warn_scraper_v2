@@ -126,3 +126,25 @@ def test_parse_address_full_address_preserved() -> None:
     raw = "33 Hudson Yards  New York, NY, 10001"
     addr, _, _ = _parse_address(raw)
     assert addr == raw
+
+
+# ---------------------------------------------------------------------------
+# Tableau crosstab export (UTF-16, tab-separated) — the format fetch() returns
+# ---------------------------------------------------------------------------
+
+def test_ny_parses_utf16_crosstab_export() -> None:
+    raw = FIXTURE.with_name("crosstab_utf16.csv").read_bytes()
+    assert raw[:2] == b"\xff\xfe"
+    rows = get_scraper("NY").parse(raw)
+
+    assert len(rows) == 5
+    first = rows[0]
+    assert first.employer == "Weil, Gotshal & Manges, LLP"
+    assert first.notice_date == date(2026, 11, 6)
+    assert first.effective_date == date(2027, 2, 4)
+    assert first.layoff_count == 157
+    assert first.closure_type == "Closure"
+    assert first.city == "New York"
+    assert first.zip == "10022"
+    assert first.county == "New York"
+    assert first.extra.get("layoff_type") == "Permanent"
