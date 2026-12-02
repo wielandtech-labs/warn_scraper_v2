@@ -85,8 +85,12 @@ RUN /usr/local/bin/python -m pip uninstall -y -q --root-user-action=ignore pip
 
 USER warn
 
-# Never sync or rebuild at container start: the image is complete as built.
-ENV UV_NO_SYNC=1
+# Containers start the venv's own binaries (warn-v2, alembic, python), so
+# nothing at runtime depends on uv. uv stays in the image for derived images
+# and for one-off Jobs that still call `uv run`; UV_NO_SYNC keeps those from
+# syncing or rebuilding at container start.
+ENV PATH="/app/.venv/bin:$PATH" \
+    UV_NO_SYNC=1
 
-ENTRYPOINT ["uv", "run", "warn-v2"]
+ENTRYPOINT ["warn-v2"]
 CMD ["--help"]
