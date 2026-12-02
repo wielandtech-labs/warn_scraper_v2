@@ -158,3 +158,10 @@ def test_champion_built_for_other_features_is_unusable(seeded, tmp_path, monkeyp
     first, _ = _run(db, tmp_path)
     monkeypatch.setattr(train, "FEATURES", [*train.FEATURES, "new_feature"])
     assert train._load(first) is None
+
+
+def test_champion_built_for_other_feature_semantics_is_unusable(seeded, tmp_path, monkeypatch):
+    first, _ = _run(seeded, tmp_path)
+    assert train._load(first) is not None
+    monkeypatch.setattr(train, "FEATURE_VERSION", train.FEATURE_VERSION + 1)
+    assert train._load(first) is None

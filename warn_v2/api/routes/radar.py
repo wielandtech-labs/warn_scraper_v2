@@ -63,6 +63,7 @@ class RadarNoticeOut(BaseModel):
     county: str | None
     notice_date: date | None
     effective_date: date  # non-null by construction (the radar keys on it)
+    effective_date_estimated: bool
     days_until: int
     layoff_count: int | None
     closure_category: str | None
@@ -148,6 +149,7 @@ def _radar_row(notice: Notice, today: date) -> RadarNoticeOut:
         county=notice.location.county if notice.location else None,
         notice_date=notice.notice_date,
         effective_date=notice.effective_date,
+        effective_date_estimated=notice.effective_date_estimated,
         days_until=(notice.effective_date - today).days,
         layoff_count=notice.layoff_count,
         closure_category=notice.closure_category,

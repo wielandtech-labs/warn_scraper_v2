@@ -61,6 +61,7 @@ WHERE snapshot_date = "2026-07-01" AND state = "CA" AND NOT is_superseded
 | `is_superseded` | BOOLEAN | A later amendment/duplicate replaces this row; kept for auditability. |
 | `scraped_at` | TIMESTAMP | First seen by the scraper (UTC). |
 | `exported_at` | TIMESTAMP | Export run start (UTC) — the dataset's freshness stamp. |
+| `effective_date_estimated` | BOOLEAN | `effective_date` is the notice-period estimate, not a source date. |
 
 `notices_snapshots` adds a leading `snapshot_date DATE` column.
 
@@ -102,5 +103,7 @@ GROUP BY 1 ORDER BY workers DESC LIMIT 25
 - `effective_date` is estimated for sources that omit it: notice_date + the
   minimum notice period, 60 days under federal WARN, 90 days in states whose
   mini-WARN law requires it (NY, NJ since 2023-04-10, ME since 2019-09-19,
-  NE since 2026-07-18).
+  NE since 2026-07-18). `effective_date_estimated` marks those rows. For rows
+  stored before the flag existed (2026-12), it was set wherever the date
+  equals the estimate, so a real date that lands exactly on it is marked too.
 - Provided as-is; underlying records are public state filings.

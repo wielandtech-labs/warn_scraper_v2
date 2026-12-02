@@ -39,7 +39,7 @@ from sqlalchemy.orm import Session
 from warn_v2.companies.normalize import canonical_name
 from warn_v2.db.models import Company, Notice
 from warn_v2.ml import HORIZON_DAYS as HORIZON_DAYS
-from warn_v2.notice_period import notice_period_days
+from warn_v2.notice_period import estimated_effective_date, notice_period_days
 from warn_v2.outlook.coverage import usable_months
 from warn_v2.outlook.panel import month_range
 
@@ -52,7 +52,7 @@ PLACEHOLDER_DATES = {"SC": (2013, 2021)}
 
 NOTICE_COLUMNS = [
     "notice_id", "state", "employer", "notice_date", "effective_date",
-    "layoff_count", "closure_category", "company_key",
+    "effective_date_estimated", "layoff_count", "closure_category", "company_key",
 ]
 
 # The model's inputs, in order. Kept WARN-derived on purpose: enrichment fields
@@ -65,7 +65,7 @@ NUMERIC_FEATURES = [
     "day_layoffs_log",      # log1p(known affected workers on t0); 0 = no count given
     "day_closure_frac",     # share of t0 notices that are closures
     "lead_days",            # median effective - notice gap on t0
-    "lead_is_default",      # that gap is exactly the imputed notice-period default
+    "lead_is_default",      # no t0 notice has a real effective_date (lead imputed)
     "prior_notices_1y",
     "prior_notices_3y",
     "prior_events",         # events before this one, all history
@@ -79,12 +79,18 @@ NUMERIC_FEATURES = [
 ]
 CATEGORICAL_FEATURES = ["state"]
 FEATURES = NUMERIC_FEATURES + CATEGORICAL_FEATURES
+# Bump when a feature keeps its name but changes meaning, so a champion built
+# on the old meaning is not used to score. 2: leads ignore estimated dates.
+FEATURE_VERSION = 2
 
 
 def _clean(df: pd.DataFrame) -> pd.DataFrame:
     df = df.copy()
     df["notice_date"] = pd.to_datetime(df["notice_date"], errors="coerce")
     df["effective_date"] = pd.to_datetime(df["effective_date"], errors="coerce")
+    # An estimated effective_date is ours, not the filer's: no lead signal.
+    estimated = df["effective_date_estimated"].eq(True)
+    df.loc[estimated, "effective_date"] = pd.NaT
     df = df[df["notice_date"].notna() & (df["notice_date"] >= pd.Timestamp(MIN_DATE))]
     df = df[df["closure_category"].fillna("") != "Non-WARN"]
     for st, (lo, hi) in PLACEHOLDER_DATES.items():
@@ -133,18 +139,29 @@ def load_notices(session: Session, key_map: dict[int, str] | None = None) -> pd.
     stmt = (
         select(
             Notice.notice_id, Notice.state, Notice.employer, Notice.notice_date,
-            Notice.effective_date, Notice.layoff_count, Notice.closure_category,
-            Notice.company_id, Company.canonical_company_id,
+            Notice.effective_date, Notice.effective_date_estimated, Notice.layoff_count,
+            Notice.closure_category, Notice.company_id, Company.canonical_company_id,
         )
         .outerjoin(Company, Notice.company_id == Company.id)
         .where(Notice.is_superseded.is_(False), Notice.notice_date.is_not(None))
     )
     rows = [
-        (*r[:7], (key_map.get(r[7]) if key_map and r[7] is not None else None)
-         or _linked_key(r[7], r[8]))
+        (*r[:8], (key_map.get(r[8]) if key_map and r[8] is not None else None)
+         or _linked_key(r[8], r[9]))
         for r in session.execute(stmt).all()
     ]
     return _clean(_resolve_keys(pd.DataFrame(rows, columns=NOTICE_COLUMNS)))
+
+
+def _estimated_flag(n: dict) -> bool:
+    """A snapshot notice's effective_date_estimated. Snapshots taken before the
+    field existed lack it: fall back to "equals the estimate we'd impute"."""
+    if "effective_date_estimated" in n:
+        return bool(n["effective_date_estimated"])
+    if not n.get("notice_date") or not n.get("effective_date"):
+        return False
+    nd = date.fromisoformat(n["notice_date"])
+    return date.fromisoformat(n["effective_date"]) == estimated_effective_date(n["state"], nd)
 
 
 def load_notices_jsonl(path: Path) -> pd.DataFrame:
@@ -157,7 +174,8 @@ def load_notices_jsonl(path: Path) -> pd.DataFrame:
             co = n.get("company") or {}
             rows.append((
                 n["notice_id"], n["state"], n["employer"], n["notice_date"],
-                n["effective_date"], n["layoff_count"], n["closure_category"],
+                n["effective_date"], _estimated_flag(n),
+                n["layoff_count"], n["closure_category"],
                 _linked_key(co.get("id"), co.get("canonical_company_id")),
             ))
     return _clean(_resolve_keys(pd.DataFrame(rows, columns=NOTICE_COLUMNS)))
@@ -309,16 +327,16 @@ def build_events(notices: pd.DataFrame, *, as_of: date) -> pd.DataFrame:
     ev_state = mode["state"].to_numpy()
     if len(ev_state) != n_ev:  # a null state would shift every later event's state
         raise ValueError("notices with no state")
-    # The imputed lead for the event's state and date (60, or 90 under the
-    # longer mini-WARN laws; see warn_v2.notice_period).
+    # With no real effective_date on t0, impute the lead the law requires for
+    # the event's state and date (60, or 90 under the longer mini-WARN laws).
     t0_dates = t0.astype("datetime64[D]").astype(object)
     default_lead = np.array(
-        [notice_period_days(st, d) for st, d in zip(ev_state, t0_dates, strict=True)]
+        [notice_period_days(st, d) for st, d in zip(ev_state, t0_dates, strict=True)],
+        dtype=float,
     )
-    lead_med = (
-        pd.Series(leads[pos]).groupby(ev_rep).median()
-        .reindex(ev_idx).fillna(pd.Series(default_lead, dtype=float)).to_numpy()
-    )
+    lead_med = pd.Series(leads[pos]).groupby(ev_rep).median().reindex(ev_idx).to_numpy()
+    lead_is_default = np.isnan(lead_med)
+    lead_med = np.where(lead_is_default, default_lead, lead_med)
     csum = np.r_[0.0, np.cumsum(np.nan_to_num(counts))]  # integer counts: exact
     cclosure = np.r_[0, np.cumsum(closure)]
     seen = ~pd.DataFrame({"c": code, "s": states}).duplicated().to_numpy()
@@ -363,7 +381,7 @@ def build_events(notices: pd.DataFrame, *, as_of: date) -> pd.DataFrame:
         "day_layoffs_log": _log1p_each(csum[day_end] - csum[s]),
         "day_closure_frac": (cclosure[day_end] - cclosure[s]) / day_n,
         "lead_days": np.clip(lead_med, -30, 365),
-        "lead_is_default": (lead_med == default_lead).astype(float),
+        "lead_is_default": lead_is_default.astype(float),
         "prior_notices_1y": trailing_prior(365).astype(np.int64),
         "prior_notices_3y": trailing_prior(3 * 365).astype(np.int64),
         "prior_events": prior_events.astype(np.int64),

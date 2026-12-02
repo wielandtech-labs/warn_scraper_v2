@@ -31,6 +31,7 @@ def _insert_notice(
     pdf_path: str | None = None,
     layoff_count: int | None = None,
     effective_date: date | None = None,
+    effective_date_estimated: bool = False,
     address: str | None = None,
 ) -> Notice:
     row = NoticeRow(state=state, employer=employer, notice_date=notice_date)
@@ -44,6 +45,7 @@ def _insert_notice(
         pdf_path=pdf_path,
         layoff_count=layoff_count,
         effective_date=effective_date,
+        effective_date_estimated=effective_date_estimated,
         address=address,
         source_url="https://example.com",
     )
@@ -177,7 +179,9 @@ def test_enrichment_overwrites_60day_effective_date(db, tmp_path):
     """If effective_date is the 60-day WARN estimate, replace it with the real PDF date."""
     notice_dt = date(2024, 1, 15)
     estimated = notice_dt + timedelta(days=60)
-    notice = _insert_notice(db, notice_date=notice_dt, effective_date=estimated)
+    notice = _insert_notice(
+        db, notice_date=notice_dt, effective_date=estimated, effective_date_estimated=True
+    )
     db.commit()
 
     real_date = date(2024, 3, 1)
@@ -192,7 +196,51 @@ def test_enrichment_overwrites_60day_effective_date(db, tmp_path):
 
     db.refresh(notice)
     assert notice.effective_date == real_date
+    assert not notice.effective_date_estimated
     assert stats["enriched"] == 1
+
+
+@respx.mock
+def test_enrichment_keeps_real_effective_date_at_sixty_days(db, tmp_path):
+    """A real source date that happens to sit at +60 is not treated as an estimate."""
+    notice_dt = date(2024, 1, 15)
+    real = notice_dt + timedelta(days=60)
+    notice = _insert_notice(db, notice_date=notice_dt, effective_date=real)
+    db.commit()
+
+    respx.get(_PDF_URL).mock(return_value=httpx.Response(200, content=_FAKE_PDF))
+    with patch("warn_v2.scripts.download_pdfs.session_scope") as mock_scope:
+        mock_scope.return_value.__enter__ = lambda _: db
+        mock_scope.return_value.__exit__ = MagicMock(return_value=False)
+        with patch("warn_v2.scripts.download_pdfs.extract_warn_fields",
+                   return_value={"effective_date": date(2024, 3, 1)}):
+            download_pdfs("AK", pdf_dir=tmp_path)
+
+    db.refresh(notice)
+    assert notice.effective_date == real
+
+
+@respx.mock
+def test_enrichment_confirming_the_estimate_clears_the_flag(db, tmp_path):
+    """A PDF date equal to our estimate makes it a real date."""
+    notice_dt = date(2024, 1, 15)
+    estimated = notice_dt + timedelta(days=60)
+    notice = _insert_notice(
+        db, notice_date=notice_dt, effective_date=estimated, effective_date_estimated=True
+    )
+    db.commit()
+
+    respx.get(_PDF_URL).mock(return_value=httpx.Response(200, content=_FAKE_PDF))
+    with patch("warn_v2.scripts.download_pdfs.session_scope") as mock_scope:
+        mock_scope.return_value.__enter__ = lambda _: db
+        mock_scope.return_value.__exit__ = MagicMock(return_value=False)
+        with patch("warn_v2.scripts.download_pdfs.extract_warn_fields",
+                   return_value={"effective_date": estimated}):
+            download_pdfs("AK", pdf_dir=tmp_path)
+
+    db.refresh(notice)
+    assert notice.effective_date == estimated
+    assert not notice.effective_date_estimated
 
 
 @respx.mock
@@ -518,7 +566,8 @@ def test_re_extract_upgrades_estimate_date(db, tmp_path):
     notice_dt = date(2024, 1, 15)
     estimated = notice_dt + timedelta(days=60)
     notice = _insert_notice(
-        db, notice_date=notice_dt, effective_date=estimated, pdf_path="ak/n.pdf"
+        db, notice_date=notice_dt, effective_date=estimated, effective_date_estimated=True,
+        pdf_path="ak/n.pdf",
     )
     db.commit()
     _store_file(tmp_path, "ak/n.pdf", _FAKE_PDF)
@@ -542,7 +591,8 @@ def test_re_extract_dry_run_counts_but_does_not_write(db, tmp_path):
     notice_dt = date(2024, 1, 15)
     estimated = notice_dt + timedelta(days=60)
     notice = _insert_notice(
-        db, notice_date=notice_dt, effective_date=estimated, pdf_path="ak/n.pdf"
+        db, notice_date=notice_dt, effective_date=estimated, effective_date_estimated=True,
+        pdf_path="ak/n.pdf",
     )
     db.commit()
     _store_file(tmp_path, "ak/n.pdf", _FAKE_PDF)

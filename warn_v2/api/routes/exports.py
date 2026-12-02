@@ -44,6 +44,8 @@ NOTICE_PUBLIC_COLS = [
     "notice_id", "state", "employer", "notice_date", "effective_date",
     "layoff_count", "closure_category", "company_name", "naics_code", "naics_desc",
     "city", "county", "zip", "lat", "lon", "source_url", "raw_notice_url",
+    # Added later: last, so existing columns keep their positions.
+    "effective_date_estimated",
 ]
 _NOTICE_ENRICHED_COLS = [
     "parent_company_name", "global_ultimate_name", "employee_count",
@@ -176,7 +178,8 @@ def notice_export_stmt() -> Select:
     return (
         select(
             Notice.notice_id, Notice.state, Notice.employer, Notice.notice_date,
-            Notice.effective_date, Notice.layoff_count, Notice.closure_category,
+            Notice.effective_date, Notice.effective_date_estimated,
+            Notice.layoff_count, Notice.closure_category,
             Company.name.label("company_name"),
             _trusted(Company.naics_code), _trusted(Company.naics_desc),
             Location.city, Location.county, Location.zip, Location.lat, Location.lon,

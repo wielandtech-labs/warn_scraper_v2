@@ -9,7 +9,13 @@ import pytest
 
 from tests.ml_synthetic import background, notices_frame, population
 from warn_v2.db.models import Company, Notice
-from warn_v2.ml.events import FEATURES, build_events, km_repeat_curve, load_notices
+from warn_v2.ml.events import (
+    FEATURES,
+    build_events,
+    km_repeat_curve,
+    load_notices,
+    load_notices_jsonl,
+)
 
 D0 = date(2015, 3, 2)
 AS_OF = date(2020, 1, 1)
@@ -154,16 +160,42 @@ def test_unlinked_notice_with_ambiguous_name_stays_separate(db):
     assert load_notices(db).set_index("notice_id").loc["c", "company_key"] == "nacme"
 
 
-def test_lead_default_follows_state_notice_period():
+def test_lead_ignores_estimated_effective_dates():
     rows = [  # NY requires 90 days, AA (no mini-WARN law) the federal 60
         {"company_key": "ny-est", "state": "NY", "notice_date": D0,
-         "effective_date": D0 + timedelta(days=90)},
+         "effective_date": D0 + timedelta(days=90), "effective_date_estimated": True},
         {"company_key": "ny-none", "state": "NY", "notice_date": D0},
-        {"company_key": "aa-90", "state": "AA", "notice_date": D0,
-         "effective_date": D0 + timedelta(days=90)},
-        {"company_key": "aa-none", "state": "AA", "notice_date": D0},
+        {"company_key": "aa-est", "state": "AA", "notice_date": D0,
+         "effective_date": D0 + timedelta(days=60), "effective_date_estimated": True},
+        {"company_key": "aa-60", "state": "AA", "notice_date": D0,  # real, at the minimum
+         "effective_date": D0 + timedelta(days=60)},
+        {"company_key": "mixed", "state": "AA", "notice_date": D0,
+         "effective_date": D0 + timedelta(days=60), "effective_date_estimated": True},
+        {"company_key": "mixed", "state": "AA", "notice_date": D0,
+         "effective_date": D0 + timedelta(days=75)},
     ]
     ev = _events(rows)
-    got = {k: (_company(ev, k).loc[0, "lead_days"], _company(ev, k).loc[0, "lead_is_default"])
-           for k in ("ny-est", "ny-none", "aa-90", "aa-none")}
-    assert got == {"ny-est": (90, 1), "ny-none": (90, 1), "aa-90": (90, 0), "aa-none": (60, 1)}
+    keys = ("ny-est", "ny-none", "aa-est", "aa-60", "mixed")
+    got = {k: tuple(_company(ev, k).loc[0, ["lead_days", "lead_is_default"]]) for k in keys}
+    assert got == {"ny-est": (90, 1), "ny-none": (90, 1), "aa-est": (60, 1),
+                   "aa-60": (60, 0), "mixed": (75, 0)}
+
+
+def test_jsonl_without_flag_treats_estimate_dates_as_estimated(tmp_path):
+    """Snapshots from before effective_date_estimated existed lack the field."""
+    import json
+
+    def n(nid, state, eff, **kw):
+        return {"notice_id": nid, "state": state, "employer": nid, "notice_date": "2026-03-01",
+                "effective_date": eff, "layoff_count": 10, "closure_category": "Layoff",
+                "company": {"id": 1, "canonical_company_id": None}, **kw}
+
+    path = tmp_path / "snap.jsonl"
+    path.write_text("\n".join(json.dumps(r) for r in (
+        n("ny-old", "NY", "2026-05-30"),  # no field, equals NY's +90 estimate
+        n("ca-old", "CA", "2026-05-15"),  # no field, real date
+        n("ca-new", "CA", "2026-04-30", effective_date_estimated=False),  # field wins
+    )))
+    df = load_notices_jsonl(path).set_index("notice_id")
+    assert df["effective_date"].isna().to_dict() == {
+        "ca-new": False, "ca-old": False, "ny-old": True}

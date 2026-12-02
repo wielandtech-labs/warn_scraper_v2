@@ -204,6 +204,11 @@ class Notice(Base):
     employer: Mapped[str] = mapped_column(String(512), nullable=False)
     notice_date: Mapped[date | None] = mapped_column(Date, index=True)
     effective_date: Mapped[date | None] = mapped_column(Date, index=True)
+    # True when effective_date is our estimate (notice_date + the state's
+    # notice period, see warn_v2/notice_period.py), not a date from the source.
+    effective_date_estimated: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     layoff_count: Mapped[int | None] = mapped_column(Integer)
     closure_type: Mapped[str | None] = mapped_column(Text)
     # Normalized bucket derived from closure_type: 'Closure' | 'Layoff' | None.

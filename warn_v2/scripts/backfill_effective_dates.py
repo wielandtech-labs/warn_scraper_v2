@@ -57,6 +57,7 @@ def backfill_effective_dates(
                 notice.effective_date = estimated_effective_date(
                     notice.state, notice.notice_date
                 )
+                notice.effective_date_estimated = True
             session.commit()
 
     return {"updated": len(notices)}

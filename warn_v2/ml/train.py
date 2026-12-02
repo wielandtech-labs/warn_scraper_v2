@@ -34,7 +34,13 @@ from sqlalchemy.orm import Session
 from warn_v2.db.models import MlModelRun, RepeatRiskScore
 from warn_v2.ml import MODEL
 from warn_v2.ml.backtest import FittedModel, default_years, fit, run_backtest
-from warn_v2.ml.events import FEATURES, HORIZON_DAYS, build_events, load_notices
+from warn_v2.ml.events import (
+    FEATURE_VERSION,
+    FEATURES,
+    HORIZON_DAYS,
+    build_events,
+    load_notices,
+)
 from warn_v2.ml.report import build_report, render_markdown
 from warn_v2.reports.generate import _atomic_write
 
@@ -167,7 +173,9 @@ def _load(run: MlModelRun) -> dict[str, Any] | None:
     except Exception as exc:  # unpickling raises almost anything on skew
         log.warning("champion %s artifact unreadable (%s)", run.version, exc)
         return None
-    if bundle.get("features") != FEATURES or bundle.get("sklearn") != sklearn.__version__:
+    if (bundle.get("features") != FEATURES
+            or bundle.get("feature_version") != FEATURE_VERSION
+            or bundle.get("sklearn") != sklearn.__version__):
         log.warning("champion %s was built for other features/sklearn", run.version)
         return None
     return bundle
@@ -248,7 +256,8 @@ def train_and_score(
     artifact_dir = reports_dir / "models" / MODEL / version
     artifact_dir.mkdir(parents=True, exist_ok=True)
     joblib.dump(
-        {"model": challenger, "features": FEATURES, "sklearn": sklearn.__version__,
+        {"model": challenger, "features": FEATURES, "feature_version": FEATURE_VERSION,
+         "sklearn": sklearn.__version__,
          "version": version, "reference_scores": reference},
         artifact_dir / "model.joblib",
     )

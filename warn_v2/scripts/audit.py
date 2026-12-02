@@ -11,8 +11,8 @@ noted):
   * per-year notice counts, with gap flags for empty interior years
   * field fill-rates: effective_date, layoff_count, closure_type, address,
     raw_notice_url, pdf_path, location_id, company naics_code, company enriched
-  * estimated_date ratio — share of effective_dates equal to notice_date + the
-    state's notice period (our fallback rather than a real source date)
+  * estimated_date ratio — share of effective_dates flagged as our
+    notice-period estimate rather than a real source date
   * PDF coverage — for direct-PDF states, share with a stored pdf_path
   * geocoding — locations with NULL coords; coords outside the state bbox;
     notices carrying a street address (``backfill-geo --rerun-address`` targets);
@@ -47,7 +47,6 @@ from warn_v2.db.models import (
     ScraperRun,
 )
 from warn_v2.geo.bbox import STATE_BBOX as _BBOX
-from warn_v2.notice_period import is_estimated_effective_date
 from warn_v2.scrapers.registry import all_states, get_scraper
 
 log = logging.getLogger(__name__)
@@ -242,6 +241,7 @@ def audit_states(
             Notice.state,
             Notice.notice_date,
             Notice.effective_date,
+            Notice.effective_date_estimated,
             Notice.layoff_count,
             Notice.closure_type,
             Notice.address,
@@ -263,7 +263,8 @@ def audit_states(
 
     for row in session.execute(stmt).all():
         (
-            state, notice_date, effective_date, layoff_count, closure_type,
+            state, notice_date, effective_date, effective_date_estimated,
+            layoff_count, closure_type,
             address, raw_notice_url, pdf_path, location_id, is_superseded,
             lat, lon, geocode_source, enriched_at, naics_code,
         ) = row
@@ -282,9 +283,7 @@ def audit_states(
 
         if effective_date is not None:
             sa.fill["effective_date"] += 1
-            # Equal to the notice-period fallback set on insert (pipeline/storage.py):
-            # almost certainly our estimate, not a real source date.
-            if is_estimated_effective_date(state, notice_date, effective_date):
+            if effective_date_estimated:
                 sa.estimated_dates += 1
             if notice_date is not None and effective_date < notice_date:
                 sa.eff_before_notice += 1

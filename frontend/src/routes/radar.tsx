@@ -15,6 +15,7 @@ import { SkeletonTable } from "../components/Skeleton";
 import { StateSilhouette } from "../components/StateSilhouette";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { fmtDate, fmtNum } from "../lib/format";
+import { EstimatedMark } from "../components/EstimatedMark";
 import type { OccupationEstimate, RadarNoticeOut } from "../api/types";
 
 const PAGE_SIZE = 50;
@@ -161,6 +162,7 @@ export function RadarPage() {
               className="whitespace-nowrap font-medium text-sky-700 hover:underline dark:text-sky-400"
             >
               {fmtDate(row.effective_date)}
+              {row.effective_date_estimated && <EstimatedMark />}
               <span
                 className={`ml-1.5 rounded-full px-1.5 py-0.5 text-xs font-normal ${
                   row.days_until <= SOON_DAYS

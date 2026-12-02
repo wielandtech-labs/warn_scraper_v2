@@ -1179,7 +1179,8 @@ def _notice_meta(nid: str, db: Session | None) -> PageMeta:
     if notc.closure_type:
         details.append(notc.closure_type.strip().lower())
     if notc.effective_date:
-        details.append(f"effective {_fmt_day(notc.effective_date)}")
+        est = " (estimated)" if notc.effective_date_estimated else ""
+        details.append(f"effective {_fmt_day(notc.effective_date)}{est}")
     desc += (": " + ", ".join(details) + ".") if details else "."
     return PageMeta(
         f"{title} — WARN Index",
@@ -1224,7 +1225,8 @@ def _notice_body(n: Any, place: str) -> str:
     if n.notice_date:
         rows.append(("Notice date", _fmt_day(n.notice_date)))
     if n.effective_date:
-        rows.append(("Effective date", _fmt_day(n.effective_date)))
+        est = " (estimated)" if n.effective_date_estimated else ""
+        rows.append(("Effective date", _fmt_day(n.effective_date) + est))
     sources = [
         x for x in (
             _external(n.raw_notice_url, "Original notice"),

@@ -202,7 +202,8 @@ def _rss(title: str, description: str, path: str, notices: list[Notice]) -> Resp
         if n.closure_category:
             parts.append(n.closure_category)
         if n.effective_date:
-            parts.append(f"effective {n.effective_date.isoformat()}")
+            est = " (estimated)" if n.effective_date_estimated else ""
+            parts.append(f"effective {n.effective_date.isoformat()}{est}")
         SubElement(item, "description").text = "; ".join(parts) or "WARN notice"
         if n.notice_date:
             dt = datetime(n.notice_date.year, n.notice_date.month, n.notice_date.day,

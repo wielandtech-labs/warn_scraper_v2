@@ -18,6 +18,7 @@ import { StateSilhouette } from "../components/StateSilhouette";
 import { IndustryLabel } from "../components/IndustryLabel";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { fmtDate, fmtNum, fmtRelativeDays, stateName } from "../lib/format";
+import { ESTIMATED_TITLE } from "../components/EstimatedMark";
 
 const OTHER_FILINGS = 5;
 
@@ -157,7 +158,15 @@ export function NoticeDetail() {
         <Figure
           label="Effective"
           value={fmtDate(n.effective_date)}
-          note={fmtRelativeDays(n.effective_date) ?? undefined}
+          note={
+            n.effective_date_estimated ? (
+              <span title={ESTIMATED_TITLE}>
+                {["Estimated", fmtRelativeDays(n.effective_date)].filter(Boolean).join(" · ")}
+              </span>
+            ) : (
+              fmtRelativeDays(n.effective_date) ?? undefined
+            )
+          }
         />
         <Figure label="Type" value={n.closure_type ?? n.closure_category ?? "—"} />
       </Figures>
