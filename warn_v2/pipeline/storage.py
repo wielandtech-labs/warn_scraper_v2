@@ -231,7 +231,8 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
             })
             # Our estimate was built from the pre-read above.  If another writer
             # inserted this notice since then, it must only fill a missing date,
-            # never replace the date that writer stored (#513).
+            # never replace the date that writer stored (#513).  This replaces
+            # the plain _UPDATE_FIELDS entry for effective_date set just above.
             keep_current = or_(
                 stmt.excluded.effective_date.is_(None),
                 and_(

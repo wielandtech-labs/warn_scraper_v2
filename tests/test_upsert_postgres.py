@@ -98,8 +98,8 @@ def test_estimate_does_not_replace_a_real_date_inserted_concurrently(pg, monkeyp
 
 
 def test_estimate_fills_a_row_inserted_concurrently_without_a_date(pg, monkeypatch):
-    # Writer B's row has no date at all (no notice_date to estimate from is
-    # not reachable through upsert_notices, so null it directly).
+    # Writer B's row has no date.  upsert_notices always stores one when the
+    # row has a notice_date, so set it to NULL directly.
     upsert_notices(pg, [_row(effective_date=_REAL_DATE)])
     pg.execute(text("UPDATE notices SET effective_date = NULL"))
     pg.commit()
