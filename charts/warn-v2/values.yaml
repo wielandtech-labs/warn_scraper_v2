@@ -164,7 +164,9 @@ api:
   # name: value. This is how the app's env-tunable settings are set without
   # a code deploy: the RATE_* limits (warn_v2/api/ratelimit.py, routes/auth.py)
   # and FORWARDED_ALLOW_IPS (which proxies uvicorn believes X-Forwarded-For
-  # from; see `warn-v2 serve`).
+  # from; see `warn-v2 serve`). Values must be quoted strings. Do not repeat a
+  # name the chart already sets (DATABASE_URL, SITE_BASE_URL, PDF_DIR, ...): a
+  # duplicate entry in the env list makes upgrade patches unpredictable.
   extraEnv: {}
   resources:
     # 256Mi OOMKilled the API on 2026-07-07 once the DB passed ~45k notices
