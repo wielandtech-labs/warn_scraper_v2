@@ -195,11 +195,13 @@ def enforce_limits(
 # these hold today; they reset on restart and would multiply by the replica
 # count if the API ever scales out.
 #
-# Per-IP limits here are deliberately loose backstops. Until the droplet passes
-# real client addresses through (w_homelab#1345) every public request shares one
-# IP, so a per-IP limit is site-wide; and because uvicorn trusts every
-# X-Forwarded-For hop (see `warn-v2 serve`), a client can also split its own
-# buckets. The tight limits are keyed on the email address instead.
+# Per-IP limits here are backstops; the tight limits are keyed on the email
+# address (and, for login, on the address and client together). Real client
+# addresses reach the app since w_homelab#1345, but a per-IP limit is only as
+# good as the address uvicorn reports: FORWARDED_ALLOW_IPS must name only the
+# ingress hop (see `warn-v2 serve`), or a client can pick its own bucket with a
+# forged X-Forwarded-For. People behind one address (an office, a carrier NAT)
+# share these, so keep them well above what one person needs.
 
 
 def throttle(limiter: SlidingWindowLimiter, ident: str, limit: int) -> None:

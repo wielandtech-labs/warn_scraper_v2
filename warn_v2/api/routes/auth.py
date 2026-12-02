@@ -29,11 +29,18 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
-# Login: a tight per-address limit stops password guessing (and argon2 CPU
-# burn) on one account; the per-IP limit is a loose backstop because public
-# traffic currently shares one client IP (see the notes in ratelimit.py).
-LOGIN_EMAIL_LIMIT = int(os.getenv("RATE_LOGIN_EMAIL_PER_15MIN", "5"))
+# Login. Three limits, checked in this order:
+# - per client IP: a backstop against one client trying many accounts;
+# - per (address, client IP): the tight one. It stops password guessing (and
+#   argon2 CPU burn) from one client without letting a stranger lock the owner
+#   out: the owner's own client has its own count (w_homelab#1817);
+# - per address across all clients: a ceiling on guessing spread over many
+#   clients. Only attempts the per-client limit let through count towards it,
+#   so one client cannot use it up.
+LOGIN_PAIR_LIMIT = int(os.getenv("RATE_LOGIN_EMAIL_IP_PER_15MIN", "5"))
+LOGIN_EMAIL_LIMIT = int(os.getenv("RATE_LOGIN_EMAIL_PER_15MIN", "50"))
 LOGIN_IP_LIMIT = int(os.getenv("RATE_LOGIN_IP_PER_MIN", "60"))
+_login_pair_limiter = SlidingWindowLimiter(window=900)
 _login_email_limiter = SlidingWindowLimiter(window=900)
 _login_ip_limiter = SlidingWindowLimiter(window=60)
 
@@ -75,13 +82,16 @@ def login(
     body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)
 ) -> MeOut:
     # Before authenticate(), so a throttled attempt costs no argon2 hash. A
-    # successful login clears the address's count, so only failures add up.
+    # successful login clears the counts, so only failures add up.
     email = body.email.strip().lower()
     ip = request.client.host if request.client else "unknown"
+    pair = f"{email}|{ip}"
     throttle(_login_ip_limiter, ip, LOGIN_IP_LIMIT)
+    throttle(_login_pair_limiter, pair, LOGIN_PAIR_LIMIT)
     throttle(_login_email_limiter, email, LOGIN_EMAIL_LIMIT)
     result = auth.authenticate(db, body.email, body.password)
     if result is not None:
+        _login_pair_limiter.reset(pair)
         _login_email_limiter.reset(email)
     if result is None:
         # Same message for unknown email and wrong password — no enumeration.

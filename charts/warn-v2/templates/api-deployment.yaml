@@ -48,6 +48,10 @@ spec:
             - name: PDF_DIR
               value: /var/pdfs
             {{- end }}
+            {{- range $name, $value := .Values.api.extraEnv }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
             {{- if .Values.reportStorage.enabled }}
             - name: REPORTS_DIR
               value: /var/reports
