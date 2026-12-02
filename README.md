@@ -132,7 +132,7 @@ Wyoming publish no usable notice list; see
 ## Quick start
 
 You need Python 3.12+, [uv](https://docs.astral.sh/uv/) and a Postgres
-database. Node 20 is only needed to work on the frontend.
+database. Node 24 is only needed to work on the frontend.
 
 ```bash
 uv sync --extra dev

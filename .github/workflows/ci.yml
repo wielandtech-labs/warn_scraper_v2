@@ -101,7 +101,7 @@ jobs:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
-          node-version: "20"
+          node-version: "24"
           # Enable npm cache only when a lockfile is committed; setup-node errors
           # hard if cache-dependency-path points at a missing file.
           cache: ${{ hashFiles('frontend/package-lock.json') != '' && 'npm' || '' }}
