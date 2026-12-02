@@ -17,6 +17,7 @@ spec:
       # state that failed — hammering every healthy source. A transient
       # single-state blip instead recovers on the next daily run; sustained
       # outages surface via the scraper_runs table, not the Job exit code.
+      ttlSecondsAfterFinished: 259200
       backoffLimit: 0
       template:
         metadata:
