@@ -303,10 +303,11 @@ def serve(host: str, port: int, reload: bool) -> None:
     # proxy_headers: behind Traefik every request arrives from the pod network,
     # so request.client.host is the ingress hop unless uvicorn applies
     # X-Forwarded-For — without it, per-IP rate limiting would collapse all
-    # anonymous traffic into one shared bucket. The "*" default trusts every
-    # hop, which lets a client spoof its own XFF to *split* rate-limit buckets
-    # (dodging, never collapsing); narrow via FORWARDED_ALLOW_IPS (e.g. the
-    # cluster pod CIDR) once verified in prod — a values change, not a deploy.
+    # anonymous traffic into one shared bucket. The "*" default (local use)
+    # trusts every hop, which lets a client forge X-Forwarded-For to pick its
+    # own rate-limit bucket. Deployments set FORWARDED_ALLOW_IPS to the ingress
+    # hop only (addresses or CIDRs, e.g. the cluster pod network; the chart's
+    # api.extraEnv), so uvicorn takes the address the ingress itself saw.
     uvicorn.run(
         "warn_v2.api:app",
         host=host,

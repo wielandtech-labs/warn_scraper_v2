@@ -48,6 +48,13 @@ spec:
             - name: PDF_DIR
               value: /var/pdfs
             {{- end }}
+            {{- range $name, $value := .Values.api.extraEnv }}
+            {{- if not (kindIs "string" $value) }}
+            {{- fail (printf "api.extraEnv.%s must be a quoted string (a bare number can render as 1e+06)" $name) }}
+            {{- end }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
             {{- if .Values.reportStorage.enabled }}
             - name: REPORTS_DIR
               value: /var/reports
