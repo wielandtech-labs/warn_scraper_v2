@@ -14,6 +14,7 @@ spec:
   failedJobsHistoryLimit: 5
   jobTemplate:
     spec:
+      ttlSecondsAfterFinished: 259200
       backoffLimit: 1
       {{- with .Values.enricher.activeDeadlineSeconds }}
       # Paired with Forbid above: a run that hangs (rather than fails) is an

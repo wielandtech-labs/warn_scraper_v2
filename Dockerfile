@@ -1,7 +1,7 @@
 # --- stage 1: build the React SPA ---
 # Produces /build/dist which is copied into the python image at /app/warn_v2/api/static
 # so FastAPI (StaticFiles mount, see warn_v2/api/__init__.py) can serve it.
-FROM node:20-alpine AS frontend
+FROM node:24-alpine AS frontend
 WORKDIR /build
 
 COPY frontend/package.json frontend/package-lock.json* ./

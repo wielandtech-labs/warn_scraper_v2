@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -229,9 +229,24 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
                 f: func.coalesce(getattr(stmt.excluded, f), getattr(Notice, f))
                 for f in _UPDATE_FIELDS
             })
+            # Our estimate was built from the pre-read above.  If another writer
+            # inserted this notice since then, it must only fill a missing date,
+            # never replace the date that writer stored (#513).  This replaces
+            # the plain _UPDATE_FIELDS entry for effective_date set just above.
+            keep_current = or_(
+                stmt.excluded.effective_date.is_(None),
+                and_(
+                    stmt.excluded.effective_date_estimated,
+                    Notice.effective_date.is_not(None),
+                ),
+            )
+            set_["effective_date"] = case(
+                (keep_current, Notice.effective_date),
+                else_=stmt.excluded.effective_date,
+            )
             # The flag follows whichever effective_date the row ends up with.
             set_["effective_date_estimated"] = case(
-                (stmt.excluded.effective_date.is_(None), Notice.effective_date_estimated),
+                (keep_current, Notice.effective_date_estimated),
                 else_=stmt.excluded.effective_date_estimated,
             )
             stmt = stmt.on_conflict_do_update(
