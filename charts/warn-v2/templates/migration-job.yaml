@@ -26,7 +26,9 @@ spec:
           {{- include "warn-v2.containerSecurityContext" . | nindent 10 }}
           image: {{ include "warn-v2.image" . }}
           imagePullPolicy: {{ .Values.image.pullPolicy }}
-          command: ["uv", "run", "alembic", "upgrade", "head"]
+          # The venv's alembic by absolute path: no uv at runtime, and it also
+          # works on images built before /app/.venv/bin was put on PATH.
+          command: ["/app/.venv/bin/alembic", "upgrade", "head"]
           env:
             {{- include "warn-v2.envSecrets" . | nindent 12 }}
           resources:

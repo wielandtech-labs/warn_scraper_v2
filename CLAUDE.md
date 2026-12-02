@@ -62,9 +62,10 @@ port back (live `ports` stayed `[]`), and #360's did. After any change to `api-d
   read-only (global CLAUDE.md); prefer the `homelab-ro` MCP tools for reads.
 - Credentials: always passed via `secretKeyRef` in pod specs — never decoded in transcript.
 - `DATABASE_URL` secret: name `warn-v2-db`, key `url`.
-- One-off Jobs: use `command: ["uv","run","python","-c"]` for inline python (plain
-  `python` lacks deps); use `args: ["subcommand"]` for CLI entrypoints.
-  Always clean up Jobs after.
+- One-off Jobs: use `command: ["/app/.venv/bin/python","-c"]` for inline python
+  (the system `python` lacks deps; the venv is also first on `PATH` in images
+  built since #477, and `uv run python` still works); use
+  `args: ["subcommand"]` for CLI entrypoints. Always clean up Jobs after.
 
 ## GitOps rules (mirrors w_homelab CLAUDE.md)
 
