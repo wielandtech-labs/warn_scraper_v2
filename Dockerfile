@@ -92,5 +92,6 @@ USER warn
 ENV PATH="/app/.venv/bin:$PATH" \
     UV_NO_SYNC=1
 
-ENTRYPOINT ["warn-v2"]
+# Absolute path: a derived image that sets its own PATH still starts.
+ENTRYPOINT ["/app/.venv/bin/warn-v2"]
 CMD ["--help"]
