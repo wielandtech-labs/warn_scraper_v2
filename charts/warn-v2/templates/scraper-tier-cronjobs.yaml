@@ -19,6 +19,7 @@ spec:
   failedJobsHistoryLimit: 5
   jobTemplate:
     spec:
+      ttlSecondsAfterFinished: 259200
       backoffLimit: 0
       template:
         metadata:
@@ -64,6 +65,7 @@ spec:
   failedJobsHistoryLimit: 5
   jobTemplate:
     spec:
+      ttlSecondsAfterFinished: 259200
       backoffLimit: 0
       template:
         metadata:

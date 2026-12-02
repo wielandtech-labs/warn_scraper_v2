@@ -16,6 +16,7 @@ spec:
       # can't abort the run) and skips notices it has already stored, so a
       # Job-level retry mainly re-fetches the sources that legitimately errored.
       # A failed run recovers on the next daily pass instead.
+      ttlSecondsAfterFinished: 259200
       backoffLimit: 0
       template:
         metadata:

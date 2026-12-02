@@ -13,6 +13,7 @@ spec:
   jobTemplate:
     spec:
       # No retry: the run is deterministic, and the next weekly run self-heals.
+      ttlSecondsAfterFinished: 259200
       backoffLimit: 0
       template:
         metadata:
