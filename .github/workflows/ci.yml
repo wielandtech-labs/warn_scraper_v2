@@ -90,6 +90,44 @@ jobs:
       - name: Chart version moved if the chart changed
         run: .github/scripts/check_chart_version.sh HEAD^1
 
+  test-postgres:
+    # The ON CONFLICT branch of upsert_notices (tests/test_upsert_postgres.py)
+    # needs a real Postgres, and the self-hosted runners have no Docker daemon
+    # for a service container. So this one file runs on a GitHub-hosted runner
+    # (free for this public repo) against the major version prod runs.
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: pw
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      TEST_POSTGRES_URL: postgresql+psycopg://postgres:pw@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v8.1.0
+        with:
+          enable-cache: true
+      - name: Set up Python 3.12
+        run: uv python install 3.12
+      - name: Sync deps
+        run: uv sync --extra dev
+      - name: Test (Postgres)
+        # The tests skip themselves without TEST_POSTGRES_URL; fail if any did,
+        # so this job can't go green while testing nothing.
+        shell: bash
+        run: |
+          uv run python -m pytest tests/test_upsert_postgres.py -v -rs | tee pytest.log
+          if grep -q SKIPPED pytest.log; then
+            echo "::error::Postgres tests were skipped"
+            exit 1
+          fi
+
   frontend:
     # Fork PRs run on GitHub-hosted runners, never on the self-hosted ones
     # (they sit inside the cluster).
