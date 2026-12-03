@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import UTC, datetime
 from typing import Any
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import and_, case, func, literal_column, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
@@ -186,9 +186,10 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
             "location_id": location.id if location else None,
         }
 
-        # Pre-check to distinguish insert vs. fill-in update.  PG's
-        # ON CONFLICT DO UPDATE returns rowcount=1 for both paths, so we
-        # can't rely on it for the rows_new counter.
+        # Pre-check to distinguish insert vs. fill-in update.  On SQLite it
+        # also drives the rows_new counter; on Postgres the counter comes from
+        # the statement itself, since another writer may insert the notice
+        # between this read and our INSERT (#516).
         existing = session.get(Notice, nid)
 
         # A WARN notice cannot be filed in the future.  Some sources (e.g. MI)
@@ -249,12 +250,16 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
                 (keep_current, Notice.effective_date_estimated),
                 else_=stmt.excluded.effective_date_estimated,
             )
-            stmt = stmt.on_conflict_do_update(
-                index_elements=["notice_id"],
-                set_=set_,
-            )
-            session.execute(stmt)
-            if existing is None:
+            # xmax is 0 only on a row this statement inserted; the DO UPDATE
+            # path stamps it with our transaction id.  ON CONFLICT DO UPDATE
+            # returns rowcount=1 for both paths, so rowcount can't tell them apart.
+            inserted: bool = session.execute(
+                stmt.on_conflict_do_update(
+                    index_elements=["notice_id"],
+                    set_=set_,
+                ).returning(literal_column("xmax = 0"))
+            ).scalar_one()
+            if inserted:
                 new += 1
         else:
             if existing is None:
