@@ -41,6 +41,43 @@ jobs:
     steps:
     - uses: actions/checkout@v6
 
+    # The prod tag's stamp is the run time and Flux deploys the newest
+    # stamp, so re-running an old main run would deploy old code to prod.
+    # Fail before anything is pushed when main has moved on in the files
+    # this workflow builds from (wielandtech-labs/w_homelab#2198). Newer
+    # commits that only touch files the trigger's path filter skips don't
+    # count: they start no run of their own, so this one is still main's
+    # latest image. Roll back by pinning a tag in w_homelab (rollback
+    # skill), never by re-running a run.
+    - name: Check main has no newer change to the image
+      if: github.ref == 'refs/heads/main'
+      shell: bash
+      env:
+        SHA: ${{ github.sha }}
+      run: |
+        set -euo pipefail
+        if ! git fetch --quiet --no-tags --depth=1 origin +refs/heads/main:refs/remotes/origin/main; then
+          echo "::error::Cannot read the head of main from origin; not publishing."
+          exit 1
+        fi
+        head="$(git rev-parse refs/remotes/origin/main)"
+        if [ "$head" = "$SHA" ]; then
+          echo "${SHA} is the head of main."
+          exit 0
+        fi
+        # Same paths as on.push above; keep the two in sync.
+        newer="$({
+          git diff --name-only "$SHA" "$head" -- . ':(exclude,glob)**/*.md' ':(exclude,glob)docs/**' ':(exclude,glob)scripts/**' ':(exclude).github/workflows/ci.yml'
+          git diff --name-only "$SHA" "$head" -- warn_v2/reports/published
+        } | sort -u)"
+        if [ -n "$newer" ]; then
+          echo "Changed since ${SHA}:"
+          echo "$newer"
+          echo "::error::main has moved on from ${SHA} to ${head} in files this image is built from (listed above): re-running an old main run would deploy old code to prod as the newest tag, so this run publishes nothing. To roll back, pin a tag in w_homelab (rollback skill); to redeploy main, re-run main's latest run of this workflow or push a new commit."
+          exit 1
+        fi
+        echo "main has moved on to ${head}, but only in files this workflow skips; ${SHA} is still main's latest image."
+
     - name: Set up Docker Buildx (remote buildkitd)
       uses: docker/setup-buildx-action@v4
       with:
