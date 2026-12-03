@@ -139,3 +139,16 @@ def test_reupsert_without_a_date_keeps_the_real_one(pg):
     notice = pg.query(Notice).one()
     assert notice.effective_date == _REAL_DATE
     assert notice.effective_date_estimated is False
+
+
+def test_raced_upsert_does_not_count_the_notice_as_new(pg, monkeypatch):
+    # Writer B inserted the notice first and counted it as new.
+    assert upsert_notices(pg, [_row(effective_date=_REAL_DATE)]) == (1, 1)
+    pg.commit()
+
+    # Writer A's pre-read ran before B's insert, so it saw no row; its
+    # INSERT ... ON CONFLICT only updated B's row, so it must not count it.
+    _stale_pre_read(pg, monkeypatch)
+    assert upsert_notices(pg, [_row()]) == (1, 0)
+    pg.commit()
+    assert pg.query(Notice).count() == 1
