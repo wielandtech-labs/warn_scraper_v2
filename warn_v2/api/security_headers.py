@@ -5,11 +5,10 @@ sites, so a router-wide ``X-Frame-Options`` would break it. Framing policy and
 the rest therefore live here, where the path is known:
 
 - ``X-Content-Type-Options: nosniff`` on every response.
-- ``Content-Security-Policy: frame-ancestors 'self'`` on everything except
+- ``Content-Security-Policy`` with the full policy (``SITE_CSP`` or
+  ``DOCS_CSP``, both ending in ``frame-ancestors 'self'``) on everything except
   ``/embed/*``, which sends its own ``frame-ancestors *`` (routes/embed.py).
-- ``Content-Security-Policy-Report-Only`` with the full policy, also except
-  ``/embed/*``. Report-Only blocks nothing; violations show in the browser
-  console. It becomes the enforced policy once a soak shows none.
+  Enforced since a Report-Only soak found no violations (w_homelab#1648).
 
 ``setdefault`` throughout, so a route that sets one of these keeps its value.
 """
@@ -97,8 +96,7 @@ class SecurityHeadersMiddleware:
                 headers = MutableHeaders(scope=message)
                 headers.setdefault("X-Content-Type-Options", "nosniff")
                 if policy is not None:
-                    headers.setdefault("Content-Security-Policy", "frame-ancestors 'self'")
-                    headers.setdefault("Content-Security-Policy-Report-Only", policy)
+                    headers.setdefault("Content-Security-Policy", policy)
             await send(message)
 
         await self.app(scope, receive, send_with_headers)
