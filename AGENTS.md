@@ -185,3 +185,7 @@ commit here, or pin the previous tag in w_homelab and remove the line's
 `$imagepolicy` marker; a plain tag revert is bumped forward again by Flux
 image automation. Details in CLAUDE.md, "Production gate". Platform-wide conventions:
 `docs/onboarding-new-app.md` in w_homelab.
+Never roll back by re-running an old main run: the prod stamp is the run
+time, so it would deploy old code as the newest tag. `docker.yml` now fails
+such a run before it publishes when main has since changed files the image is
+built from (w_homelab#2198).
