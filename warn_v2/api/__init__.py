@@ -86,7 +86,7 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
             CanonicalHostMiddleware, hosts=hosts, canonical=site_base_url()
         )
 
-    # nosniff, frame-ancestors and the Report-Only CSP; /embed/* keeps its own
+    # nosniff and the CSP (with frame-ancestors); /embed/* keeps its own
     # framing policy. Outermost, so the canonical-host redirects get them too.
     # See warn_v2.api.security_headers.
     app.add_middleware(SecurityHeadersMiddleware)

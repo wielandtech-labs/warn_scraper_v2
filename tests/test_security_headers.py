@@ -27,20 +27,20 @@ def _client() -> TestClient:
     return TestClient(app)
 
 
-def test_site_pages_get_nosniff_enforced_framing_and_report_only_policy():
+def test_site_pages_get_nosniff_and_the_enforced_policy():
     resp = _client().get("/notices")
     assert resp.headers["x-content-type-options"] == "nosniff"
-    assert resp.headers["content-security-policy"] == "frame-ancestors 'self'"
-    assert resp.headers["content-security-policy-report-only"] == SITE_CSP
+    assert resp.headers.get_list("content-security-policy") == [SITE_CSP]
+    assert "content-security-policy-report-only" not in resp.headers
 
 
 def test_docs_pages_get_the_docs_policy():
     for path in ("/docs", "/redoc", "/docs/oauth2-redirect"):
         resp = _client().get(path)
-        assert resp.headers["content-security-policy-report-only"] == DOCS_CSP, path
+        assert resp.headers.get_list("content-security-policy") == [DOCS_CSP], path
 
 
-def test_embed_keeps_its_own_framing_and_gets_no_report_only_policy():
+def test_embed_keeps_its_own_framing_policy():
     resp = _client().get("/embed/notices/abc")
     assert resp.headers.get_list("content-security-policy") == ["frame-ancestors *"]
     assert "content-security-policy-report-only" not in resp.headers
@@ -51,7 +51,7 @@ def test_route_headers_win():
     assert _client().get("/own").headers.get_list("x-content-type-options") == ["custom"]
 
 
-def test_report_only_policies_keep_the_hardening_directives():
+def test_policies_keep_the_hardening_directives():
     for policy in (SITE_CSP, DOCS_CSP):
         assert "frame-ancestors 'self'" in policy
         assert "object-src 'none'" in policy
