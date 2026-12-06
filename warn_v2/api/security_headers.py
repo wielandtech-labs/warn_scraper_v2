@@ -7,7 +7,8 @@ the rest therefore live here, where the path is known:
 - ``X-Content-Type-Options: nosniff`` on every response.
 - ``Content-Security-Policy`` with the full policy (``SITE_CSP`` or
   ``DOCS_CSP``, both ending in ``frame-ancestors 'self'``) on everything except
-  ``/embed/*``, which sends its own ``frame-ancestors *`` (routes/embed.py).
+  ``/embed/*``, which sends its own ``frame-ancestors *`` (routes/embed.py),
+  and notice PDFs, which send ``PDF_CSP`` (routes/notices.py).
   Enforced since a Report-Only soak found no violations (w_homelab#1648).
 
 ``setdefault`` throughout, so a route that sets one of these keeps its value.
@@ -65,6 +66,12 @@ DOCS_CSP = "; ".join(
         "frame-ancestors 'self'",
     ]
 )
+
+# Notice PDFs (/api/notices/{id}/pdf), framed by the notice page. Chrome
+# renders a PDF through its built-in viewer plugin, which the PDF response's
+# own object-src 'none' blocks ("This content is blocked"), so this policy
+# keeps only the framing rule. A PDF runs no page scripts to restrict.
+PDF_CSP = "frame-ancestors 'self'"
 
 _EMBED_PREFIX = "/embed/"
 

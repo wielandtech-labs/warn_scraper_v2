@@ -1296,3 +1296,22 @@ def test_company_summary_empty_and_not_found(api_client, db):
         "last_notice": None, "by_year": [], "by_state": [],
     }
     assert api_client.get("/api/companies/999999/summary").status_code == 404
+
+
+def test_notice_pdf_policy_lets_the_browser_viewer_render(api_client, db, tmp_path, monkeypatch):
+    # SITE_CSP's object-src 'none' on the PDF itself blocks Chrome's viewer
+    # plugin inside the notice page's iframe; the PDF keeps only framing.
+    from warn_v2.api.routes import notices
+    from warn_v2.api.security_headers import PDF_CSP
+
+    monkeypatch.setattr(notices, "_PDF_DIR", tmp_path)
+    (tmp_path / "n.pdf").write_bytes(b"%PDF-1.4\n")
+    n = _notice(db)
+    n.pdf_path = "n.pdf"
+    db.commit()
+
+    resp = api_client.get(f"/api/notices/{n.notice_id}/pdf")
+    assert resp.status_code == 200
+    assert resp.headers.get_list("content-security-policy") == [PDF_CSP]
+    assert "object-src" not in PDF_CSP
+    assert "frame-ancestors 'self'" in PDF_CSP
