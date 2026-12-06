@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from warn_v2.api.deps import PaginationParams, ViewerSchemas, get_db
 from warn_v2.api.filters import apply_notice_filters
 from warn_v2.api.schemas import Page
+from warn_v2.api.security_headers import PDF_CSP
 from warn_v2.db.models import Notice
 
 router = APIRouter(prefix="/notices", tags=["notices"])
@@ -135,4 +136,6 @@ def get_notice_pdf(notice_id: str, db: Session = Depends(get_db)) -> FileRespons
         raise HTTPException(status_code=400, detail="Invalid path")
     if not full_path.exists():
         raise HTTPException(status_code=404, detail="PDF file missing")
-    return FileResponse(full_path, media_type="application/pdf")
+    return FileResponse(
+        full_path, media_type="application/pdf", headers={"Content-Security-Policy": PDF_CSP}
+    )
