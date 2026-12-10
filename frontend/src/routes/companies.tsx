@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { type ColumnDef } from "@tanstack/react-table";
 import { useMemo } from "react";
 
 import { api } from "../api/client";
 import { CompanyLogo } from "../components/CompanyLogo";
-import { DataTable } from "../components/DataTable";
+import { DataTable, type DataTableColumnDef } from "../components/DataTable";
 import { ExportButtons } from "../components/ExportButtons";
 import { PageHeader } from "../components/PageHeader";
 import { Pagination } from "../components/Pagination";
@@ -141,7 +140,7 @@ function CompaniesView() {
   // Inline magnitude bars scale to the largest company on the page.
   const pageMax = Math.max(1, ...(query.data?.items ?? []).map((c) => c.layoff_total ?? 0));
 
-  const columns = useMemo<ColumnDef<CompanyOut, unknown>[]>(
+  const columns = useMemo<DataTableColumnDef<CompanyOut>[]>(
     () => [
       {
         header: "Name",
@@ -333,7 +332,7 @@ function FamiliesView() {
   const familyMax = Math.max(1, ...(query.data ?? []).map((f) => f.layoff_total));
 
   // No onSortChange → DataTable sorts the 50 rows client-side.
-  const columns = useMemo<ColumnDef<ParentGroupStat, unknown>[]>(
+  const columns = useMemo<DataTableColumnDef<ParentGroupStat>[]>(
     () => [
       {
         header: "Family (largest member)",
