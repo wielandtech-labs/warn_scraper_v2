@@ -15,7 +15,7 @@ RUN npm run build
 
 
 # --- stage 2: python app ---
-FROM python:3.13-slim AS base
+FROM python:3.15-slim AS base
 
 # MALLOC_ARENA_MAX: glibc gives each thread its own heap arena by default,
 # and the API's threadpool fragments them until RSS reaches the pod limit
@@ -40,7 +40,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 RUN groupadd -g 1000 warn \
     && useradd -u 1000 -g warn -m -s /bin/bash warn
 
-COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /usr/local/bin/uv
 
 WORKDIR /app
 # One flag list for both syncs below: uv sync is exact, so a mismatch would
