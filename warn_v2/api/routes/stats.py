@@ -155,7 +155,7 @@ def _apply_date_filters(stmt, after: date | None, before: date | None):
     return stmt
 
 
-def _not_superseded(stmt: Select[Any]) -> Select[Any]:
+def _not_superseded[S: Select[*tuple[Any, ...]]](stmt: S) -> S:
     return stmt.where(Notice.is_superseded.is_(False))
 
 
