@@ -1,12 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { type ColumnDef } from "@tanstack/react-table";
 import { useMemo } from "react";
 
 import { api } from "../api/client";
 import { ClosureBadge } from "../components/ClosureBadge";
 import { CompanyLogo } from "../components/CompanyLogo";
-import { DataTable } from "../components/DataTable";
+import { DataTable, type DataTableColumnDef } from "../components/DataTable";
 import { EMPTY_FILTERS, FilterBar, type FilterValues } from "../components/FilterBar";
 import { PageHeader } from "../components/PageHeader";
 import { Pagination } from "../components/Pagination";
@@ -147,7 +146,7 @@ export function RadarPage() {
   // Sorting disabled on every column: the radar's one meaningful order is
   // soonest-effective-first (server-side); client sorting would silently
   // reshuffle only the fetched page.
-  const columns = useMemo<ColumnDef<RadarNoticeOut, unknown>[]>(
+  const columns = useMemo<DataTableColumnDef<RadarNoticeOut>[]>(
     () => [
       {
         header: "Effective",

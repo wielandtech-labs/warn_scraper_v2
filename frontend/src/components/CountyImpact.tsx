@@ -1,5 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ColumnDef } from "@tanstack/react-table";
 import {
   Bar,
   BarChart,
@@ -15,7 +14,7 @@ import type { CountyImpactStat } from "../api/types";
 import { useTheme } from "../hooks/useTheme";
 import { fmtNum } from "../lib/format";
 import { CHART_COLORS } from "../lib/themeColors";
-import { DataTable } from "./DataTable";
+import { DataTable, type DataTableColumnDef } from "./DataTable";
 import { QueryError } from "./QueryError";
 import { SkeletonChart } from "./Skeleton";
 
@@ -33,7 +32,7 @@ const CHART_ROWS = 15;
 
 const fmtPct = (v: number) => `${v.toFixed(2)}%`;
 
-const columns: ColumnDef<CountyImpactStat, unknown>[] = [
+const columns: DataTableColumnDef<CountyImpactStat>[] = [
   {
     header: "County",
     accessorKey: "county",

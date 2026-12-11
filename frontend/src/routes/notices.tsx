@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { type ColumnDef } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 
 import { api } from "../api/client";
@@ -8,7 +7,7 @@ import { ActiveFilters } from "../components/ActiveFilters";
 import { AlertSignup } from "../components/AlertSignup";
 import { ClosureBadge } from "../components/ClosureBadge";
 import { CompanyLogo } from "../components/CompanyLogo";
-import { DataTable } from "../components/DataTable";
+import { DataTable, type DataTableColumnDef } from "../components/DataTable";
 import { ExportButtons } from "../components/ExportButtons";
 import { EMPTY_FILTERS, FilterBar, type FilterValues } from "../components/FilterBar";
 import { NEW_NOTICE_DAYS } from "../components/NoticeList";
@@ -124,7 +123,7 @@ export function NoticesPage() {
   const pageMax = Math.max(1, ...(query.data?.items ?? []).map((n) => n.layoff_count ?? 0));
   const newCutoff = daysAgoIso(NEW_NOTICE_DAYS);
 
-  const columns = useMemo<ColumnDef<NoticeOut, unknown>[]>(
+  const columns = useMemo<DataTableColumnDef<NoticeOut>[]>(
     () => [
       {
         header: "Date",

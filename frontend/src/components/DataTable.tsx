@@ -1,35 +1,57 @@
 import {
+  createSortedRowModel,
   flexRender,
-  getCoreRowModel,
-  getSortedRowModel,
-  useReactTable,
+  rowSortingFeature,
+  sortFn_alphanumeric,
+  sortFn_datetime,
+  sortFn_text,
+  tableFeatures,
+  useTable,
+  type CellData,
   type ColumnDef,
   type RowData,
   type SortingState,
+  type TableFeatures,
 } from "@tanstack/react-table";
 import { useState, type ReactNode } from "react";
 
 declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  interface ColumnMeta<TData extends RowData, TValue> {
+  interface ColumnMeta<TFeatures extends TableFeatures, TData extends RowData, TValue extends CellData = CellData> {
     /** Right-align header and cells -- for numeric columns. */
     align?: "right";
   }
 }
 
-interface DataTableProps<T> {
+// v9 registers features explicitly. The three sortFns are the ones the default
+// `sortFn: "auto"` picks by name (v8 bundled them); numbers use the built-in
+// basic comparator.
+const features = tableFeatures({
+  rowSortingFeature,
+  sortedRowModel: createSortedRowModel(),
+  sortFns: {
+    alphanumeric: sortFn_alphanumeric,
+    datetime: sortFn_datetime,
+    text: sortFn_text,
+  },
+});
+
+/** Column definition for a DataTable over rows of type T. */
+export type DataTableColumnDef<T extends RowData> = ColumnDef<typeof features, T, unknown>;
+
+interface DataTableProps<T extends RowData> {
   data: T[];
-  columns: ColumnDef<T, unknown>[];
+  columns: DataTableColumnDef<T>[];
   emptyMessage?: string;
   /** Optional recovery action rendered under the empty message (e.g. clear filters). */
   emptyAction?: ReactNode;
-  /** Server-side sort control. When provided, client-side getSortedRowModel is disabled. */
+  /** Server-side sort control. When provided, the client-side sorted row model is bypassed. */
   sortBy?: string;
   sortDir?: "asc" | "desc";
   onSortChange?: (colId: string, dir: "asc" | "desc") => void;
 }
 
-export function DataTable<T>({
+export function DataTable<T extends RowData>({
   data,
   columns,
   emptyMessage = "No results.",
@@ -49,13 +71,13 @@ export function DataTable<T>({
       : []
     : localSorting;
 
-  const table = useReactTable({
+  const table = useTable({
+    features,
     data,
     columns,
     state: { sorting },
     onSortingChange: isServer ? undefined : setLocalSorting,
-    getCoreRowModel: getCoreRowModel(),
-    ...(isServer ? { manualSorting: true } : { getSortedRowModel: getSortedRowModel() }),
+    manualSorting: isServer,
   });
 
   if (data.length === 0) {
@@ -185,7 +207,7 @@ export function DataTable<T>({
         <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
           {table.getRowModel().rows.map((row) => (
             <tr key={row.id} className="transition-colors hover:bg-slate-50 dark:hover:bg-slate-800/50">
-              {row.getVisibleCells().map((cell) => (
+              {row.getAllCells().map((cell) => (
                 <td
                   key={cell.id}
                   className={`px-3 py-2.5 align-middle ${cell.column.columnDef.meta?.align === "right" ? "text-right" : ""}`}
