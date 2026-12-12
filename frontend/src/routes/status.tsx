@@ -143,6 +143,11 @@ export function StatusPage() {
                         Notices {coverage(r.run)}
                       </div>
                     )}
+                    {r.run?.latest_notice_seen_at && (
+                      <div className="text-slate-600 dark:text-slate-400">
+                        Latest notice scraped {fmtRelativeDays(r.run.latest_notice_seen_at)}
+                      </div>
+                    )}
                   </>
                 );
               }}
@@ -177,6 +182,7 @@ export function StatusPage() {
               <th className="px-3 py-2 font-medium">State</th>
               <th className="px-3 py-2 font-medium">Status</th>
               <th className="px-3 py-2 font-medium">Notice coverage</th>
+              <th className="px-3 py-2 font-medium">Latest notice scraped</th>
               <th className="px-3 py-2 font-medium">Last successful scrape</th>
               <th className="px-3 py-2 font-medium">Last run</th>
               <th className="px-3 py-2 font-medium">New / scraped</th>
@@ -211,6 +217,27 @@ export function StatusPage() {
                         title={`${fmtDate(r.run?.first_notice_date)} – ${fmtDate(r.run?.last_notice_date)}`}
                       >
                         {coverage(r.run)}
+                      </span>
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-400">—</span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 align-top" data-label="Latest notice scraped">
+                    {r.run?.latest_notice_id ? (
+                      // min-w-0: on phones the cell is a flex row; let it shrink.
+                      <span className="min-w-0">
+                        <Link
+                          to="/notices/$noticeId"
+                          params={{ noticeId: r.run.latest_notice_id }}
+                          title={r.run.latest_notice_employer ?? undefined}
+                          className="block max-w-full truncate text-slate-900 sm:max-w-[16rem] hover:underline dark:text-slate-100"
+                        >
+                          {r.run.latest_notice_employer}
+                        </Link>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400">
+                          Dated {fmtDate(r.run.latest_notice_date)} · scraped{" "}
+                          {fmtRelativeDays(r.run.latest_notice_seen_at)}
+                        </span>
                       </span>
                     ) : (
                       <span className="text-slate-400 dark:text-slate-400">—</span>

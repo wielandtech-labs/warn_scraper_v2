@@ -174,6 +174,12 @@ export interface StateStatusOut {
   /** first_notice_date minus isolated stray early rows: where the archive
    *  really starts. */
   coverage_start: string | null;
+  /** The most recently scraped notice (newest first-seen among notices
+   *  dated within the past year); all null when there is none. */
+  latest_notice_id: string | null;
+  latest_notice_employer: string | null;
+  latest_notice_date: string | null;
+  latest_notice_seen_at: string | null;
 }
 
 export interface Page<T> {
