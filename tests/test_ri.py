@@ -131,6 +131,19 @@ def test_ri_pick_xlsx_url_prefers_newest_month() -> None:
     assert "/files/2026-10/" in _pick_xlsx_url(html)
 
 
+def test_ri_pick_xlsx_url_same_month_reupload_wins() -> None:
+    from warn_v2.scrapers.states.ri import _pick_xlsx_url
+
+    html = (
+        '<a href="/files/2026-12/Warn%20Report%20%281%29.xlsx#x">reupload</a>'
+        '<a href="/files/2026-12/Warn%20Report.xlsx">first</a>'
+        '<a href="/files/2027-01/WARN%20Rapid%20Response%20Contacts.xlsx">other</a>'
+    )
+    assert _pick_xlsx_url(html).startswith(
+        "https://dlt.ri.gov/files/2026-12/Warn%20Report%20%281%29.xlsx"
+    )
+
+
 def test_ri_pick_xlsx_url_raises_when_missing() -> None:
     from warn_v2.scrapers.base import ScrapeFailed
     from warn_v2.scrapers.states.ri import _pick_xlsx_url

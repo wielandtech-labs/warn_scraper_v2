@@ -28,7 +28,7 @@ import re
 import struct
 import zipfile
 import zlib
-from urllib.parse import urljoin
+from urllib.parse import unquote, urljoin, urlparse
 
 import httpx
 import openpyxl
@@ -55,20 +55,26 @@ _LEADING_INT = re.compile(r"\d[\d,]*")
 
 _DATA_SHEETS = ("2026", "2025", "2024", "Previous Years")
 
-_XLSX_HREF_RE = re.compile(r"warn.*\.xlsx$", re.IGNORECASE)
+# Filename "Warn Report.xlsx", or a re-upload "Warn Report (1).xlsx".
+_XLSX_NAME_RE = re.compile(r"^warn[ _-]*report(?: \((\d+)\))?\.xlsx$", re.IGNORECASE)
 _FILE_MONTH_RE = re.compile(r"/files/(\d{4})-(\d{2})/")
 
 
 def _pick_xlsx_url(html: bytes | str) -> str:
     """Return the newest WARN xlsx link on the landing page (by files/YYYY-MM/)."""
     soup = BeautifulSoup(html, "lxml")
-    candidates: list[tuple[tuple[int, int], str]] = []
+    # Key: (upload year, upload month, re-upload number) -- a same-month
+    # re-upload "Warn Report (1).xlsx" beats "Warn Report.xlsx".
+    candidates: list[tuple[tuple[int, int, int], str]] = []
     for a in soup.find_all("a", href=True):
         url = urljoin(PAGE_URL, a["href"])
-        if not _XLSX_HREF_RE.search(url.split("?")[0]):
+        path = urlparse(url).path
+        name = _XLSX_NAME_RE.match(unquote(path.rsplit("/", 1)[-1]))
+        if name is None:
             continue
-        m = _FILE_MONTH_RE.search(url)
-        candidates.append(((int(m[1]), int(m[2])) if m else (0, 0), url))
+        m = _FILE_MONTH_RE.search(path)
+        ym = (int(m[1]), int(m[2])) if m else (0, 0)
+        candidates.append(((*ym, int(name[1] or 0)), url))
     if not candidates:
         raise ScrapeFailed("RI: could not find WARN xlsx link on landing page")
     return max(candidates)[1]
