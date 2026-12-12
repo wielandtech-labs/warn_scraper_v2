@@ -540,6 +540,50 @@ def test_scraper_status_aggregates(api_client, db):
     assert nv["last_success_at"] is None
 
 
+def test_scraper_status_ignores_backfill_runs(api_client, db):
+    now = datetime.now(UTC)
+    db.add(ScraperRun(state="IL", started_at=now - timedelta(hours=8),
+                      finished_at=now - timedelta(hours=8), status="ok",
+                      rows_scraped=15, rows_new=1))
+    db.add(ScraperRun(state="IL", started_at=now, finished_at=now,
+                      status="backfill_ok", rows_scraped=33, rows_new=0))
+    db.commit()
+    il = api_client.get("/api/scraper-runs/status").json()[0]
+    assert il["last_status"] == "ok" and il["rows_scraped"] == 15
+
+
+def test_scraper_status_latest_scraped_notice(api_client, db):
+    now = datetime.now(UTC)
+    today = now.date()
+    db.add(ScraperRun(state="CA", started_at=now, finished_at=now, status="ok"))
+    db.add(ScraperRun(state="TX", started_at=now, finished_at=now, status="ok"))
+
+    def _seen(employer, notice_date, ago_days, superseded=False):
+        n = _notice(db, state="CA", notice_date=notice_date, employer=employer)
+        n.scraped_at = now - timedelta(days=ago_days)
+        n.is_superseded = superseded
+        return n
+
+    _seen("Newest Date Co", today - timedelta(days=5), ago_days=5)
+    latest = _seen("Latest Seen Co", today - timedelta(days=30), ago_days=1)
+    # Same run as Latest Seen Co but dated earlier: the tie goes to the newer date.
+    _seen("Same Run Older Co", today - timedelta(days=60), ago_days=1)
+    # A backfill of an old year and a superseded row are both newer by
+    # scraped_at, and must not count.
+    _seen("Backfill Co", date(2010, 1, 1), ago_days=0)
+    _seen("Superseded Co", today - timedelta(days=2), ago_days=0, superseded=True)
+    db.commit()
+
+    rows = {r["state"]: r for r in api_client.get("/api/scraper-runs/status").json()}
+    ca = rows["CA"]
+    assert ca["latest_notice_id"] == latest.notice_id
+    assert ca["latest_notice_employer"] == "Latest Seen Co"
+    assert ca["latest_notice_date"] == (today - timedelta(days=30)).isoformat()
+    assert ca["latest_notice_seen_at"] is not None
+    tx = rows["TX"]  # runs, but no notices
+    assert tx["latest_notice_id"] is None and tx["latest_notice_seen_at"] is None
+
+
 # ---------------------------------------------------------------------------
 # company consolidation rollup
 # ---------------------------------------------------------------------------

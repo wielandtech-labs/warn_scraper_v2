@@ -242,6 +242,13 @@ class StateStatusOut(BaseModel):
     # isolated stray rows (a lone 1997 notice ahead of a series starting in
     # 2000). See runs._coverage_start. Null when there are no notices.
     coverage_start: date | None = None
+    # The most recently scraped notice: newest first-seen (scraped_at) among
+    # notices dated within the past year, so a backfill of old years can't
+    # make a frozen scraper look fresh. Null when there is none.
+    latest_notice_id: str | None = None
+    latest_notice_employer: str | None = None
+    latest_notice_date: date | None = None
+    latest_notice_seen_at: datetime | None = None
 
 
 class Page[T](BaseModel):

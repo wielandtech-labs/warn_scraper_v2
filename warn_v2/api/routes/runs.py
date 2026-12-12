@@ -1,7 +1,7 @@
 """Routes: /scraper-runs"""
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import and_, func, select
@@ -50,20 +50,27 @@ def scraper_status(db: Session = Depends(get_db)) -> list[StateStatusOut]:
     this O(states) rather than N+1, and avoid window functions so it runs
     identically on SQLite (tests) and Postgres (prod).
     """
+    # Only live scrapes count: a one-off backfill-historical Job records
+    # hundreds of backfill_* runs, and as the "latest run" they would show a
+    # healthy state as failing until the next nightly scrape (seen 2026-12-12).
+    live = ScraperRun.status.not_like("backfill%")
     # Latest run per state: max(started_at) grouped, joined back for the full row.
     latest = (
         select(ScraperRun.state, func.max(ScraperRun.started_at).label("mx"))
+        .where(live)
         .group_by(ScraperRun.state)
         .subquery()
     )
     latest_runs = db.scalars(
-        select(ScraperRun).join(
+        select(ScraperRun)
+        .join(
             latest,
             and_(
                 ScraperRun.state == latest.c.state,
                 ScraperRun.started_at == latest.c.mx,
             ),
         )
+        .where(live)
     )
 
     # Latest successful run per state — only the timestamp is needed.
@@ -83,6 +90,7 @@ def scraper_status(db: Session = Depends(get_db)) -> list[StateStatusOut]:
     )
     notice_ranges = {state: (lo, hi) for state, lo, hi in range_rows}
     coverage = _coverage_start(db)
+    latest_notice = _latest_scraped_notice(db)
 
     out = [
         StateStatusOut(
@@ -97,11 +105,50 @@ def scraper_status(db: Session = Depends(get_db)) -> list[StateStatusOut]:
             first_notice_date=notice_ranges.get(r.state, (None, None))[0],
             last_notice_date=notice_ranges.get(r.state, (None, None))[1],
             coverage_start=coverage.get(r.state),
+            **_latest_fields(latest_notice.get(r.state)),
         )
         for r in latest_runs
     ]
     out.sort(key=lambda s: s.state)
     return out
+
+
+def _latest_scraped_notice(db: Session) -> dict[str, Notice]:
+    """Per state, the most recently scraped (first-seen) notice dated within
+    the past year. scraped_at is set on insert only, so this is when the
+    scraper last *gained* a notice; old-year backfills are excluded the same
+    way /api/freshness excludes them. Ties within one run go to the newest
+    notice_date."""
+    year_ago = date.today() - timedelta(days=365)
+    recent = and_(Notice.is_superseded.is_(False), Notice.notice_date >= year_ago)
+    newest = (
+        select(Notice.state, func.max(Notice.scraped_at).label("mx"))
+        .where(recent)
+        .group_by(Notice.state)
+        .subquery()
+    )
+    rows = db.scalars(
+        select(Notice)
+        .join(newest, and_(Notice.state == newest.c.state, Notice.scraped_at == newest.c.mx))
+        .where(recent)
+    )
+    out: dict[str, Notice] = {}
+    for n in rows:
+        cur = out.get(n.state)
+        if cur is None or (n.notice_date, n.notice_id) > (cur.notice_date, cur.notice_id):
+            out[n.state] = n
+    return out
+
+
+def _latest_fields(n: Notice | None) -> dict:
+    if n is None:
+        return {}
+    return {
+        "latest_notice_id": n.notice_id,
+        "latest_notice_employer": n.employer,
+        "latest_notice_date": n.notice_date,
+        "latest_notice_seen_at": n.scraped_at,
+    }
 
 
 def _coverage_start(db: Session) -> dict[str, date]:
