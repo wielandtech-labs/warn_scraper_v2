@@ -1,115 +1,190 @@
+"""WI live scraper — DWD layoff-notices year pages (static Drupal HTML).
+
+Fixtures are the real 2026 (current-year, bare URL) and 2025 pages, saved
+2026-12-12.
+"""
 from __future__ import annotations
 
 import json
 from datetime import date
 from pathlib import Path
 
+import httpx
 import pytest
+import respx
 
+from warn_v2.pipeline.dedup import notice_id
 from warn_v2.pipeline.validate import validate
-from warn_v2.scrapers.base import ParseFailed
+from warn_v2.scrapers.base import ParseFailed, ScrapeFailed
 from warn_v2.scrapers.registry import get_scraper
+from warn_v2.scrapers.states.wi import parse_wi_layoff_notices_html
 
-FIXTURE = (
-    Path(__file__).resolve().parent.parent
-    / "warn_v2"
-    / "scrapers"
-    / "fixtures"
-    / "wi"
-    / "sample.json"
+FIXTURES = (
+    Path(__file__).resolve().parent.parent / "warn_v2" / "scrapers" / "fixtures" / "wi"
 )
+CURRENT_URL = "https://dwd.wisconsin.gov/dislocatedworker/layoff-notices"
+PREV_URL = "https://dwd.wisconsin.gov/dislocatedworker/layoff-notices/2025"
 
 
-@pytest.fixture
-def wi_sample_json() -> bytes:
-    return FIXTURE.read_bytes()
+def _html(year: int) -> str:
+    return (FIXTURES / f"layoff-notices-{year}.html").read_text(encoding="utf-8")
 
 
-def test_wi_parses_live_sample(wi_sample_json: bytes) -> None:
-    scraper = get_scraper("WI")
-    rows = scraper.parse(wi_sample_json)
-    assert len(rows) >= 50
-    assert all(r.state == "WI" for r in rows)
+def _bundle(*pages: tuple[str, str]) -> bytes:
+    return json.dumps({"pages": [{"url": u, "html": h} for u, h in pages]}).encode()
 
 
-def test_wi_known_row(wi_sample_json: bytes) -> None:
-    """Associated Milk Producers appears in the fixture with correct values."""
-    scraper = get_scraper("WI")
-    rows = scraper.parse(wi_sample_json)
-    milk = next((r for r in rows if "Milk Producers" in (r.employer or "")), None)
-    assert milk is not None, "expected Associated Milk Producers row"
-    assert milk.notice_date == date(2026, 1, 30)
-    assert milk.layoff_count == 86
-    assert milk.city == "Blair"
-    assert milk.county == "Trempealeau"
+@pytest.fixture(scope="module")
+def rows():
+    raw = _bundle((CURRENT_URL, _html(2026)), (PREV_URL, _html(2025)))
+    return get_scraper("WI").parse(raw)
 
 
-def test_wi_html_stripped_from_company(wi_sample_json: bytes) -> None:
-    """HTML tags and entities in Company cells must be stripped."""
-    scraper = get_scraper("WI")
-    rows = scraper.parse(wi_sample_json)
+def _find(rows, employer: str, **kw):
+    hits = [
+        r for r in rows
+        if r.employer == employer and all(getattr(r, k) == v for k, v in kw.items())
+    ]
+    assert len(hits) == 1, f"{employer}: {len(hits)} rows"
+    return hits[0]
+
+
+def test_row_counts_per_page() -> None:
+    rows_2026 = parse_wi_layoff_notices_html(_html(2026), CURRENT_URL)
+    rows_2025 = parse_wi_layoff_notices_html(_html(2025), PREV_URL)
+    assert len(rows_2026) == 65
+    assert len(rows_2025) == 55
+    assert {r.notice_date.year for r in rows_2026} == {2026}
+    assert {r.notice_date.year for r in rows_2025} == {2025}
+
+
+def test_known_row(rows) -> None:
+    r = _find(rows, "Wantable, Inc.")
+    assert r.state == "WI"
+    assert r.notice_date == date(2026, 12, 9)
+    assert r.effective_date == date(2027, 2, 9)
+    assert r.layoff_count == 196
+    assert r.city == "Milwaukee"
+    assert r.county == "Milwaukee"
+    assert r.closure_type == "CL"
+    assert r.raw_notice_url == (
+        "https://dwd.wisconsin.gov/sites/default/files/2026-12/2026120902.pdf"
+    )
+    assert r.source_url == CURRENT_URL
+    assert r.extra == {
+        "wda": "Milwaukee",
+        "naics_description": "Clothing and Clothing Accessories Retailers",
+        "notice_type_code": "CL",
+    }
+
+
+def test_notices_missing_from_frozen_sheet_are_parsed(rows) -> None:
+    """The Google Sheet froze at 2026-11-05; these were filed after it."""
+    expected = {
+        ("Wantable, Inc.", date(2026, 12, 9), 196),
+        ("PyraMax Bank (North Shore Bank)", date(2026, 12, 9), 29),
+        ("The Catalight Foundation", date(2026, 12, 5), 2),
+        ("Quad/Graphics Commercial & Specialty, LLC", date(2026, 11, 17), 48),
+        ("Triple Canopy, Inc.", date(2026, 11, 16), 97),
+        ("Associated Spring US, LLC", date(2026, 11, 13), 42),
+        ("Colony Brands, Inc.", date(2026, 11, 6), 82),
+    }
+    got = {(r.employer, r.notice_date, r.layoff_count) for r in rows}
+    assert expected <= got
+
+
+def test_footnotes_stripped_from_company(rows) -> None:
+    r = _find(rows, "TJ Hale")
+    assert r.notice_date == date(2026, 2, 25)
     for r in rows:
-        assert "<" not in (r.employer or ""), f"HTML tag in employer: {r.employer!r}"
-        assert "&amp;" not in (r.employer or ""), f"HTML entity in employer: {r.employer!r}"
+        assert "*" not in r.employer, r.employer
+        assert "<" not in r.employer and "&amp;" not in r.employer, r.employer
 
 
-def test_wi_notice_url(wi_sample_json: bytes) -> None:
-    """PDF notice URLs should point to dwd.wisconsin.gov."""
+def test_amendment_rows_are_not_new_notices(rows) -> None:
+    """'UPDATE n - X' and 'X - Revision n' rows amend an existing notice."""
+    for r in rows:
+        assert not r.employer.upper().startswith("UPDATE"), r.employer
+        assert "Revision" not in r.employer, r.employer
+    # Artisans has UPDATE 1 and UPDATE 2 rows; only the original notice stays.
+    assert len([r for r in rows if r.employer == "Artisans Inc."]) == 1
+
+
+def test_unknown_counts_and_dates(rows) -> None:
+    r = _find(rows, "Ahlstrom Mosinee LLC")  # Affected Workers "TBD"
+    assert r.layoff_count is None
+    r = _find(rows, "Colony Brands, Inc.")  # Layoff Begin Date "Unknown"
+    assert r.effective_date is None
+
+
+def test_multi_site_notice_rows_keep_distinct_ids(rows) -> None:
+    daybreak = [r for r in rows if r.employer == "Daybreak Foods, Inc."]
+    assert {r.city for r in daybreak} == {"Palmyra", "Whitewater"}
+    assert len({notice_id(r) for r in daybreak}) == 2
+
+
+def test_validation_passes(rows) -> None:
     scraper = get_scraper("WI")
-    rows = scraper.parse(wi_sample_json)
-    with_url = [r for r in rows if r.raw_notice_url]
-    assert with_url, "expected rows with notice URLs"
-    url = with_url[0].raw_notice_url
-    assert "dwd.wisconsin.gov/dislocatedworker/warn/" in url
-    assert url.endswith(".pdf")
-
-
-def test_wi_extra_fields(wi_sample_json: bytes) -> None:
-    scraper = get_scraper("WI")
-    rows = scraper.parse(wi_sample_json)
-    milk = next((r for r in rows if "Milk Producers" in (r.employer or "")), None)
-    assert milk is not None
-    assert milk.extra.get("wda") == "Western"
-    assert milk.extra.get("naics_description") == "Cheese Mfg"
-    assert milk.extra.get("notice_type_code") == "WR"
-
-
-def test_wi_has_updates_populated(wi_sample_json: bytes) -> None:
-    """Notices flagged HasUpdates='Y' in the sheet carry has_updates in extra."""
-    scraper = get_scraper("WI")
-    rows = scraper.parse(wi_sample_json)
-    with_flag = [r for r in rows if r.extra.get("has_updates")]
-    without_flag = [r for r in rows if not r.extra.get("has_updates")]
-    # Fixture contains both amended and un-amended notices.
-    assert with_flag, "expected at least one notice with has_updates='Y'"
-    assert without_flag, "expected at least one notice without has_updates"
-    assert all(r.extra["has_updates"] == "Y" for r in with_flag)
-
-
-def test_wi_effective_date(wi_sample_json: bytes) -> None:
-    scraper = get_scraper("WI")
-    rows = scraper.parse(wi_sample_json)
-    milk = next((r for r in rows if "Milk Producers" in (r.employer or "")), None)
-    assert milk is not None
-    assert milk.effective_date == date(2026, 3, 31)
-
-
-def test_wi_validation_passes(wi_sample_json: bytes) -> None:
-    scraper = get_scraper("WI")
-    rows = scraper.parse(wi_sample_json)
     result = validate(scraper, rows)
     assert result.ok, result.reason
 
 
-def test_wi_raises_on_bad_json() -> None:
+def test_parse_raises_on_bad_bundle() -> None:
     scraper = get_scraper("WI")
     with pytest.raises(ParseFailed):
         scraper.parse(b"this is not json {{{")
-
-
-def test_wi_raises_on_empty_sheet() -> None:
-    """A Sheets response with only a header row raises ParseFailed."""
-    scraper = get_scraper("WI")
-    payload = json.dumps({"values": [["PK", "Company", "NoticeRcvd"]]}).encode()
     with pytest.raises(ParseFailed):
-        scraper.parse(payload)
+        scraper.parse(_bundle())
+
+
+def test_parse_raises_without_notice_table() -> None:
+    with pytest.raises(ParseFailed):
+        get_scraper("WI").parse(_bundle((CURRENT_URL, "<html><p>moved</p></html>")))
+
+
+def test_empty_new_year_page_is_not_a_failure() -> None:
+    """Early January: the new year's page may have no notice tables yet."""
+    empty = (
+        "<html><head><title>2027 Layoff Notices and Updates Filed with DWD"
+        "</title></head><body><p>No notices yet.</p></body></html>"
+    )
+    rows = get_scraper("WI").parse(
+        _bundle((CURRENT_URL, empty), (PREV_URL, _html(2026)))
+    )
+    assert len(rows) == 65
+
+
+@respx.mock
+def test_fetch_bundles_current_and_previous_year() -> None:
+    respx.get(CURRENT_URL).mock(return_value=httpx.Response(200, text=_html(2026)))
+    respx.get(PREV_URL).mock(return_value=httpx.Response(200, text=_html(2025)))
+    raw = get_scraper("WI").fetch()
+    pages = json.loads(raw)["pages"]
+    assert [p["url"] for p in pages] == [CURRENT_URL, PREV_URL]
+    assert len(get_scraper("WI").parse(raw)) == 120
+
+
+@respx.mock
+def test_fetch_tolerates_missing_previous_year() -> None:
+    respx.get(CURRENT_URL).mock(return_value=httpx.Response(200, text=_html(2026)))
+    respx.get(PREV_URL).mock(return_value=httpx.Response(404))
+    pages = json.loads(get_scraper("WI").fetch())["pages"]
+    assert [p["url"] for p in pages] == [CURRENT_URL]
+
+
+@respx.mock
+def test_fetch_raises_on_current_page_error() -> None:
+    respx.get(CURRENT_URL).mock(return_value=httpx.Response(403))
+    with pytest.raises(ScrapeFailed):
+        get_scraper("WI").fetch()
+
+
+def test_page_year_reads_title_not_body() -> None:
+    from warn_v2.scrapers.states.wi import _page_year
+
+    html = (
+        "<html><head><title>2026 Layoff Notices and Updates Filed with DWD</title>"
+        "</head><body><nav>2025 Layoff Notices</nav></body></html>"
+    )
+    assert _page_year(html) == 2026
+    assert _page_year("<body>2025 Layoff Notices</body>") is None
