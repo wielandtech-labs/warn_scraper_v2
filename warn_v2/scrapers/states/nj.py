@@ -50,6 +50,11 @@ _INT_RE = re.compile(r"\d+")
 
 class NJScraper:
     state = "NJ"
+    # Human page that links the yearly archive PDFs (checked for source drift).
+    # The older nj.gov/labor/employer-services/warn/ URL is a meta-refresh to it.
+    landing_url = (
+        "https://www.nj.gov/labor/business-services/layoffs-and-closing/file-warn-notice/"
+    )
     expected_row_range = (10, 5_000)
     required_fields = frozenset({"employer"})  # notice_date is best-effort
 

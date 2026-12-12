@@ -21,6 +21,7 @@ from warn_v2.api.routes import (
     companies,
     embed,
     exports,
+    freshness,
     keys,
     logos,
     map_pins,
@@ -128,6 +129,7 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
     app.include_router(notices.router, prefix="/api", dependencies=limited)
     app.include_router(companies.router, prefix="/api", dependencies=limited)
     app.include_router(runs.router, prefix="/api", dependencies=limited)
+    app.include_router(freshness.router, prefix="/api", dependencies=limited)
     app.include_router(stats.router, prefix="/api", dependencies=limited)
     app.include_router(radar.router, prefix="/api", dependencies=limited)
     app.include_router(reports.router, prefix="/api", dependencies=limited)

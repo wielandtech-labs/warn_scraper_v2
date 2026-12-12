@@ -89,6 +89,7 @@ def scrape_all(states: str | None, skip: str | None, tolerate: str | None) -> No
         )
         if run.status not in SCRAPER_SUCCESS_STATUSES:
             (tolerated_failures if run.state in tolerated else failed).append(run.state)
+    _check_sources_best_effort(targets)
     if tolerated_failures:
         click.echo(
             f"tolerated failures (not failing run): {', '.join(tolerated_failures)}",
@@ -97,6 +98,78 @@ def scrape_all(states: str | None, skip: str | None, tolerate: str | None) -> No
     if failed:
         click.echo(f"failed: {', '.join(failed)}", err=True)
         sys.exit(1)
+
+
+def _check_sources_best_effort(states: list[str]) -> None:
+    """Snapshot the scraped states' landing pages for source-drift detection.
+
+    Never fails the scrape run or changes its exit code: any error is logged.
+    """
+    try:
+        from warn_v2.db.session import get_session_factory
+        from warn_v2.observability.freshness import check_sources
+
+        with get_session_factory()() as session:
+            rows = check_sources(session, states)
+        errors = sum(1 for r in rows if r.last_error)
+        click.echo(f"source checks: {len(rows)} states, {errors} fetch errors")
+    except Exception:
+        logging.getLogger(__name__).exception("source checks failed (scrape run unaffected)")
+
+
+@main.command(name="check-sources")
+@click.option("--states", default=None, help="Comma-separated subset, e.g. RI,NM")
+def check_sources_cmd(states: str | None) -> None:
+    """Snapshot each state's landing page (final URL + data-file links) for
+    source-drift detection. Also runs at the end of scrape-all."""
+    from warn_v2.db.session import get_session_factory
+    from warn_v2.observability.freshness import check_sources
+
+    targets = [s.strip().upper() for s in states.split(",")] if states else None
+    with get_session_factory()() as session:
+        rows = check_sources(session, targets)
+        for r in rows:
+            if r.last_error:
+                status = f"error: {r.last_error[:120]}"
+            elif r.changed_at is not None and r.changed_at == r.checked_at:
+                status = f"CHANGED final_url={r.final_url} added={r.added_links}"
+            else:
+                status = "ok"
+            click.echo(f"{r.state} {status}")
+
+
+@main.command(name="freshness")
+@click.option("--json", "as_json", is_flag=True, help="Print the records as JSON")
+def freshness_cmd(as_json: bool) -> None:
+    """Per-state stale-scraper signals: statistical silence and source drift.
+
+    Flagged states are listed first and marked with '!'.
+    """
+    import json
+
+    from warn_v2.db.session import get_session_factory
+    from warn_v2.observability.freshness import compute_freshness
+
+    with get_session_factory()() as session:
+        records = compute_freshness(session)
+    if as_json:
+        click.echo(json.dumps([r.to_dict() for r in records], indent=2))
+        return
+    for r in records:
+        mark = "!" if r.flagged else " "
+        reasons = []
+        if r.silent:
+            reasons.append("SILENT")
+        if r.drift:
+            reasons.append(f"DRIFT final_url={r.source_final_url} added={r.added_links}")
+        if r.last_check_error:
+            reasons.append(f"(check error: {r.last_check_error[:80]})")
+        age = "-" if r.age_days is None else f"{r.age_days:.0f}d"
+        seen = "-" if r.last_new_seen is None else f"{r.last_new_seen:%Y-%m-%d}"
+        click.echo(
+            f"{mark} {r.state} p={r.p_silence:.2g} age={age} n={r.baseline_n} "
+            f"last_new={seen} newest={r.newest_notice_date} {' '.join(reasons)}".rstrip()
+        )
 
 
 @main.command(name="list")
