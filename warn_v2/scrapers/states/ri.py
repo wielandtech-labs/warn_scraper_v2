@@ -1,14 +1,18 @@
 """Rhode Island WARN scraper.
 
 Source: https://dlt.ri.gov/employers/worker-adjustment-and-retraining-notification-warn
-Data:   https://dlt.ri.gov/sites/g/files/xkgbur571/files/2025-06/Warn%20Report.xlsx
+Data:   an xlsx linked from the page above, discovered each run. The upload
+        path and name change on re-publish (seen: files/2025-06/Warn%20Report.xlsx
+        -> files/2026-10/Warn%20Report%20%281%29.xlsx, while the old URL kept
+        serving a stale copy with 200), so the newest files/YYYY-MM/ link wins.
 
 Schema (Excel, all-years workbook with sheets: 2026, 2025, 2024, Previous Years):
   WARN Date | Date Received | Company Name | Location of Layoffs |
   Number Affected | Effective Date | Closing Yes/No | Union Yes/No | Union Address
 
 Each sheet starts with a title row, two blank rows, then the header row, then data.
-"Closing Yes/No" maps Yes to closure_type "Closure" and No to "Layoff".
+"Closing Yes/No" maps Yes to closure_type "Closure" and No to "Layoff"; the
+cell can carry a note ("Yes - HQ Relocating"), so only the leading word counts.
 "Number Affected" can be an integer (native) or a messy string like
 "9,891 Remote Workers (2 from RI)"; we extract the first integer found.
 
@@ -24,9 +28,11 @@ import re
 import struct
 import zipfile
 import zlib
+from urllib.parse import unquote, urljoin, urlparse
 
 import httpx
 import openpyxl
+from bs4 import BeautifulSoup
 
 from warn_v2.scrapers._helpers import as_date, as_str
 from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
@@ -36,9 +42,7 @@ from warn_v2.scrapers.registry import register
 PAGE_URL = (
     "https://dlt.ri.gov/employers/worker-adjustment-and-retraining-notification-warn"
 )
-SOURCE_URL = (
-    "https://dlt.ri.gov/sites/g/files/xkgbur571/files/2025-06/Warn%20Report.xlsx"
-)
+SOURCE_URL = PAGE_URL
 
 _UA = {
     "User-Agent": (
@@ -51,6 +55,39 @@ _LEADING_INT = re.compile(r"\d[\d,]*")
 
 _DATA_SHEETS = ("2026", "2025", "2024", "Previous Years")
 
+# Filename "Warn Report.xlsx", or a re-upload "Warn Report (1).xlsx".
+_XLSX_NAME_RE = re.compile(r"^warn[ _-]*report(?: \((\d+)\))?\.xlsx$", re.IGNORECASE)
+_FILE_MONTH_RE = re.compile(r"/files/(\d{4})-(\d{2})/")
+
+
+def _pick_xlsx_url(html: bytes | str) -> str:
+    """Return the newest WARN xlsx link on the landing page (by files/YYYY-MM/)."""
+    soup = BeautifulSoup(html, "lxml")
+    # Key: (upload year, upload month, re-upload number) -- a same-month
+    # re-upload "Warn Report (1).xlsx" beats "Warn Report.xlsx".
+    candidates: list[tuple[tuple[int, int, int], str]] = []
+    for a in soup.find_all("a", href=True):
+        url = urljoin(PAGE_URL, a["href"])
+        path = urlparse(url).path
+        name = _XLSX_NAME_RE.match(unquote(path.rsplit("/", 1)[-1]))
+        if name is None:
+            continue
+        m = _FILE_MONTH_RE.search(path)
+        ym = (int(m[1]), int(m[2])) if m else (0, 0)
+        candidates.append(((*ym, int(name[1] or 0)), url))
+    if not candidates:
+        raise ScrapeFailed("RI: could not find WARN xlsx link on landing page")
+    return max(candidates)[1]
+
+
+def _discover_url() -> str:
+    try:
+        r = httpx.get(PAGE_URL, headers=_UA, timeout=30, follow_redirects=True)
+        r.raise_for_status()
+    except httpx.HTTPError as e:
+        raise ScrapeFailed(f"RI: page fetch error: {e}") from e
+    return _pick_xlsx_url(r.content)
+
 
 class RIScraper:
     state = "RI"
@@ -59,10 +96,11 @@ class RIScraper:
     required_fields = frozenset({"employer", "notice_date"})
 
     def fetch(self) -> bytes:
+        xl_url = _discover_url()
         try:
-            return conditional_get(SOURCE_URL, state=self.state, headers=_UA, timeout=60)
+            return conditional_get(xl_url, state=self.state, headers=_UA, timeout=60)
         except httpx.HTTPError as e:
-            raise ScrapeFailed(f"GET {SOURCE_URL}: {e}") from e
+            raise ScrapeFailed(f"GET {xl_url}: {e}") from e
 
     def parse(self, raw: bytes) -> list[NoticeRow]:
         try:
@@ -141,7 +179,9 @@ def _parse_sheet(ws) -> list[NoticeRow]:
             str(raw_row[closing_col]).strip().lower() if closing_col is not None else ""
         )
         # A WARN notice that is not a closing is a layoff (same rule as CT).
-        closure_type = {"yes": "Closure", "no": "Layoff"}.get(closing_val)
+        # Only the leading word counts: "Yes - HQ Relocating" is a closing.
+        closing_word = re.match(r"[a-z]*", closing_val)[0]
+        closure_type = {"yes": "Closure", "no": "Layoff"}.get(closing_word)
 
         rows.append(
             NoticeRow(
