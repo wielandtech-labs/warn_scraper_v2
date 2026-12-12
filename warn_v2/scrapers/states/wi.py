@@ -1,26 +1,31 @@
 """Wisconsin WARN scraper.
 
-Source: https://dwd.wisconsin.gov/dislocatedworker/warn/
-Data:   Google Sheets (public key locked to dwd.wisconsin.gov Referer).
+Source: https://dwd.wisconsin.gov/dislocatedworker/layoff-notices
+        (the old /dislocatedworker/warn/ page redirects here since ~Nov 2026)
 
-The WARN listing page renders its data via JavaScript that calls the
-Google Sheets API:
-  https://sheets.googleapis.com/v4/spreadsheets/{SHEET_ID}/values/Originals
-    ?key={API_KEY}
+A Drupal page, "<year> Layoff Notices and Updates Filed with DWD", with one
+section per month: an ``<h2 id="december">`` heading, then a "New Notices"
+``table.usa-table`` with columns
 
-The API key is embedded in Keys.js on the DWD site and is restricted to
-requests that carry `Referer: https://dwd.wisconsin.gov/dislocatedworker/warn/`.
+  Company | City | Affected Workers (Change) | Notice Received (M/D/YYYY) |
+  Original Notice Type / Update Type | Layoff Begin Date | NAICS Description |
+  County | Workforce Development Area
 
-Google Sheets columns (Originals sheet):
-  PK | FK | PDF | Company | City | AffectedWorkers | NoticeRcvd |
-  NoticeType | LayoffBeginDate | NAICSDescription | County | WDA | HasUpdates
+and an "Updates to Previously Filed Notices" table (Company | Reason for
+Update) or "No updates for this month". The bare URL is the current year;
+earlier years live at /dislocatedworker/layoff-notices/{year} (2021+), same
+format.
 
-NoticeRcvd:     YYYYMMDD  (e.g. "20260130")
-LayoffBeginDate: M/D/YYYY  (e.g. "3/31/2026")
-NoticeType:     "CL" = Facility Closure, "WR" = Workforce Reduction
-Company:        may contain HTML tags/entities (stripped before use)
-PDF:            key used to build the notice PDF URL:
-                https://dwd.wisconsin.gov/dislocatedworker/warn/{year}/{pdf}.pdf
+Company:   links the notice PDF (/sites/default/files/YYYY-MM/<id>.pdf); may
+           carry a footnote as ``<br><em>* ...</em>`` (stripped).
+Amendments: rows named "UPDATE 1 - Artisans Inc." (or "... - Revision 1")
+           sit in the New Notices tables; they are not new notices and are
+           skipped, but flag the original with ``extra["has_updates"] = "Y"``.
+NoticeType: "CL" = Facility Closure, "WR" = Workforce Reduction (kept raw;
+           warn_v2.closure maps the codes to a category).
+
+Until 2026-11 the live scraper read the page's former backing Google Sheet
+(``Originals`` tab), which DWD stopped updating after 2026-11-05.
 """
 from __future__ import annotations
 
@@ -29,6 +34,7 @@ import json
 import re
 from collections import Counter
 from datetime import date
+from urllib.parse import urljoin
 
 import httpx
 
@@ -36,19 +42,9 @@ from warn_v2.scrapers._helpers import as_date, as_int, as_str
 from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
 from warn_v2.scrapers.registry import register
 
-_SOURCE_URL = "https://dwd.wisconsin.gov/dislocatedworker/warn/"
-_SHEET_ID = "1cyZiHZcepBI7ShB3dMcRprUFRG24lbwEnEDRBMhAqsA"
-_API_KEY = "AIzaSyB__fZmuycL7IedOivEHYtBobCo-ehze4k"
-_SHEETS_URL = (
-    f"https://sheets.googleapis.com/v4/spreadsheets/{_SHEET_ID}"
-    f"/values/Originals?key={_API_KEY}"
-)
-_PDF_BASE = "https://dwd.wisconsin.gov/dislocatedworker/warn"
+_SOURCE_URL = "https://dwd.wisconsin.gov/dislocatedworker/layoff-notices"
 
 _HDRS = {
-    # The Google API key is restricted to this Referer origin.
-    "Referer": "https://dwd.wisconsin.gov/dislocatedworker/warn/",
-    "Origin": "https://dwd.wisconsin.gov",
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         "(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
@@ -56,7 +52,11 @@ _HDRS = {
 }
 
 _HTML_TAG_RE = re.compile(r"<[^>]+>")
-_YYYYMMDD_RE = re.compile(r"^\d{8}$")
+_TITLE_YEAR_RE = re.compile(r"\b(20\d\d)\s+Layoff Notices")
+# Amendment rows: "UPDATE 1 - Artisans Inc.", "Air Wisconsin ... - Revision 1".
+_UPDATE_PREFIX_RE = re.compile(r"^\s*UPDATE\s*\d*\s*-\s*", re.IGNORECASE)
+_REVISION_SUFFIX_RE = re.compile(r"\s*-\s*Revision\s*\d+\s*$", re.IGNORECASE)
+_COUNT_RE = re.compile(r"^\s*(\d[\d,]*)")
 
 
 def _strip_html(text: str) -> str:
@@ -66,109 +66,184 @@ def _strip_html(text: str) -> str:
     return " ".join(cleaned.split())
 
 
-def _parse_yyyymmdd(raw: str) -> object:
-    """Parse a compact YYYYMMDD string to a date, or None."""
-    if not _YYYYMMDD_RE.match(raw or ""):
-        return None
-    return as_date(f"{raw[:4]}-{raw[4:6]}-{raw[6:]}")
+def _year_url(year: int) -> str:
+    return f"{_SOURCE_URL}/{year}"
 
 
-def _pdf_url(pdf_key: str, notice_rcvd: str) -> str | None:
-    """Build the DWD notice PDF URL from the PDF key and receipt date."""
-    if not pdf_key or not _YYYYMMDD_RE.match(notice_rcvd or ""):
-        return None
-    year = notice_rcvd[:4]
-    return f"{_PDF_BASE}/{year}/{pdf_key}.pdf"
+def _page_year(page_html: str) -> int | None:
+    """Year a layoff-notices page covers, from its <title>."""
+    m = _TITLE_YEAR_RE.search(page_html)
+    return int(m.group(1)) if m else None
 
 
-class WIScraper:
-    state = "WI"
-    source_url = _SOURCE_URL
-    expected_row_range = (50, 10_000)
-    required_fields = frozenset({"employer", "notice_date"})
+def _norm_name(name: str) -> str:
+    """Loose key for matching amendments to notices ("Unity Point" = "UnityPoint")."""
+    return re.sub(r"[^a-z0-9]", "", name.lower())
 
-    def fetch(self) -> bytes:
-        try:
-            r = httpx.get(_SHEETS_URL, headers=_HDRS, timeout=30)
-            r.raise_for_status()
-            return r.content
-        except httpx.HTTPError as e:
-            raise ScrapeFailed(f"WI Sheets API: {e}") from e
 
-    def parse(self, raw: bytes) -> list[NoticeRow]:
-        try:
-            data = json.loads(raw)
-        except Exception as e:
-            raise ParseFailed(f"WI: JSON decode error: {e}") from e
+def parse_wi_layoff_notices_html(
+    page_html: str, source_url: str = _SOURCE_URL
+) -> tuple[list[NoticeRow], set[str]]:
+    """Parse one layoff-notices year page.
 
-        values = data.get("values", [])
-        if len(values) < 2:
-            raise ParseFailed("WI: no data rows in Sheets response")
+    Returns the new-notice rows plus the normalized employer names that have
+    an amendment on this page (UPDATE rows and the "Updates to Previously
+    Filed Notices" tables), so the caller can flag ``has_updates`` across
+    pages — an amendment can be filed in a later year than its notice.
+    """
+    from bs4 import BeautifulSoup
 
-        header = values[0]
-        col = {name: i for i, name in enumerate(header)}
+    soup = BeautifulSoup(page_html, "html.parser")
+    rows: list[NoticeRow] = []
+    updated: set[str] = set()
+    saw_notice_table = False
 
-        def _cell(row: list, name: str) -> str:
-            idx = col.get(name, -1)
-            if idx < 0 or idx >= len(row):
-                return ""
-            return str(row[idx]).strip()
+    for table in soup.find_all("table"):
+        header = [
+            " ".join(th.get_text(" ", strip=True).split()).lower()
+            for th in table.find_all("th")
+        ]
+        if not header or "company" not in header[0]:
+            continue
+        if any("reason for update" in h for h in header):
+            for tr in table.find_all("tr"):
+                tds = tr.find_all("td")
+                if tds:
+                    name = _UPDATE_PREFIX_RE.sub("", tds[0].get_text(" ", strip=True))
+                    if name:
+                        updated.add(_norm_name(name))
+            continue
+        if not any("notice received" in h for h in header):
+            continue
+        saw_notice_table = True
 
-        rows: list[NoticeRow] = []
-        for raw_row in values[1:]:
-            employer = _strip_html(_cell(raw_row, "Company"))
+        def _idx(needle: str, _header=header) -> int | None:
+            return next((i for i, h in enumerate(_header) if needle in h), None)
+
+        i_city = _idx("city")
+        i_count = _idx("affected workers")
+        i_notice = _idx("notice received")
+        i_type = _idx("notice type")
+        i_begin = _idx("layoff begin")
+        i_naics = _idx("naics")
+        i_county = _idx("county")
+        i_wda = _idx("workforce development")
+
+        for tr in table.find_all("tr"):
+            tds = tr.find_all("td")
+            if len(tds) < len(header):
+                continue  # header row or a full-width note row
+
+            def _cell(i: int | None, _tds=tds) -> str:
+                if i is None:
+                    return ""
+                return " ".join(_tds[i].get_text(" ", strip=True).split())
+
+            company_td = tds[0]
+            link = company_td.find("a", href=True)
+            for em in company_td.find_all("em"):
+                em.decompose()  # "* The company provided ..." footnote
+            employer = " ".join(company_td.get_text(" ", strip=True).split())
+            employer = employer.rstrip("* ").strip()
             if not employer:
                 continue
+            if _UPDATE_PREFIX_RE.match(employer):
+                updated.add(_norm_name(_UPDATE_PREFIX_RE.sub("", employer)))
+                continue
+            if _REVISION_SUFFIX_RE.search(employer):
+                updated.add(_norm_name(_REVISION_SUFFIX_RE.sub("", employer)))
+                continue
 
-            notice_rcvd = _cell(raw_row, "NoticeRcvd")
-            notice_date = _parse_yyyymmdd(notice_rcvd)
+            notice_date = as_date(_cell(i_notice))
             if notice_date is None:
                 continue
 
-            effective_date = as_date(_cell(raw_row, "LayoffBeginDate"))
-
-            count_raw = _cell(raw_row, "AffectedWorkers")
-            layoff_count = as_int(count_raw) if count_raw.isdigit() else None
-
-            pdf_key = _cell(raw_row, "PDF")
-            notice_url = _pdf_url(pdf_key, notice_rcvd)
-
-            notice_type = _cell(raw_row, "NoticeType")
-            # Map abbreviated codes to human-readable closure type
-            closure_type = as_str(notice_type) or None
-
+            count_m = _COUNT_RE.match(_cell(i_count))
+            notice_type = _cell(i_type)
             extra: dict[str, str] = {
-                "wda": _cell(raw_row, "WDA"),
-                "naics_description": _cell(raw_row, "NAICSDescription"),
+                "wda": _cell(i_wda),
+                "naics_description": _cell(i_naics),
                 "notice_type_code": notice_type,
             }
-            # "Y" when a WI notice has had at least one amendment filed.
-            has_updates = _cell(raw_row, "HasUpdates")
-            if has_updates:
-                extra["has_updates"] = has_updates
-
             rows.append(
                 NoticeRow(
                     state="WI",
                     employer=employer,
                     notice_date=notice_date,
-                    effective_date=effective_date,
-                    layoff_count=layoff_count,
-                    city=as_str(_cell(raw_row, "City")) or None,
-                    county=as_str(_cell(raw_row, "County")) or None,
-                    closure_type=closure_type,
-                    raw_notice_url=notice_url,
-                    source_url=_SOURCE_URL,
+                    effective_date=as_date(_cell(i_begin)),
+                    layoff_count=as_int(count_m.group(1)) if count_m else None,
+                    city=as_str(_cell(i_city)) or None,
+                    county=as_str(_cell(i_county)) or None,
+                    closure_type=as_str(notice_type) or None,
+                    raw_notice_url=urljoin(source_url, link["href"]) if link else None,
+                    source_url=source_url,
                     extra=extra,
                 )
             )
+
+    # A brand-new year's page can legitimately have no notices yet (early
+    # January); anything that isn't a layoff-notices page at all is a break.
+    if not saw_notice_table and _page_year(str(soup.title or "")) is None:
+        raise ParseFailed(f"WI: no New Notices table on {source_url}")
+    return rows, updated
+
+
+class WIScraper:
+    state = "WI"
+    source_url = _SOURCE_URL
+    # Current-year page plus the previous year's (fetched every night), so
+    # even early January carries a full year of rows.
+    expected_row_range = (30, 2_000)
+    required_fields = frozenset({"employer", "notice_date"})
+
+    def fetch(self) -> bytes:
+        """Current-year page plus the previous year's, as a JSON bundle.
+
+        The previous year is always included: amendments and late postings
+        land on it after New Year, and it keeps January above the row floor.
+        """
+        pages: list[dict[str, str]] = []
+        try:
+            with httpx.Client(headers=_HDRS, timeout=60, follow_redirects=True) as client:
+                r = client.get(_SOURCE_URL)
+                r.raise_for_status()
+                pages.append({"url": _SOURCE_URL, "html": r.text})
+                current = _page_year(r.text) or date.today().year
+                prev_url = _year_url(current - 1)
+                r = client.get(prev_url)
+                if r.status_code != 404:
+                    r.raise_for_status()
+                    pages.append({"url": prev_url, "html": r.text})
+        except httpx.HTTPError as e:
+            raise ScrapeFailed(f"WI layoff-notices: {e}") from e
+        return json.dumps({"pages": pages}).encode()
+
+    def parse(self, raw: bytes) -> list[NoticeRow]:
+        try:
+            pages = json.loads(raw)["pages"]
+        except Exception as e:
+            raise ParseFailed(f"WI: bad page bundle: {e}") from e
+        if not pages:
+            raise ParseFailed("WI: page bundle is empty")
+
+        rows: list[NoticeRow] = []
+        updated: set[str] = set()
+        for page in pages:
+            page_rows, page_updated = parse_wi_layoff_notices_html(
+                page["html"], page["url"]
+            )
+            rows.extend(page_rows)
+            updated |= page_updated
+        for row in rows:
+            if _norm_name(row.employer) in updated:
+                row.extra["has_updates"] = "Y"
         return rows
 
 
 # ---------------------------------------------------------------------------
 # Historical backfill (2016-2019)
 #
-# The Google Sheet behind the live scraper is cumulative from 2020-01 only.
+# The Google Sheet the live scraper read until 2026-11 covered 2020-01 on.
 # Older years are static HTML pages at /dislocatedworker/warn/{year}/default.htm
 # (verified 2016-2019), one small table per notice with the same columns as the
 # sheet: Company | City | Affected Workers | Notice Received | Original Notice
@@ -176,7 +251,7 @@ class WIScraper:
 # ---------------------------------------------------------------------------
 
 _ARCHIVE_FIRST_YEAR = 2016
-_ARCHIVE_LAST_YEAR = 2019  # 2020+ is in the cumulative Sheet the live scraper reads
+_ARCHIVE_LAST_YEAR = 2019  # 2020+ came from the (now frozen) cumulative Sheet
 
 _MDY_RE = re.compile(r"\b\d{1,2}/\d{1,2}/\d{4}\b")
 
