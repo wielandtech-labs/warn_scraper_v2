@@ -51,3 +51,132 @@ def test_nm_raises_on_bad_pdf() -> None:
     scraper = get_scraper("NM")
     with pytest.raises(ParseFailed):
         scraper.parse(b"this is not a pdf file")
+
+
+# --- 2026-12: current-year PDF moved to dws.nm.gov; discover it from the hub --
+
+NEW_FIXTURE = FIXTURE.with_name("2026_dws_nm_gov.pdf")
+
+# Trimmed from the live Rapid-Response page (2026-12-12): 2026 is absolute on
+# the new domain, earlier years are relative with irregular filenames.
+_PAGE_HTML = b"""
+<html><body>
+<a href="https://www.dws.nm.gov/Portals/0/2026_WARN.pdf">2026</a>
+<a href="/Portals/0/DM/Business/2025_WARN.pdf">2025</a>
+<a href="/Portals/0/DM/Business/2018_WARN10042018.pdf">2018</a>
+<a href="/Portals/0/DM/Business/2016%20WARN.pdf">2016</a>
+<a href="/Portals/0/DM/Business/Rapid_Response_Brochure.pdf">brochure</a>
+</body></html>
+"""
+_PAGE_URL = "https://www.dws.state.nm.us/Rapid-Response"
+
+
+def test_nm_pdf_links_resolve_relative_and_absolute() -> None:
+    from warn_v2.scrapers.states.nm import _pdf_links, _year_pdf_url
+
+    links = _pdf_links(_PAGE_HTML, _PAGE_URL)
+    assert links == [
+        "https://www.dws.nm.gov/Portals/0/2026_WARN.pdf",
+        "https://www.dws.state.nm.us/Portals/0/DM/Business/2025_WARN.pdf",
+        "https://www.dws.state.nm.us/Portals/0/DM/Business/2018_WARN10042018.pdf",
+        "https://www.dws.state.nm.us/Portals/0/DM/Business/2016%20WARN.pdf",
+    ]
+    assert _year_pdf_url(links, 2026) == "https://www.dws.nm.gov/Portals/0/2026_WARN.pdf"
+    assert _year_pdf_url(links, 2018).endswith("/2018_WARN10042018.pdf")
+    assert _year_pdf_url(links, 2016).endswith("/2016%20WARN.pdf")
+    assert _year_pdf_url(links, 2027) is None
+
+
+def test_nm_parses_dws_nm_gov_edition() -> None:
+    rows = get_scraper("NM").parse(NEW_FIXTURE.read_bytes())
+    by_emp = {r.employer: r for r in rows}
+    assert len(rows) == 5
+    assert by_emp["Sierra Lobo"].layoff_count == 242
+    assert by_emp["Sierra Lobo"].city == "Alamogordo"
+    assert by_emp["UNM Medical Group"].layoff_count == 678
+    # "July - August 2026" layoff date isn't a single date.
+    assert by_emp["Conduent"].effective_date is None
+    endeavors = by_emp["Endeavors"]
+    assert endeavors.notice_date == date(2026, 10, 29)
+    assert endeavors.layoff_count == 3
+    assert endeavors.county is None and endeavors.city is None
+
+
+class _Resp:
+    def __init__(self, url: str, content: bytes) -> None:
+        self.url = url
+        self.content = content
+
+    def raise_for_status(self) -> None:
+        pass
+
+
+def _fake_get(pages: dict[str, bytes], calls: list[str]):
+    def fake_get(url: str, **_kw):
+        calls.append(url)
+        if url not in pages:
+            raise AssertionError(f"unexpected GET {url}")
+        return _Resp(url, pages[url])
+
+    return fake_get
+
+
+def _freeze_year(monkeypatch: pytest.MonkeyPatch, nm, year: int) -> None:
+    class _D(date):
+        @classmethod
+        def today(cls) -> date:
+            return date(year, 12, 12)
+
+    monkeypatch.setattr(nm, "date", _D)
+
+
+def test_nm_fetch_uses_discovered_current_year_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    from warn_v2.scrapers.states import nm
+
+    new_url = "https://www.dws.nm.gov/Portals/0/2026_WARN.pdf"
+    calls: list[str] = []
+    monkeypatch.setattr(
+        nm.httpx,
+        "get",
+        _fake_get({_PAGE_URL: _PAGE_HTML, new_url: NEW_FIXTURE.read_bytes()}, calls),
+    )
+    _freeze_year(monkeypatch, nm, 2026)
+
+    scraper = nm.NMScraper()
+    raw = scraper.fetch()
+    assert calls == [_PAGE_URL, new_url]
+    assert scraper.source_url == new_url
+    assert all(r.source_url == new_url for r in scraper.parse(raw))
+
+
+def test_nm_fetch_falls_back_to_previous_year_link(monkeypatch: pytest.MonkeyPatch) -> None:
+    from warn_v2.scrapers.states import nm
+
+    # Early January: no 2027 link yet, so the 2026 file is the latest.
+    new_url = "https://www.dws.nm.gov/Portals/0/2026_WARN.pdf"
+    calls: list[str] = []
+    monkeypatch.setattr(
+        nm.httpx,
+        "get",
+        _fake_get({_PAGE_URL: _PAGE_HTML, new_url: NEW_FIXTURE.read_bytes()}, calls),
+    )
+    _freeze_year(monkeypatch, nm, 2027)
+
+    scraper = nm.NMScraper()
+    scraper.fetch()
+    assert calls == [_PAGE_URL, new_url]
+    assert scraper.source_url == new_url
+
+
+def test_nm_fetch_fails_loudly_without_links(monkeypatch: pytest.MonkeyPatch) -> None:
+    from warn_v2.scrapers.base import ScrapeFailed
+    from warn_v2.scrapers.states import nm
+
+    # e.g. the WAF's 200 "Request Rejected" stub: no PDF links at all.
+    calls: list[str] = []
+    monkeypatch.setattr(
+        nm.httpx, "get", _fake_get({_PAGE_URL: b"<html>Request Rejected</html>"}, calls)
+    )
+    with pytest.raises(ScrapeFailed, match="0 WARN PDF links"):
+        nm.NMScraper().fetch()
+    assert calls == [_PAGE_URL]
