@@ -197,6 +197,28 @@ class ScraperRunOut(BaseModel):
     error: str | None
 
 
+class StateFreshnessOut(BaseModel):
+    """Per-state stale-scraper signals (see warn_v2/observability/freshness.py).
+
+    ``silent``: no new notice for long enough that chance is implausible
+    (``p_silence`` < 0.01 at the state's prior-year rate). ``drift``: the
+    state's landing page changed after it last gained a notice, >36h ago.
+    """
+
+    state: str
+    newest_notice_date: date | None
+    last_new_seen: datetime | None
+    age_days: float | None
+    baseline_n: int
+    p_silence: float
+    silent: bool
+    source_changed_at: datetime | None
+    source_final_url: str | None
+    added_links: list[str]
+    last_check_error: str | None
+    drift: bool
+
+
 class StateStatusOut(BaseModel):
     """Per-state scraper health: the latest run plus the latest *successful* run.
 

@@ -521,6 +521,30 @@ class SourceCache(Base):
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+class SourceCheck(Base):
+    """Latest snapshot of a state's human landing page, for source-drift detection.
+
+    Written by ``warn-v2 check-sources`` (also run at the end of ``scrape-all``,
+    see ``warn_v2.observability.freshness``). One row per state: the page's final
+    URL after redirects and its sorted set of data-file links. ``changed_at`` is
+    the last time either changed (NULL until the first change after the
+    baseline); ``added_links`` (JSON list) are the links that change introduced.
+    A failed fetch only sets ``last_error`` and keeps the stored snapshot.
+    """
+
+    __tablename__ = "source_checks"
+
+    state: Mapped[str] = mapped_column(String(2), primary_key=True)
+    landing_url: Mapped[str] = mapped_column(String(1024), nullable=False)
+    final_url: Mapped[str | None] = mapped_column(String(1024))
+    links_hash: Mapped[str | None] = mapped_column(String(64))  # sha256 hex of `links`
+    links: Mapped[str | None] = mapped_column(Text)  # JSON list, sorted
+    added_links: Mapped[str | None] = mapped_column(Text)  # JSON list
+    checked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(Text)
+
+
 class CrossCheckRun(Base):
     """One source-cross-check pass for a state: live page vs. stored notices.
 

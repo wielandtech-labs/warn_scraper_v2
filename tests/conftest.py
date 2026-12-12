@@ -259,3 +259,13 @@ def tx_golden_expected() -> dict:
         "first_city": "Houston",
         "total_layoffs": sum(r[6] for r in _TX_GOLDEN_ROWS),
     }
+
+
+@pytest.fixture(autouse=True)
+def _reset_freshness_cache() -> Iterator[None]:
+    """cached_freshness memoizes across calls; each test sees its own DB."""
+    import warn_v2.observability.freshness as fr
+
+    fr._cache = None
+    yield
+    fr._cache = None

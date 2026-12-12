@@ -168,6 +168,8 @@ _TYPE_KEYS = (
 class CAScraper:
     state = "CA"
     source_url = SOURCE_URL
+    # Human page that links the current report (checked for source drift).
+    landing_url = _ARCHIVE_PAGE
     expected_row_range = (10, 10_000)
     required_fields = frozenset({"employer", "notice_date"})
 

@@ -83,4 +83,29 @@ spec:
             description: >-
               State {{ "{{ $labels.state }}" }} has had no successful scrape
               in over 8 days.
+
+        # Statistical silence (warn_v2/observability/freshness.py): the
+        # Poisson probability of a state gaining no new notice for this long
+        # at its prior-year rate. Catches a scraper that keeps succeeding
+        # against a stale or wrong source (2026-12-12: KY, IL, MI, WI froze
+        # for weeks while reporting ok). The heal task targets p < 0.01; the
+        # page is deliberately stricter (0.001) so it stays rare: with ~48
+        # states checked continuously, 0.01 would page on chance quiet
+        # spells. Low-volume states can't trip it at all; their stale
+        # sources show up as warn_source_drift, which is NOT alerted on —
+        # landing-page link sets change legitimately (a new monthly file),
+        # so drift is only an input for the heal agent (/api/freshness).
+        - alert: WarnStateSilent
+          expr: warn_state_silence_probability < 0.001
+          for: 6h
+          labels:
+            severity: warning
+          annotations:
+            summary: "warn-v2 {{ "{{ $labels.state }}" }} has gone implausibly quiet"
+            description: >-
+              No new notice for {{ "{{ $labels.state }}" }} in long enough that
+              chance is under 0.1% at its usual rate (p={{ "{{ $value }}" }}).
+              The scraper is probably reading a stale source. See
+              https://warnindex.com/api/freshness and run
+              /heal-scraper {{ "{{ $labels.state }}" }}.
 {{- end }}

@@ -284,6 +284,45 @@ class WarnCollector(Collector):
             # ------------------------------------------------------------------
             yield from _ml_metrics(s)
 
+            # ------------------------------------------------------------------
+            # 11. Stale-scraper detection (warn_v2/observability/freshness.py):
+            #     Poisson probability that a state's silence since it last
+            #     gained a notice is chance, its first-seen timestamp, and
+            #     whether its landing page drifted after that. Last, because it
+            #     reads source_checks — a failure here must not cost the rest.
+            # ------------------------------------------------------------------
+            yield from _freshness_metrics(s)
+
+
+def _freshness_metrics(s):
+    from warn_v2.observability.freshness import cached_freshness
+
+    silence = GaugeMetricFamily(
+        "warn_state_silence_probability",
+        "Poisson probability of no new notice for this long at the state's "
+        "prior-year rate (low = the scraper has likely gone stale).",
+        labels=["state"],
+    )
+    last_new = GaugeMetricFamily(
+        "warn_state_last_new_notice_timestamp_seconds",
+        "First-seen time of the newest notice dated within the past year, per state.",
+        labels=["state"],
+    )
+    drift = GaugeMetricFamily(
+        "warn_source_drift",
+        "1 if the state's landing page changed (final URL or data links) after "
+        "it last gained a notice, more than 36h ago.",
+        labels=["state"],
+    )
+    for rec in cached_freshness(s):
+        if rec.last_new_seen is not None:
+            silence.add_metric([rec.state], rec.p_silence)
+            last_new.add_metric([rec.state], rec.last_new_seen.timestamp())
+        drift.add_metric([rec.state], 1.0 if rec.drift else 0.0)
+    yield silence
+    yield last_new
+    yield drift
+
 
 def _ml_metrics(s):
     import json

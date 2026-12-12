@@ -44,61 +44,62 @@ registered state:
 
 A scraper that reads the **wrong** source never fails. It reports `not_modified`
 or `ok` with `rows_new=0`, and the step-1 repro passes because it re-reads the
-same stale file. (Seen 2026-10-07: CA, IL and OR froze for 3-4 months this way.
-CA's file was renamed, IL's link regex missed new filenames, and OR notices
-stopped carrying the county the crawl filtered on.) So also check when prod
-**last gained a new notice** against the state's own cadence:
+same stale file. (Seen 2026-10-07: CA, IL and OR froze for 3-4 months this way;
+2026-12-12: KY, RI, IL, NM, MI and WI for 3-8 weeks.) Prod computes two signals
+per state (`warn_v2/observability/freshness.py`). Read them:
 
 ```bash
 "$PY" - <<'PY'
-import datetime as dt, httpx
-from warn_v2.scrapers.registry import all_states
-API = "https://warnindex.com/api/notices"
-today = dt.date.today()
-year_ago = str(today - dt.timedelta(days=365))
-for s in all_states():
-    q = {"state": s, "limit": 1, "sort_dir": "desc"}
-    items = httpx.get(API, params={**q, "sort_by": "notice_date"}, timeout=30).json()["items"]
-    if not items:
-        print(f"{s} STALE? no notices in prod"); continue
-    newest = dt.date.fromisoformat(items[0]["notice_date"])
-    # First-seen: the newest scraped_at among notices dated within a year, so
-    # a backfill of old years (fresh scraped_at) can't make a state look alive.
-    seen = httpx.get(API, params={**q, "sort_by": "scraped_at", "after": year_ago},
-                     timeout=30).json()["items"]
-    last_new = dt.date.fromisoformat(seen[0]["scraped_at"][:10]) if seen else newest
-    # Typical gap from the year *before* the newest notice, so a frozen
-    # stretch doesn't shrink its own baseline.
-    n = httpx.get(API, params={**q, "after": str(newest - dt.timedelta(days=365)),
-                               "before": str(newest)}, timeout=30).json()["total"]
-    limit = max(60, round(3 * 365 / max(n, 1)))
-    age = (today - last_new).days
-    if age > limit:
-        print(f"{s} STALE? last new notice landed {last_new} ({age}d, limit {limit}d); "
-              f"newest notice_date={newest} (n_prev_year={n})")
+import httpx
+recs = httpx.get("https://warnindex.com/api/freshness", timeout=60).json()
+for r in recs:
+    if r["silent"]:
+        print(f"{r['state']} SILENT p={r['p_silence']:.2g}: no new notice for "
+              f"{r['age_days']}d (last landed {r['last_new_seen']}, newest "
+              f"notice_date {r['newest_notice_date']}, {r['baseline_n']} in the prior year)")
+    if r["drift"]:
+        print(f"{r['state']} DRIFT: landing page changed {r['source_changed_at']} "
+              f"(after the last new notice); final_url={r['source_final_url']} "
+              f"added_links={r['added_links']}")
+    if r["last_check_error"] and not (r["silent"] or r["drift"]):
+        print(f"{r['state']} (landing-page check failing: {r['last_check_error']})")
+print("flagged:", " ".join(r["state"] for r in recs if r["silent"] or r["drift"]) or "none")
 PY
 ```
 
-A state is flagged when no new notice has landed for longer than `max(60
-days, 3x its typical gap)`. So CA (~1,500/yr) trips at 60 days, while a ~5/yr
-state like ND gets ~7 months. A scraper reading the wrong source stops gaining
-notice_ids, so this catches CA/IL/OR-style freezes. Don't flag on the newest
-**notice_date** alone: some states publish weeks after a notice is dated (NY's
-median lag is ~60 days, p90 ~140), so their newest notice_date looks old while
-new notices keep landing (seen 2026-11-07: NY's newest notice_date was 36 days
-old, yet a posting from 10-26 landed 10-27). The 30-day badge counts by
-first-seen for the same reason. One blind spot: a one-off Job that backfills
-rows dated within the past year resets a state's first-seen age, so a scraper
-frozen before that Job stays unflagged for another full limit. After such a
-Job, read that state's `rows_new` in `/api/scraper-runs` instead. Treat every flagged state as a target even if it isn't in
-`$ARGUMENTS`. In step 1, a flagged state's `VALIDATE ok=True` does **not** mean
-"ok". The scraper agreeing with itself proves nothing. Open the state's
-human-facing landing page (the module docstring names it) and confirm there is
-nothing newer than prod's newest date: a renamed current-year file, a new
+- **silent**: the state's last *new* notice (first-seen time: the newest
+  `scraped_at` among notices dated within the past year) is so old that, at
+  the state's usual rate (its notices in the year before its newest
+  notice_date), the Poisson chance of that much quiet is under 1%. It uses
+  first-seen time, not notice_date, because some states publish weeks late
+  (NY's median lag is ~60 days), and so a backfill of old years can't make a
+  state look alive. It catches high-volume states within weeks; a ~5/yr state
+  essentially never trips it.
+- **drift**: after each nightly scrape, prod fetches every state's human
+  landing page and records its final URL (after redirects) and its set of
+  data-file links. Drift means that page changed **after** the state last
+  gained a notice, more than 36h ago, so the scraper had its chance to pick
+  the change up and didn't. This covers low-volume states too. Link sets also
+  change for benign reasons (a new monthly file the scraper does read), so
+  drift means "look", not "broken".
+
+**Every flagged state is a target**, even if it isn't in `$ARGUMENTS`. In
+step 1, a flagged state's `VALIDATE ok=True` does **not** mean "ok": the
+scraper agreeing with itself proves nothing. For **drift**, start with
+`added_links` and `final_url`: is the new link (a renamed current-year file, a
+new fiscal/program-year or monthly report) or the moved page what the scraper
+should now be reading? Then, for either signal, open the state's human-facing
+landing page (the module docstring names it) and confirm there is nothing
+newer than prod's newest date: a renamed current-year file, a new
 fiscal/program-year link, notices outside the filter the scraper crawls. If
 something newer exists, it's a real break (diagnose, fix, PR as below). If the
-source is genuinely quiet (or its next quarterly/monthly file isn't out yet),
-report `quiet (verified <source>, newest <date>)` and move on.
+source is genuinely quiet (or its next quarterly/monthly file isn't out yet,
+or the added link is one the scraper already reads), report `quiet (verified
+<source>, newest <date>)` and move on. A `last_check_error` (e.g. a landing
+page that rejects bots) usually only means drift can't be seen for that state;
+silence still applies. **Exception:** `page has no data links (was N)` is also
+what a page looks like after its data moved elsewhere ("notices are now at
+…"). If that error persists, open the page and treat the state as a target.
 
 ## Per state `XX` (module `warn_v2/scrapers/states/<xx>.py`, fixtures `warn_v2/scrapers/fixtures/<xx>/`)
 
