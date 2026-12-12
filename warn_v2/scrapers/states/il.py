@@ -58,11 +58,17 @@ _UA = {
 
 # "<Month>[ ]<YYYY>" in a monthly report filename, after unquoting. The naming
 # drifts month to month ('June2026MonthlyWARNReport', 'Aug 2026 Monthly WARN
-# Report', 'WARN Report Monthly July 2026'), so the latest file is picked by
-# the date in its name rather than by a filename pattern or page order.
+# Report', 'WARN Report Monthly July 2026', 'Nov_2026_Monthly_WARN_Report'), so
+# the latest file is picked by the date in its name rather than by a filename
+# pattern or page order. Punctuation and '_' are turned into spaces before
+# matching (_FILE_SEP_RE): '_' is a word character, so it defeats both the '\b'
+# and the '\s*' (Nov 2026 was silently dropped this way, 2026-12).
 _FILE_MONTH_RE = re.compile(
     r"\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s*(\d{4})(?!\d)", re.I
 )
+_FILE_SEP_RE = re.compile(r"[\W_]+")
+# A filename that names a WARN report. Only these are candidates for "latest".
+_REPORT_NAME_RE = re.compile(r"warn", re.I)
 _MONTHS = ("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec")
 
 # Workers-affected column header variants: current files use "WORKERS AFFECTED:",
@@ -117,20 +123,45 @@ def _workers_count(val: object) -> int | None:
     return sum(int(t) for t in tokens) if tokens else None
 
 
+def _file_name(url: str) -> str:
+    return unquote(url.rsplit("/", 1)[-1])
+
+
 def _file_month(url: str) -> tuple[int, int] | None:
     """(year, month) named in a monthly report URL's filename, else None."""
-    m = _FILE_MONTH_RE.search(unquote(url.rsplit("/", 1)[-1]))
+    name = _FILE_SEP_RE.sub(" ", _file_name(url).rsplit(".", 1)[0])
+    m = _FILE_MONTH_RE.search(name)
     if m is None:
         return None
     return int(m.group(2)), _MONTHS.index(m.group(1).lower()) + 1
 
 
 def _discover_latest_url() -> str:
-    """Return the URL of the most recent monthly Excel file on the archive page."""
-    dated = [(ym, u) for u in _discover_archive_xlsx_urls() if (ym := _file_month(u))]
+    """Return the URL of the most recent monthly Excel file on the archive page.
+
+    The page lists reports newest first. Raises ScrapeFailed if a WARN report
+    link whose month can't be read sits above the newest dated one: a new
+    naming scheme would otherwise drop the newest file silently and leave an
+    older month looking like the latest. Unreadable links further down (old
+    or side files) don't block the scrape.
+    """
+    dated: list[tuple[tuple[int, int], int, str]] = []
+    unreadable: list[tuple[int, str]] = []
+    for i, u in enumerate(_discover_archive_xlsx_urls()):
+        if not _REPORT_NAME_RE.search(_file_name(u)):
+            continue
+        ym = _file_month(u)
+        if ym is not None:
+            dated.append((ym, i, u))
+        else:
+            unreadable.append((i, u))
     if not dated:
         raise ScrapeFailed("IL: could not find monthly WARN Excel link on archive page")
-    return max(dated, key=lambda t: t[0])[1]
+    _, best_pos, best_url = max(dated, key=lambda t: t[0])
+    for pos, u in unreadable:
+        if pos < best_pos:
+            raise ScrapeFailed(f"IL: can't read the month in WARN report link {u}")
+    return best_url
 
 
 def _discover_archive_xlsx_urls() -> list[str]:
