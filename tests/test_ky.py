@@ -92,3 +92,53 @@ def test_ky_raises_on_empty_csv() -> None:
     )
     with pytest.raises(ParseFailed):
         scraper.parse(header)
+
+
+def _sp_listing(files: list[tuple[str, str]]) -> bytes:
+    """Minimal SharePoint REST Atom feed: one entry per (name, last_modified)."""
+    entries = "".join(
+        "<entry><content><m:properties>"
+        f"<d:Name>{name}</d:Name>"
+        f'<d:TimeLastModified m:type="Edm.DateTime">{modified}</d:TimeLastModified>'
+        "</m:properties></content></entry>"
+        for name, modified in files
+    )
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<feed xmlns="http://www.w3.org/2005/Atom"'
+        ' xmlns:d="http://schemas.microsoft.com/ado/2007/08/dataservices"'
+        ' xmlns:m="http://schemas.microsoft.com/ado/2007/08/dataservices/metadata">'
+        f"{entries}</feed>"
+    ).encode()
+
+
+def test_ky_discover_csv_picks_newest_by_modified_time(monkeypatch) -> None:
+    """Mixed naming schemes: name order would pick the Oct 28 file (from the
+    2026 folder listing of 2026-12-12), but the Dec 9 file is the latest."""
+    import httpx
+
+    from warn_v2.scrapers.states import ky
+
+    listing = _sp_listing([
+        ("WARN Report 2026-02-04.csv", "2026-02-04T16:40:14Z"),
+        ("WARN Report-2026-10-28-09-00-05.csv", "2026-10-28T13:11:17Z"),
+        ("WARN Report 11042026.csv", "2026-11-04T15:30:14Z"),
+        ("WARN Report 12092026.csv", "2026-12-09T15:16:17Z"),
+        ("WARN Report 12102026.xlsx", "2026-12-10T10:00:00Z"),  # not a CSV
+    ])
+    seen: list[str] = []
+
+    def fake_get(url, **kwargs):
+        seen.append(url)
+        return httpx.Response(200, content=listing, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(ky.httpx, "get", fake_get)
+    assert ky._discover_csv_url(2026) == (
+        "https://kcc.ky.gov/WARN%20notices/WARN%20Notices%202026/"
+        "WARN%20Report%2012092026.csv"
+    )
+    assert "TimeLastModified" in seen[0]
+
+    # Equal modified times break by name.
+    tied = _sp_listing([("b.csv", "2026-12-09T00:00:00Z"), ("a.csv", "2026-12-09T00:00:00Z")])
+    assert ky._latest_file(tied, ".csv") == "b.csv"
