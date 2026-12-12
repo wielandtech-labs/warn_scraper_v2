@@ -31,6 +31,7 @@ by ``parse_il_pdf`` for the ``backfill-historical`` path — see that function.
 from __future__ import annotations
 
 import io
+import logging
 import re
 from datetime import date, datetime
 from urllib.parse import unquote
@@ -44,6 +45,8 @@ from warn_v2.scrapers._helpers import as_date, as_int, as_str, zip_from
 from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
 from warn_v2.scrapers.http_cache import conditional_get
 from warn_v2.scrapers.registry import register
+
+log = logging.getLogger(__name__)
 
 _ARCHIVE_URL = (
     "https://www.illinoisworknet.com/LayoffRecovery/Pages/ArchivedWARNReports.aspx"
@@ -520,6 +523,11 @@ def _supp_header(row: tuple) -> dict[str, int] | None:
     return header if "SUPP NOTICE DATE" in header else None
 
 
+def _supp_closure_type(info: object) -> str:
+    text = as_str(info)
+    return f"Supplemental notice: {text}"[:500] if text else "Supplemental notice"
+
+
 def _supp_row(row: tuple, header: dict[str, int]) -> NoticeRow | None:
     """A supplemental row that adds workers -> NoticeRow; anything else -> None."""
 
@@ -556,7 +564,9 @@ def _supp_row(row: tuple, header: dict[str, int]) -> NoticeRow | None:
         county=as_str(_col("COUNTY")) or None,
         zip=zip_from(city_state_zip),
         address=", ".join(address_parts) if address_parts else None,
-        closure_type=None,  # the section has no TYPE OF EVENT column
+        # No TYPE OF EVENT column. NoticeRow.extra isn't stored, so the
+        # supplemental marker goes here to stay visible in the DB and UI.
+        closure_type=_supp_closure_type(_col("SUPP INFORMATION")),
         naics_code=naics,
         source_url=_SOURCE_URL,
         extra={
@@ -595,6 +605,7 @@ class ILScraper:
         header: dict[str, int] = {}
         workers_key: str | None = None
         supp_header: dict[str, int] | None = None
+        supp_marker = False
 
         for row_idx, row in enumerate(ws.iter_rows(values_only=True)):
             # Build header map from first row
@@ -612,6 +623,16 @@ class ILScraper:
                 supp = _supp_row(row, supp_header)
                 if supp is not None:
                     rows.append(supp)
+                continue
+            if any(_header_key(v) == "SUPPLEMENTAL NOTICES" for v in row if v is not None):
+                supp_marker = True
+                continue
+            if supp_marker:
+                # Below the marker but no header we recognise: these are
+                # amendments, never main notices, so don't read them with the
+                # main columns (the pre-2026-12 bug). Skip until a header shows.
+                if any(v is not None for v in row):
+                    log.warning("IL: unknown SUPPLEMENTAL header; skipping %r", row[:3])
                 continue
 
             current_row = row  # bind loop variable for closure

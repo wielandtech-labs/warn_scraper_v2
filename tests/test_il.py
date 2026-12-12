@@ -703,7 +703,7 @@ def test_il_supp_row_adding_workers_is_its_own_notice() -> None:
     assert (supp.city, supp.zip, supp.county, supp.naics_code) == (
         "Chicago", "60601", "Cook", "452210")
     assert supp.address == "1 Main St, Chicago, IL 60601"
-    assert supp.closure_type is None
+    assert supp.closure_type == "Supplemental notice: 25 additional workers"
     assert supp.extra["supplemental"] == "Y"
     assert supp.extra["initial_notice_date"] == "2021-01-04"
     assert supp.extra["supp_info"] == "25 additional workers"
@@ -778,3 +778,21 @@ def test_il_nov_2026_supplemental_rows() -> None:
     assert (lgstx.city, lgstx.zip, lgstx.county) == ("Aurora", "60502", "DuPage")
     # '6/30/2026 or w/in 14 days after' is not a date.
     assert supp[2].effective_date is None
+
+
+def test_il_supp_rows_carry_marker_in_closure_type() -> None:
+    rows = get_scraper("IL").parse((_FIXTURES / "nov2026.xlsx").read_bytes())
+    supp = [r for r in rows if (r.extra or {}).get("supplemental") == "Y"]
+    assert supp and all(r.closure_type.startswith("Supplemental notice") for r in supp)
+
+
+def test_il_rows_below_unrecognised_supp_marker_are_skipped() -> None:
+    amendment = ("Amendment Co", *_ROWS[1][1:])
+    data = _build_xlsx([
+        _ROWS[0],
+        (None, "SUPPLEMENTAL NOTICES"),
+        ("COMPANY NAME:", "SOMETHING NEW", "DATE SUPP RECEIVED"),
+        amendment,
+    ])
+    names = {r.employer for r in get_scraper("IL").parse(data)}
+    assert "Acme Steel Works" in names and "Amendment Co" not in names
