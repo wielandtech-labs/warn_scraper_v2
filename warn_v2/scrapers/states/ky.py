@@ -23,6 +23,7 @@ import csv
 import io
 import re
 from datetime import date, datetime
+from urllib.parse import quote
 
 import httpx
 from bs4 import BeautifulSoup
@@ -53,23 +54,39 @@ _LEADING_INT = re.compile(r"\d+")
 
 
 def _discover_csv_url(year: int) -> str | None:
-    """Query the SharePoint API to find the most recent CSV for *year*."""
-    api_url = _SP_API.format(year=year)
+    """Query the SharePoint API to find the most recent CSV for *year*.
+
+    Picks by TimeLastModified, not by name: the folder mixes naming schemes
+    ("WARN Report-2026-10-28-09-00-05.csv", "WARN Report 12092026.csv"), so
+    no name order tracks recency.
+    """
+    api_url = _SP_API.format(year=year) + "?$select=Name,TimeLastModified"
     try:
         r = httpx.get(api_url, headers=_UA, timeout=30, follow_redirects=True)
         r.raise_for_status()
-        # Parse the Atom feed to extract file names
-        soup = BeautifulSoup(r.content, "xml")
-        names = [tag.text for tag in soup.find_all("Name") if tag.text.endswith(".csv")]
-        if not names:
-            return None
-        # Sort descending; ISO-like names sort correctly lexicographically
-        names.sort(reverse=True)
-        latest = names[0]
-        path = f"/WARN notices/WARN Notices {year}/{latest}"
-        return _BASE_URL + path.replace(" ", "%20")
     except httpx.HTTPError:
         return None
+    latest = _latest_file(r.content, ".csv")
+    if latest is None:
+        return None
+    path = f"/WARN notices/WARN Notices {year}/{latest}"
+    return _BASE_URL + quote(path)
+
+
+def _latest_file(listing: bytes, suffix: str) -> str | None:
+    """Name of the most recently modified *suffix* file in a SharePoint listing.
+
+    Ties on TimeLastModified break by name.
+    """
+    soup = BeautifulSoup(listing, "xml")
+    candidates: list[tuple[str, str]] = []  # (last_modified, name)
+    for props in soup.find_all("properties"):
+        name_tag = props.find("Name")
+        mod_tag = props.find("TimeLastModified")
+        if name_tag is None or not name_tag.text.lower().endswith(suffix):
+            continue
+        candidates.append((mod_tag.text if mod_tag else "", name_tag.text))
+    return max(candidates)[1] if candidates else None
 
 
 # The SharePoint folders switched to cumulative CSV exports in 2025; the
@@ -100,18 +117,10 @@ def _discover_workbook_urls() -> list[str]:
             r.raise_for_status()
         except httpx.HTTPError:
             continue
-        soup = BeautifulSoup(r.content, "xml")
-        candidates: list[tuple[str, str]] = []  # (last_modified, name)
-        for props in soup.find_all("properties"):
-            name_tag = props.find("Name")
-            mod_tag = props.find("TimeLastModified")
-            if name_tag is None or not name_tag.text.lower().endswith(".xlsx"):
-                continue
-            candidates.append((mod_tag.text if mod_tag else "", name_tag.text))
-        if candidates:
-            latest = max(candidates)[1]
+        latest = _latest_file(r.content, ".xlsx")
+        if latest is not None:
             path = f"/WARN notices/WARN Notices {y}/{latest}"
-            return [_BASE_URL + path.replace(" ", "%20")]
+            return [_BASE_URL + quote(path)]
     return []
 
 
