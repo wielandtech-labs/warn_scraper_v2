@@ -12,12 +12,13 @@ import respx
 
 from warn_v2.db.models import Company
 from warn_v2.pipeline.storage import upsert_notices
-from warn_v2.scrapers.base import NoticeRow, ParseFailed
+from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
 from warn_v2.scrapers.registry import get_scraper
 from warn_v2.scrapers.states.il import (
     _ARCHIVE_URL,
     _discover_archive_xlsx_urls,
     _discover_latest_url,
+    _file_month,
     parse_il_pdf,
 )
 
@@ -497,6 +498,73 @@ def test_il_discover_latest_url_picks_newest_month_across_naming_schemes() -> No
         "https://www.illinoisworknet.com/DownloadPrint/"
         "Aug%202026%20Monthly%20WARN%20Report.xlsx"
     )
+
+# Nov 2026 arrived as 'Nov_2026_Monthly_WARN_Report.xlsx'. '_' is a word
+# character, so the month regex's '\s*' never matched it, the link was dropped,
+# and October stayed "latest" with no error (found 2026-12-12).
+@pytest.mark.parametrize(
+    "name, expected",
+    [
+        ("Nov_2026_Monthly_WARN_Report.xlsx", (2026, 11)),
+        ("WARN_Report_Monthly_Dec-2026.xlsx", (2026, 12)),
+        ("October2026MonthlyWARNReport.xlsx", (2026, 10)),
+        ("Sept%202026%20Monthly%20WARN%20Report.xlsx", (2026, 9)),
+        ("WARN%20Report%20Monthly%20July%202026.xlsx", (2026, 7)),
+    ],
+)
+def test_il_file_month_tolerates_separators(name: str, expected: tuple[int, int]) -> None:
+    assert _file_month("https://www.illinoisworknet.com/DownloadPrint/" + name) == expected
+
+
+# Snapshot of the live archive page, 2026-12-12 (Nov 2026 on top, underscored).
+_ARCHIVE_HTML_2026_12 = (_FIXTURES / "archive_2026_12.html").read_bytes()
+
+
+@respx.mock
+def test_il_discover_latest_url_picks_underscored_nov_2026_from_live_page() -> None:
+    respx.get(_ARCHIVE_URL).mock(
+        return_value=httpx.Response(200, content=_ARCHIVE_HTML_2026_12)
+    )
+    assert _discover_latest_url() == (
+        "https://www.illinoisworknet.com/DownloadPrint/Nov_2026_Monthly_WARN_Report.xlsx"
+    )
+
+
+@respx.mock
+def test_il_discover_latest_url_raises_on_unreadable_report_month() -> None:
+    html = _ARCHIVE_HTML_2026_10.replace(
+        "</body>",
+        '<a href="/_layouts/download.aspx?SourceUrl=/DownloadPrint/'
+        'WARNReportNovember.2026.xlsx">Nov 2026</a>\n</body>',
+    )
+    respx.get(_ARCHIVE_URL).mock(return_value=httpx.Response(200, content=html))
+    with pytest.raises(ScrapeFailed, match=r"WARNReportNovember\.2026"):
+        _discover_latest_url()
+
+
+@respx.mock
+def test_il_discover_latest_url_ignores_undated_non_report_xlsx() -> None:
+    html = _ARCHIVE_HTML_2026_10.replace(
+        "</body>",
+        '<a href="/DownloadPrint/LayoffContacts.xlsx">contacts</a>\n</body>',
+    )
+    respx.get(_ARCHIVE_URL).mock(return_value=httpx.Response(200, content=html))
+    assert _discover_latest_url().endswith("Aug%202026%20Monthly%20WARN%20Report.xlsx")
+
+
+def test_il_parses_nov_2026_report() -> None:
+    rows = get_scraper("IL").parse((_FIXTURES / "nov2026.xlsx").read_bytes())
+    ferrara = [r for r in rows if r.employer == "Ferrara Candy Company"]
+    assert len(ferrara) == 1
+    assert ferrara[0].notice_date == date(2026, 11, 5)
+    assert ferrara[0].layoff_count == 154
+    assert ferrara[0].city == "Chicago"
+    heartland = [
+        r for r in rows
+        if r.employer == "Heartland Human Care Services" and r.notice_date == date(2026, 11, 10)
+    ]
+    assert sorted(r.layoff_count for r in heartland) == [1, 1, 14]
+
 
 @respx.mock
 def test_il_discover_archive_xlsx_urls_resolves_relative_sourceurl() -> None:
