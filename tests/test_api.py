@@ -552,6 +552,15 @@ def test_scraper_status_ignores_backfill_runs(api_client, db):
     assert il["last_status"] == "ok" and il["rows_scraped"] == 15
 
 
+def test_scraper_status_keeps_backfill_only_state(api_client, db):
+    now = datetime.now(UTC)
+    db.add(ScraperRun(state="WY", started_at=now, finished_at=now, status="backfill_ok"))
+    db.commit()
+    rows = api_client.get("/api/scraper-runs/status").json()
+    assert [r["state"] for r in rows] == ["WY"]
+    assert rows[0]["last_status"] == "backfill_ok"
+
+
 def test_scraper_status_latest_scraped_notice(api_client, db):
     now = datetime.now(UTC)
     today = now.date()

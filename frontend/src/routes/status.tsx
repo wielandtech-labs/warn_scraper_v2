@@ -223,7 +223,7 @@ export function StatusPage() {
                     )}
                   </td>
                   <td className="px-3 py-2 align-top" data-label="Latest notice scraped">
-                    {r.run?.latest_notice_id && r.run.latest_notice_seen_at ? (
+                    {r.run?.latest_notice_id ? (
                       // min-w-0: on phones the cell is a flex row; let it shrink.
                       <span className="min-w-0">
                         <Link

@@ -1,7 +1,7 @@
 """Routes: /scraper-runs"""
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import and_, func, select
@@ -11,6 +11,7 @@ from warn_v2.api.deps import PaginationParams, get_db
 from warn_v2.api.schemas import Page, ScraperRunOut, StateStatusOut
 from warn_v2.api.timeline import month_col
 from warn_v2.db.models import SCRAPER_SUCCESS_STATUSES, Notice, ScraperRun
+from warn_v2.observability.freshness import BASELINE_DAYS
 
 router = APIRouter(prefix="/scraper-runs", tags=["scraper-runs"])
 
@@ -46,32 +47,19 @@ def scraper_status(db: Session = Depends(get_db)) -> list[StateStatusOut]:
     """Per-state scraper health for the public status page.
 
     Returns one row per state with run history: its latest attempt (status,
-    row counts, error) plus when it last succeeded. Two grouped queries keep
-    this O(states) rather than N+1, and avoid window functions so it runs
-    identically on SQLite (tests) and Postgres (prod).
+    row counts, error) plus when it last succeeded, its notice coverage and
+    its most recently scraped notice. Grouped queries keep this O(states)
+    rather than N+1, and avoid window functions so it runs identically on
+    SQLite (tests) and Postgres (prod).
     """
     # Only live scrapes count: a one-off backfill-historical Job records
     # hundreds of backfill_* runs, and as the "latest run" they would show a
     # healthy state as failing until the next nightly scrape (seen 2026-12-12).
-    live = ScraperRun.status.not_like("backfill%")
-    # Latest run per state: max(started_at) grouped, joined back for the full row.
-    latest = (
-        select(ScraperRun.state, func.max(ScraperRun.started_at).label("mx"))
-        .where(live)
-        .group_by(ScraperRun.state)
-        .subquery()
-    )
-    latest_runs = db.scalars(
-        select(ScraperRun)
-        .join(
-            latest,
-            and_(
-                ScraperRun.state == latest.c.state,
-                ScraperRun.started_at == latest.c.mx,
-            ),
-        )
-        .where(live)
-    )
+    # A state that has only ever been backfilled still gets a row, from its
+    # latest run of any kind.
+    live = ScraperRun.status.notlike("backfill\\_%", escape="\\")
+    latest_runs = {r.state: r for r in _latest_runs(db)}
+    latest_runs.update({r.state: r for r in _latest_runs(db, live)})
 
     # Latest successful run per state — only the timestamp is needed.
     success_rows = db.execute(
@@ -107,19 +95,43 @@ def scraper_status(db: Session = Depends(get_db)) -> list[StateStatusOut]:
             coverage_start=coverage.get(r.state),
             **_latest_fields(latest_notice.get(r.state)),
         )
-        for r in latest_runs
+        for r in latest_runs.values()
     ]
     out.sort(key=lambda s: s.state)
     return out
 
 
+def _latest_runs(db: Session, where=None) -> list[ScraperRun]:
+    """Latest run per state: max(started_at) grouped, joined back for the row."""
+    cond = [where] if where is not None else []
+    latest = (
+        select(ScraperRun.state, func.max(ScraperRun.started_at).label("mx"))
+        .where(*cond)
+        .group_by(ScraperRun.state)
+        .subquery()
+    )
+    return list(
+        db.scalars(
+            select(ScraperRun)
+            .join(
+                latest,
+                and_(
+                    ScraperRun.state == latest.c.state,
+                    ScraperRun.started_at == latest.c.mx,
+                ),
+            )
+            .where(*cond)
+        )
+    )
+
+
 def _latest_scraped_notice(db: Session) -> dict[str, Notice]:
     """Per state, the most recently scraped (first-seen) notice dated within
-    the past year. scraped_at is set on insert only, so this is when the
-    scraper last *gained* a notice; old-year backfills are excluded the same
-    way /api/freshness excludes them. Ties within one run go to the newest
-    notice_date."""
-    year_ago = date.today() - timedelta(days=365)
+    the past year. scraped_at is set on insert only, so this is when we last
+    *gained* a notice; backfills of older years are excluded the same way
+    /api/freshness excludes them (a backfill reaching into the current year
+    does count). Ties within one run go to the newest notice_date."""
+    year_ago = datetime.now(UTC).date() - timedelta(days=BASELINE_DAYS)
     recent = and_(Notice.is_superseded.is_(False), Notice.notice_date >= year_ago)
     newest = (
         select(Notice.state, func.max(Notice.scraped_at).label("mx"))

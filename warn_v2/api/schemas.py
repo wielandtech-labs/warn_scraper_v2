@@ -243,7 +243,7 @@ class StateStatusOut(BaseModel):
     # 2000). See runs._coverage_start. Null when there are no notices.
     coverage_start: date | None = None
     # The most recently scraped notice: newest first-seen (scraped_at) among
-    # notices dated within the past year, so a backfill of old years can't
+    # notices dated within the past year, so a backfill of older years can't
     # make a frozen scraper look fresh. Null when there is none.
     latest_notice_id: str | None = None
     latest_notice_employer: str | None = None
