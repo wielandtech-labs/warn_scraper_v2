@@ -23,6 +23,7 @@ import csv
 import io
 import re
 from datetime import date, datetime
+from urllib.parse import quote
 
 import httpx
 from bs4 import BeautifulSoup
@@ -69,7 +70,7 @@ def _discover_csv_url(year: int) -> str | None:
     if latest is None:
         return None
     path = f"/WARN notices/WARN Notices {year}/{latest}"
-    return _BASE_URL + path.replace(" ", "%20")
+    return _BASE_URL + quote(path)
 
 
 def _latest_file(listing: bytes, suffix: str) -> str | None:
@@ -119,7 +120,7 @@ def _discover_workbook_urls() -> list[str]:
         latest = _latest_file(r.content, ".xlsx")
         if latest is not None:
             path = f"/WARN notices/WARN Notices {y}/{latest}"
-            return [_BASE_URL + path.replace(" ", "%20")]
+            return [_BASE_URL + quote(path)]
     return []
 
 
