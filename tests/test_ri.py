@@ -4,7 +4,9 @@ import zipfile
 from datetime import date
 from pathlib import Path
 
+import httpx
 import pytest
+import respx
 
 from warn_v2.pipeline.validate import validate
 from warn_v2.scrapers.base import ParseFailed
@@ -89,3 +91,88 @@ def test_ri_parses_truncated_central_directory(ri_sample_xlsx: bytes) -> None:
     assert len(rows) == len(expected)
     assert rows[0].employer == expected[0].employer
     assert rows[0].layoff_count == expected[0].layoff_count
+
+
+# ---------------------------------------------------------------------------
+# Landing-page link discovery
+# ---------------------------------------------------------------------------
+# RI re-uploads the workbook under a new files/YYYY-MM/ path; the old URL kept
+# serving a stale copy with 200 (seen 2026-12-12: 2025-06 file frozen at the
+# 2026-10-08 Hasbro row while the page linked a 2026-10 file).
+
+# The anchor as it appears on the live landing page, 2026-12-12.
+_PAGE_HTML_2026_12 = (
+    '<html><body><article class="qh__file-list__item">\n'
+    '<a href="/sites/g/files/xkgbur571/files/2026-08/FINAL%20Babel%20Notice%20-%20UI.pdf">'
+    "Babel</a>\n"
+    '<a href="/sites/g/files/xkgbur571/files/2026-10/Warn%20Report%20%281%29.xlsx" '
+    "class=\"qh__file-list__link\" target='_blank'>WARN Report</a>\n"
+    "</article></body></html>\n"
+)
+
+
+def test_ri_pick_xlsx_url_from_live_page() -> None:
+    from warn_v2.scrapers.states.ri import _pick_xlsx_url
+
+    assert _pick_xlsx_url(_PAGE_HTML_2026_12) == (
+        "https://dlt.ri.gov/sites/g/files/xkgbur571/files/2026-10/"
+        "Warn%20Report%20%281%29.xlsx"
+    )
+
+
+def test_ri_pick_xlsx_url_prefers_newest_month() -> None:
+    from warn_v2.scrapers.states.ri import _pick_xlsx_url
+
+    html = (
+        '<a href="/sites/g/files/xkgbur571/files/2025-06/Warn%20Report.xlsx">old</a>'
+        '<a href="/sites/g/files/xkgbur571/files/2026-10/Warn%20Report%20%281%29.xlsx">new</a>'
+        '<a href="/sites/g/files/xkgbur571/files/2026-03/Warn%20Report.xlsx">mid</a>'
+    )
+    assert "/files/2026-10/" in _pick_xlsx_url(html)
+
+
+def test_ri_pick_xlsx_url_raises_when_missing() -> None:
+    from warn_v2.scrapers.base import ScrapeFailed
+    from warn_v2.scrapers.states.ri import _pick_xlsx_url
+
+    with pytest.raises(ScrapeFailed):
+        _pick_xlsx_url('<a href="/files/2026-08/notice.pdf">pdf</a>')
+
+
+@respx.mock
+def test_ri_discover_url_fetches_landing_page() -> None:
+    from warn_v2.scrapers.states.ri import PAGE_URL, _discover_url
+
+    respx.get(PAGE_URL).mock(
+        return_value=httpx.Response(200, content=_PAGE_HTML_2026_12)
+    )
+    assert "/files/2026-10/" in _discover_url()
+
+
+def test_ri_closing_with_note_is_closure() -> None:
+    """'Yes - HQ Relocating' (Hasbro, 2026-10) is a closing, not unknown."""
+    import io
+
+    import openpyxl
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "2026"
+    ws.append(["2026 WARN Notices"])
+    ws.append([])
+    ws.append([])
+    ws.append([
+        "WARN Date", "Date Received", "Company Name", "Location of Layoffs",
+        "Number Affected", "Effective Date", "Closing Yes/No", "Union Yes/No",
+    ])
+    for name, closing in [
+        ("Hasbro, Inc.", "Yes - HQ Relocating"),
+        ("Acme", "YES"),
+        ("Beta", "No"),
+    ]:
+        ws.append([date(2026, 10, 8), None, name, "Pawtucket, RI", 10, None, closing, "No"])
+    buf = io.BytesIO()
+    wb.save(buf)
+
+    rows = get_scraper("RI").parse(buf.getvalue())
+    assert [r.closure_type for r in rows] == ["Closure", "Closure", "Layoff"]
