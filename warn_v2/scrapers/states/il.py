@@ -12,6 +12,9 @@ Excel columns (A-T, row 1 = header):
   ENDING LAYOFF DATE | LAYOFF SCHEDULE | WORKERS AFFECTED | TYPE OF LAYOFF |
   EVENT CAUSES | CEJA RELATED | COUNTY | COMPANY NAICS
 
+A SUPPLEMENTAL NOTICES section with its own header follows the main table
+(see _supp_header / _supp_row).
+
 Dates in the Excel file are stored as Excel/Python datetime objects.
 
 Archive files (2020 through mid-2025) title the workers column
@@ -471,6 +474,101 @@ def _parse_city(city_state_zip: str | None) -> str | None:
     return city_state_zip.split(",")[0].strip() or None
 
 
+# ---------------------------------------------------------------------------
+# SUPPLEMENTAL NOTICES section
+# ---------------------------------------------------------------------------
+#
+# Below the main table, every XLSX-era file (Apr 2020 on) has a
+# "SUPPLEMENTAL NOTICES" marker and a second header row for amendments to
+# earlier filings:
+#   COMPANY NAME | DBA | COMPANY ADDRESS | CITY, STATE, ZIP | [COMPANY CONTACT |
+#   TELEPHONE |] UNION | BUMPING RIGHTS | LOCAL WORKFORCE AREA | REGION NUMBER |
+#   TYPE OF COMPANY | SUPP INFORMATION | INTIAL NOTICE [RECEIVED] DATE |
+#   SUPP NOTICE [RECEIVED] DATE | FIRST LAYOFF DATE | ENDING LAYOFF DATE |
+#   ADDITIONAL WORKERS AFFECTED (once '# WORKERS AFFECTED') | EVENT CAUSES |
+#   COUNTY | COMPANY NAICS
+# (Sep 2020 put the section on its own 'Supplemental Notices' sheet instead.)
+# Read with the main table's columns, a supplemental row took the INITIAL
+# notice date and the ADDITIONAL count (0 or negative for schedule changes),
+# so it either duplicated the original notice or overwrote its count. A row
+# that adds workers is now its own notice dated on the supplemental filing;
+# the rest (schedule changes, reductions) are not notices and are skipped.
+_SUPP_DATE_RE = re.compile(r"^SUPP NOTICE\b")
+_SUPP_INITIAL_RE = re.compile(r"^INI?TIAL NOTICE\b")  # sic: 'INTIAL' in the files
+
+
+def _header_key(val: object) -> str:
+    return " ".join(str(val).split()).upper().rstrip(":")
+
+
+def _supp_header(row: tuple) -> dict[str, int] | None:
+    """Column map for a SUPPLEMENTAL NOTICES header row, else None."""
+    if not row or row[0] is None or _header_key(row[0]) != "COMPANY NAME":
+        return None
+    header: dict[str, int] = {}
+    for idx, val in enumerate(row):
+        if val is None:
+            continue
+        key = _header_key(val)
+        if _SUPP_DATE_RE.match(key):
+            key = "SUPP NOTICE DATE"
+        elif _SUPP_INITIAL_RE.match(key):
+            key = "INITIAL NOTICE DATE"
+        elif key.endswith("WORKERS AFFECTED"):
+            key = "WORKERS AFFECTED"
+        header.setdefault(key, idx)
+    return header if "SUPP NOTICE DATE" in header else None
+
+
+def _supp_row(row: tuple, header: dict[str, int]) -> NoticeRow | None:
+    """A supplemental row that adds workers -> NoticeRow; anything else -> None."""
+
+    def _col(name: str) -> object:
+        idx = header.get(name, -1)
+        return row[idx] if 0 <= idx < len(row) else None
+
+    employer = " ".join(str(_col("COMPANY NAME") or "").split())
+    notice_date = _as_date(_col("SUPP NOTICE DATE"))
+    # A negative count is written as a plain number; never digit-sum it.
+    workers_raw = _col("WORKERS AFFECTED")
+    added = as_int(workers_raw)
+    if added is None and "-" not in (as_str(workers_raw) or ""):
+        added = _workers_count(workers_raw)
+    if not employer or notice_date is None or added is None or added <= 0:
+        return None
+
+    city_state_zip = as_str(_col("CITY, STATE, ZIP")) or None
+    company_address = as_str(_col("COMPANY ADDRESS")) or None
+    address_parts = [p for p in (company_address, city_state_zip) if p]
+    naics_raw = _col("COMPANY NAICS")
+    if isinstance(naics_raw, (int, float)):
+        naics = str(int(naics_raw))
+    else:
+        naics = as_str(naics_raw) or None
+    initial = _as_date(_col("INITIAL NOTICE DATE"))
+    return NoticeRow(
+        state="IL",
+        employer=employer,
+        notice_date=notice_date,
+        effective_date=_as_date(_col("FIRST LAYOFF DATE")),
+        layoff_count=added,
+        city=_parse_city(city_state_zip),
+        county=as_str(_col("COUNTY")) or None,
+        zip=zip_from(city_state_zip),
+        address=", ".join(address_parts) if address_parts else None,
+        closure_type=None,  # the section has no TYPE OF EVENT column
+        naics_code=naics,
+        source_url=_SOURCE_URL,
+        extra={
+            "supplemental": "Y",
+            "initial_notice_date": initial.isoformat() if initial else None,
+            "supp_info": as_str(_col("SUPP INFORMATION")) or None,
+            "event_causes": as_str(_col("EVENT CAUSES")) or None,
+            "workforce_area": as_str(_col("LOCAL WORKFORCE AREA")) or None,
+        },
+    )
+
+
 class ILScraper:
     state = "IL"
     source_url = _SOURCE_URL
@@ -496,6 +594,7 @@ class ILScraper:
         rows: list[NoticeRow] = []
         header: dict[str, int] = {}
         workers_key: str | None = None
+        supp_header: dict[str, int] | None = None
 
         for row_idx, row in enumerate(ws.iter_rows(values_only=True)):
             # Build header map from first row
@@ -505,6 +604,14 @@ class ILScraper:
                         key = " ".join(str(val).split()).upper().rstrip(":")
                         header[key] = col_idx
                 workers_key = next((k for k in _WORKERS_KEYS if k in header), None)
+                continue
+
+            # From the SUPPLEMENTAL NOTICES header on, rows use its columns.
+            supp_header = _supp_header(row) or supp_header
+            if supp_header is not None:
+                supp = _supp_row(row, supp_header)
+                if supp is not None:
+                    rows.append(supp)
                 continue
 
             current_row = row  # bind loop variable for closure
@@ -584,6 +691,17 @@ class ILScraper:
                     },
                 )
             )
+
+        # Sep 2020 carries the supplemental section on a sheet of its own.
+        for name in wb.sheetnames:
+            if name == ws.title or "SUPPLEMENTAL" not in name.upper():
+                continue
+            sheet_header: dict[str, int] | None = None
+            for row in wb[name].iter_rows(values_only=True):
+                sheet_header = _supp_header(row) or sheet_header
+                supp = _supp_row(row, sheet_header) if sheet_header else None
+                if supp is not None:
+                    rows.append(supp)
 
         wb.close()
 

@@ -11,6 +11,7 @@ import pytest
 import respx
 
 from warn_v2.db.models import Company
+from warn_v2.pipeline.dedup import notice_id
 from warn_v2.pipeline.storage import upsert_notices
 from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
 from warn_v2.scrapers.registry import get_scraper
@@ -19,6 +20,7 @@ from warn_v2.scrapers.states.il import (
     _discover_archive_xlsx_urls,
     _discover_latest_url,
     _file_month,
+    _supp_header,
     parse_il_pdf,
 )
 
@@ -583,6 +585,7 @@ def test_il_parses_nov_2026_report() -> None:
     heartland = [
         r for r in rows
         if r.employer == "Heartland Human Care Services" and r.notice_date == date(2026, 11, 10)
+        and "supplemental" not in r.extra
     ]
     assert sorted(r.layoff_count for r in heartland) == [1, 1, 14]
 
@@ -633,3 +636,145 @@ def test_il_numeric_county_with_naics_present_is_left_alone() -> None:
     row_vals[18] = "123"  # odd county value, but NAICS present: not a shifted row
     (row,) = get_scraper("IL").parse(_build_xlsx([tuple(row_vals)]))
     assert (row.county, row.naics_code) == ("123", "331110")
+
+
+# ---------------------------------------------------------------------------
+# SUPPLEMENTAL NOTICES section
+# ---------------------------------------------------------------------------
+
+# 2020-2024 layout: contact/phone columns, "INTIAL NOTICE DATE" (sic).
+_SUPP_COLS_2021 = [
+    "COMPANY NAME:", "DBA", "COMPANY ADDRESS:", "CITY, STATE, ZIP:",
+    "COMPANY CONTACT:", "TELEPHONE:", "UNION:", "BUMPING RIGHTS:",
+    "LOCAL WORKFORCE AREA:", "REGION NUMBER & NAME:", "TYPE OF COMPANY:",
+    "SUPP INFORMATION", "INTIAL NOTICE DATE:", "SUPP NOTICE DATE:",
+    "FIRST LAYOFF DATE:", "ENDING LAYOFF DATE:", "ADDITIONAL WORKERS AFFECTED:",
+    "EVENT CAUSES:       ", "COUNTY:", "COMPANY NAICS:",
+]
+
+
+def _supp_vals(name: str, workers: object, city: str = "Chicago, IL 60601") -> list:
+    return [name, None, "1 Main St", city, "Pat", "555-0100", "No", "No", "7",
+            "4", "Retail", f"{workers} additional workers", date(2021, 1, 4),
+            date(2021, 3, 2), date(2021, 4, 1), None, workers, "COVID-19",
+            "Cook", 452210]
+
+
+def _main_plus_supp_xlsx(supp_rows: list[list], *, own_sheet: bool = False) -> bytes:
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(_COLS)
+    ws.append(list(_ROWS[0]))
+    ws.append([])
+    supp_ws = wb.create_sheet("Supplemental Notices") if own_sheet else ws
+    supp_ws.append([None, "SUPPLEMENTAL NOTICES"])
+    supp_ws.append(_SUPP_COLS_2021)
+    for r in supp_rows:
+        supp_ws.append(r)
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize("initial, supp, workers", [
+    ("INTIAL NOTICE RECEIVED DATE:", "SUPP NOTICE RECEIVED DATE:", "ADDITIONAL WORKERS AFFECTED:"),
+    ("INTIAL NOTICE DATE:", "SUPP NOTICE DATE:", "# WORKERS AFFECTED:"),
+    ("INITIAL NOTICE DATE", "SUPP NOTICE DATE", "ADDITIONAL WORKERS AFFECTED"),
+])
+def test_il_supp_header_variants_detected(initial: str, supp: str, workers: str) -> None:
+    hdr = _supp_header(("COMPANY NAME:", "DBA", "SUPP INFORMATION", initial, supp, workers))
+    assert hdr is not None
+    cols = (hdr["INITIAL NOTICE DATE"], hdr["SUPP NOTICE DATE"], hdr["WORKERS AFFECTED"])
+    assert cols == (3, 4, 5)
+
+
+def test_il_main_header_is_not_a_supp_header() -> None:
+    assert _supp_header(tuple(_COLS)) is None
+    assert _supp_header((None, "SUPPLEMENTAL NOTICES")) is None
+
+
+def test_il_supp_row_adding_workers_is_its_own_notice() -> None:
+    rows = get_scraper("IL").parse(_main_plus_supp_xlsx([_supp_vals("Acme Steel Works", 25)]))
+    main, supp = rows
+    assert main.layoff_count == 280 and "supplemental" not in main.extra
+    assert supp.notice_date == date(2021, 3, 2)  # SUPP NOTICE DATE, not the initial one
+    assert supp.layoff_count == 25
+    assert supp.effective_date == date(2021, 4, 1)
+    assert (supp.city, supp.zip, supp.county, supp.naics_code) == (
+        "Chicago", "60601", "Cook", "452210")
+    assert supp.address == "1 Main St, Chicago, IL 60601"
+    assert supp.closure_type is None
+    assert supp.extra["supplemental"] == "Y"
+    assert supp.extra["initial_notice_date"] == "2021-01-04"
+    assert supp.extra["supp_info"] == "25 additional workers"
+    assert supp.extra["event_causes"] == "COVID-19"
+    assert notice_id(supp) != notice_id(main)
+
+
+@pytest.mark.parametrize("workers", [0, -2, "-3", "N/A", None])
+def test_il_supp_row_without_added_workers_is_skipped(workers: object) -> None:
+    rows = get_scraper("IL").parse(_main_plus_supp_xlsx([_supp_vals("Acme", workers)]))
+    assert [r.employer for r in rows] == ["Acme Steel Works"]
+
+
+def test_il_supp_row_with_unparseable_supp_date_is_skipped() -> None:
+    vals = _supp_vals("Acme", 5)
+    vals[13] = "TBD"
+    rows = get_scraper("IL").parse(_main_plus_supp_xlsx([vals]))
+    assert [r.employer for r in rows] == ["Acme Steel Works"]
+
+
+def test_il_supp_section_on_its_own_sheet() -> None:
+    """Sep 2020 put the section on a 'Supplemental Notices' sheet."""
+    rows = get_scraper("IL").parse(
+        _main_plus_supp_xlsx([_supp_vals("Acme", 5), _supp_vals("Beta", 0)], own_sheet=True)
+    )
+    assert [(r.employer, r.layoff_count, r.extra.get("supplemental")) for r in rows] == [
+        ("Acme Steel Works", 280, None), ("Acme", 5, "Y")]
+
+
+# notice_ids of the main-table rows, as produced before the supplemental fix:
+# these must never change (they key existing prod rows).
+_NOV_2026_MAIN_IDS = [
+    "55cbbc5d46adc8a72e9d154e0758b926", "3ac2965ee76599395486bf299b951e2e",
+    "9c91f72536208e0af39347bfd9d772d7", "22dd3f44dc4cf101c73a50f3607220ec",
+]
+_SAMPLE_MAIN_IDS = [
+    "05b57feaa6afa32211ed79b2bc4a26ca", "a148041e111cc5081091894aaef0ea2a",
+    "db8f9086856a9e290b049671638b458b", "ad2717a22d4fba9e71cae4b950c131b7",
+    "01c930c968c5b23a34cafc3fd9f6ba65", "a30dc7f8cd36f4ddd2344ebf6cd32281",
+    "e3a67d6322f933d75c02b9c8a1917997", "5b47892a105f49136241735ba6431d52",
+    "fd0ea39e15e599ffca4cceca8cf149b7",
+]
+
+
+@pytest.mark.parametrize("fixture, expected", [
+    ("nov2026.xlsx", _NOV_2026_MAIN_IDS), ("sample.xlsx", _SAMPLE_MAIN_IDS),
+])
+def test_il_main_table_notice_ids_unchanged(fixture: str, expected: list[str]) -> None:
+    rows = get_scraper("IL").parse((_FIXTURES / fixture).read_bytes())
+    assert [notice_id(r) for r in rows if "supplemental" not in r.extra] == expected
+
+
+def test_il_nov_2026_supplemental_rows() -> None:
+    rows = get_scraper("IL").parse((_FIXTURES / "nov2026.xlsx").read_bytes())
+    supp = [r for r in rows if r.extra.get("supplemental") == "Y"]
+    # GreenWood (-2), Norvax (0) and Republic National (0) are schedule
+    # changes / reductions, not notices.
+    assert [(r.employer, r.notice_date, r.layoff_count) for r in supp] == [
+        ("Heartland Human Care Services", date(2026, 11, 10), 121),
+        ("Heartland Human Care Services", date(2026, 11, 10), 3),
+        ("Heartland Human Care Services", date(2026, 11, 10), 11),
+        ("Heartland Human Care Services", date(2026, 11, 10), 7),
+        ("Volante of Arlington Heights (at Mariella of Arlington Heights)",
+         date(2026, 11, 12), 4),
+        ("UnityPoint Health", date(2026, 8, 6), 50),
+        ("SMBC MANUBANK", date(2026, 6, 4), 1),
+        ("LGSTX Services, Inc.", date(2026, 6, 2), 215),
+    ]
+    lgstx = supp[-1]
+    assert lgstx.extra["initial_notice_date"] == "2025-02-17"
+    assert lgstx.effective_date == date(2025, 5, 16)
+    assert (lgstx.city, lgstx.zip, lgstx.county) == ("Aurora", "60502", "DuPage")
+    # '6/30/2026 or w/in 14 days after' is not a date.
+    assert supp[2].effective_date is None
