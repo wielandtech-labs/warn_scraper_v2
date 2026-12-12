@@ -507,6 +507,7 @@ def test_il_discover_latest_url_picks_newest_month_across_naming_schemes() -> No
     [
         ("Nov_2026_Monthly_WARN_Report.xlsx", (2026, 11)),
         ("WARN_Report_Monthly_Dec-2026.xlsx", (2026, 12)),
+        ("Nov. 2026 Monthly WARN Report.xlsx", (2026, 11)),
         ("October2026MonthlyWARNReport.xlsx", (2026, 10)),
         ("Sept%202026%20Monthly%20WARN%20Report.xlsx", (2026, 9)),
         ("WARN%20Report%20Monthly%20July%202026.xlsx", (2026, 7)),
@@ -531,15 +532,35 @@ def test_il_discover_latest_url_picks_underscored_nov_2026_from_live_page() -> N
 
 
 @respx.mock
-def test_il_discover_latest_url_raises_on_unreadable_report_month() -> None:
+def test_il_discover_latest_url_raises_on_unreadable_report_month_on_top() -> None:
     html = _ARCHIVE_HTML_2026_10.replace(
-        "</body>",
-        '<a href="/_layouts/download.aspx?SourceUrl=/DownloadPrint/'
-        'WARNReportNovember.2026.xlsx">Nov 2026</a>\n</body>',
+        "<html><body>\n",
+        '<html><body>\n<a href="/_layouts/download.aspx?SourceUrl=/DownloadPrint/'
+        'WARN_Report_2026_11.xlsx">Nov 2026</a>\n',
     )
     respx.get(_ARCHIVE_URL).mock(return_value=httpx.Response(200, content=html))
-    with pytest.raises(ScrapeFailed, match=r"WARNReportNovember\.2026"):
+    with pytest.raises(ScrapeFailed, match=r"WARN_Report_2026_11"):
         _discover_latest_url()
+
+
+@respx.mock
+def test_il_discover_latest_url_ignores_unreadable_report_below_newest() -> None:
+    html = _ARCHIVE_HTML_2026_10.replace(
+        "</body>",
+        '<a href="/DownloadPrint/WARN_Act_FAQ.xlsx">faq</a>\n</body>',
+    )
+    respx.get(_ARCHIVE_URL).mock(return_value=httpx.Response(200, content=html))
+    assert _discover_latest_url().endswith("Aug%202026%20Monthly%20WARN%20Report.xlsx")
+
+
+@respx.mock
+def test_il_discover_latest_url_skips_dated_non_report_xlsx() -> None:
+    html = _ARCHIVE_HTML_2026_10.replace(
+        "<html><body>\n",
+        '<html><body>\n<a href="/DownloadPrint/Layoff_Contacts_Dec_2026.xlsx">c</a>\n',
+    )
+    respx.get(_ARCHIVE_URL).mock(return_value=httpx.Response(200, content=html))
+    assert _discover_latest_url().endswith("Aug%202026%20Monthly%20WARN%20Report.xlsx")
 
 
 @respx.mock
