@@ -76,6 +76,15 @@ _STATE_SUFFIX_RE = re.compile(r",\s*(Michigan|MI)\s*$", re.IGNORECASE)
 # Extract first M/D/YY or M/D/YYYY from prose date strings like "Beginning April 21, 2025"
 _DATE_SLASH_RE = re.compile(r"\d{1,2}/\d{1,2}/\d{2,4}")
 
+# Card date labels across template vintages, in priority order.
+_DATE_LABELS = (
+    "layoff date",
+    "layoff dates",
+    "first layoff date",
+    "commencing date",
+    "closure date",
+)
+
 
 def _extract_date(raw: str) -> date | None:
     """Parse a date from raw strings that may contain prose prefixes or ranges.
@@ -185,15 +194,15 @@ def _parse_card(html: str) -> NoticeRow | None:
         if label_text and value:
             labels.setdefault(label_text, value)
 
-    # Map fields — date key varies across card vintages; values may include prose
-    date_raw = (
-        labels.get("layoff date")
-        or labels.get("layoff dates")
-        or labels.get("commencing date")
-        or labels.get("closure date")
-        or ""
-    )
-    notice_date = _extract_date(date_raw)
+    # Map fields — date key varies across card vintages; values may include prose.
+    # Take the first label whose value actually parses: newer cards (since
+    # ~2026-11-20) carry "First layoff date: 1/18/2027" next to
+    # "Closure date: Not reported", so the first non-empty label isn't enough.
+    notice_date = None
+    for key in _DATE_LABELS:
+        notice_date = _extract_date(labels.get(key, ""))
+        if notice_date is not None:
+            break
     if notice_date is None:
         return None  # skip cards without a parseable date
 
@@ -207,7 +216,8 @@ def _parse_card(html: str) -> NoticeRow | None:
     count_raw = labels.get("number of jobs impacted", labels.get("number of workers", ""))
     layoff_count = as_int(count_raw)
 
-    # MI's API only publishes the layoff occurrence date ("Layoff date:" label).
+    # MI's API only publishes the layoff occurrence date ("Layoff date:" /
+    # "First layoff date:", else a commencing or closure date; see _DATE_LABELS).
     # We store it as both notice_date (for the content-hash dedup key) and
     # effective_date (the semantically correct field).  A separate filing date
     # is not available from this source.
