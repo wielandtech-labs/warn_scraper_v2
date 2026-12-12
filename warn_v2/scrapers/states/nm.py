@@ -20,7 +20,7 @@ import io
 import logging
 import re
 from datetime import date
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlparse
 
 import httpx
 import pdfplumber
@@ -65,10 +65,10 @@ def _pdf_links(html: bytes | str, base_url: str) -> list[str]:
     soup = BeautifulSoup(html, "html.parser")
     urls: list[str] = []
     for a in soup.find_all("a", href=True):
-        href: str = a["href"].strip()
-        if "warn" not in href.lower() or not href.lower().endswith(".pdf"):
+        full = urljoin(base_url, a["href"].strip())
+        path = urlparse(full).path.lower()
+        if "warn" not in path or not path.endswith(".pdf"):
             continue
-        full = urljoin(base_url, href)
         if full not in urls:
             urls.append(full)
     return urls
@@ -78,7 +78,7 @@ def _year_pdf_url(urls: list[str], year: int) -> str | None:
     """The first linked PDF whose filename starts with ``year`` (e.g. 2026_WARN.pdf)."""
     pat = re.compile(rf"^{year}\D")
     for u in urls:
-        name = u.rsplit("/", 1)[-1]
+        name = urlparse(u).path.rsplit("/", 1)[-1]
         if pat.match(name):
             return u
     return None
@@ -118,9 +118,9 @@ class NMScraper:
                 r = httpx.get(url, headers=_UA, timeout=60, follow_redirects=True)
                 r.raise_for_status()
                 # Confirm it's a PDF with some data
-                self.source_url = url
-                rows = self.parse(r.content)
+                rows = parse_nm_pdf(r.content, url)
                 if rows:
+                    self.source_url = url
                     if y != year:
                         log.warning("NM: falling back to %d PDF %s", y, url)
                     return r.content
@@ -134,58 +134,63 @@ class NMScraper:
         )
 
     def parse(self, raw: bytes) -> list[NoticeRow]:
-        try:
-            pdf = pdfplumber.open(io.BytesIO(raw))
-        except Exception as e:
-            raise ParseFailed(f"NM PDF: could not open: {e}") from e
+        return parse_nm_pdf(raw, self.source_url)
 
-        with pdf:
-            all_table_rows: list[list] = []
-            header: list[str] | None = None
-            for page in pdf.pages:
-                t = page.extract_table()
-                if not t:
-                    continue
-                if header is None:
-                    raw_hdr = [str(c).strip().lower() if c else "" for c in t[0]]
-                    raw_hdr = [" ".join(h.split()) for h in raw_hdr]
-                    header = raw_hdr
-                    all_table_rows.extend(t[1:])
-                else:
-                    all_table_rows.extend(t[1:])
 
-        if header is None:
-            raise ParseFailed("NM PDF: no table found")
-        if "job site name" not in header:
-            raise ParseFailed(f"NM PDF: unexpected header: {header[:5]}")
+def parse_nm_pdf(raw: bytes, source_url: str) -> list[NoticeRow]:
+    """Rows from one NM yearly WARN PDF, stamped with the PDF's own URL."""
+    try:
+        pdf = pdfplumber.open(io.BytesIO(raw))
+    except Exception as e:
+        raise ParseFailed(f"NM PDF: could not open: {e}") from e
 
-        col = {name: i for i, name in enumerate(header)}
-        rows: list[NoticeRow] = []
-        for raw_row in all_table_rows:
-            employer = as_str(raw_row[col["job site name"]])
-            if not employer:
+    with pdf:
+        all_table_rows: list[list] = []
+        header: list[str] | None = None
+        for page in pdf.pages:
+            t = page.extract_table()
+            if not t:
                 continue
-            notice_date = as_date(raw_row[col["notice date"]])
-            if notice_date is None:
-                continue
-            rows.append(
-                NoticeRow(
-                    state="NM",
-                    employer=employer,
-                    notice_date=notice_date,
-                    effective_date=as_date(raw_row[col.get("layoff date", -1)])
-                    if "layoff date" in col else None,
-                    layoff_count=as_int(raw_row[col["total layoff number"]]),
-                    county=as_str(raw_row[col["county name"]]),
-                    city=as_str(raw_row[col["city name"]]),
-                    source_url=self.source_url,
-                    extra={
-                        "wda": as_str(raw_row[col.get("wda name", -1)]) or ""
-                        if "wda name" in col else ""
-                    },
-                )
+            if header is None:
+                raw_hdr = [str(c).strip().lower() if c else "" for c in t[0]]
+                raw_hdr = [" ".join(h.split()) for h in raw_hdr]
+                header = raw_hdr
+                all_table_rows.extend(t[1:])
+            else:
+                all_table_rows.extend(t[1:])
+
+    if header is None:
+        raise ParseFailed("NM PDF: no table found")
+    if "job site name" not in header:
+        raise ParseFailed(f"NM PDF: unexpected header: {header[:5]}")
+
+    col = {name: i for i, name in enumerate(header)}
+    rows: list[NoticeRow] = []
+    for raw_row in all_table_rows:
+        employer = as_str(raw_row[col["job site name"]])
+        if not employer:
+            continue
+        notice_date = as_date(raw_row[col["notice date"]])
+        if notice_date is None:
+            continue
+        rows.append(
+            NoticeRow(
+                state="NM",
+                employer=employer,
+                notice_date=notice_date,
+                effective_date=as_date(raw_row[col.get("layoff date", -1)])
+                if "layoff date" in col else None,
+                layoff_count=as_int(raw_row[col["total layoff number"]]),
+                county=as_str(raw_row[col["county name"]]),
+                city=as_str(raw_row[col["city name"]]),
+                source_url=source_url,
+                extra={
+                    "wda": as_str(raw_row[col.get("wda name", -1)]) or ""
+                    if "wda name" in col else ""
+                },
             )
-        return rows
+        )
+    return rows
 
 
 register(NMScraper())

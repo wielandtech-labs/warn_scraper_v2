@@ -120,6 +120,7 @@ from warn_v2.scrapers.states.ne import (
 from warn_v2.scrapers.states.nj import ARCHIVE_XLSX_URL as _NJ_ARCHIVE_XLSX_URL
 from warn_v2.scrapers.states.nj import parse_nj_archive_xlsx
 from warn_v2.scrapers.states.nm import _discover_archive_pdf_urls as _discover_nm_pdf_urls
+from warn_v2.scrapers.states.nm import parse_nm_pdf
 from warn_v2.scrapers.states.nv import _fetch_nv_year, parse_nv_archive
 from warn_v2.scrapers.states.ny import ny_history_csv
 from warn_v2.scrapers.states.oh import _fetch_oh_year, parse_oh_year
@@ -361,7 +362,10 @@ _BACKFILL: dict[str, BackfillSpec] = {
         parse_for_url=lambda u: (lambda raw, _u=u: parse_nc_pdf(raw, _u)),
     ),
     # NM: yearly PDFs back to 2016 with irregular filenames — discover from hub.
-    "NM": BackfillSpec(discover_urls=lambda: _discover_nm_pdf_urls()),
+    "NM": BackfillSpec(
+        discover_urls=lambda: _discover_nm_pdf_urls(),
+        parse_for_url=lambda u: (lambda raw, _u=u: parse_nm_pdf(raw, _u)),
+    ),
     # MD: archived per-year pages warn{year}.shtml — 2010+ still live on
     # dllr.state.md.us; 2000-2009 were pruned and fetch from pinned Wayback
     # captures instead (numeric Type Codes + SIC-era codes handled in parse).

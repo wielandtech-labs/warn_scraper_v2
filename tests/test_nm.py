@@ -180,3 +180,20 @@ def test_nm_fetch_fails_loudly_without_links(monkeypatch: pytest.MonkeyPatch) ->
     with pytest.raises(ScrapeFailed, match="0 WARN PDF links"):
         nm.NMScraper().fetch()
     assert calls == [_PAGE_URL]
+
+
+def test_nm_pdf_links_keep_query_string_links() -> None:
+    from warn_v2.scrapers.states.nm import _pdf_links, _year_pdf_url
+
+    html = b'<a href="https://www.dws.nm.gov/Portals/0/2026_WARN.pdf?ver=abc">2026</a>'
+    links = _pdf_links(html, _PAGE_URL)
+    assert _year_pdf_url(links, 2026) == "https://www.dws.nm.gov/Portals/0/2026_WARN.pdf?ver=abc"
+
+
+def test_nm_backfill_stamps_each_pdf_url() -> None:
+    from warn_v2.scripts.backfill_historical import _BACKFILL
+
+    url = "https://www.dws.state.nm.us/Portals/0/DM/Business/2025_WARN.pdf"
+    parse = _BACKFILL["NM"].parse_for_url(url)
+    rows = parse(NEW_FIXTURE.read_bytes())
+    assert rows and all(r.source_url == url for r in rows)
