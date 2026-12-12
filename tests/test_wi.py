@@ -50,8 +50,8 @@ def _find(rows, employer: str, **kw):
 
 
 def test_row_counts_per_page() -> None:
-    rows_2026, _ = parse_wi_layoff_notices_html(_html(2026), CURRENT_URL)
-    rows_2025, _ = parse_wi_layoff_notices_html(_html(2025), PREV_URL)
+    rows_2026 = parse_wi_layoff_notices_html(_html(2026), CURRENT_URL)
+    rows_2025 = parse_wi_layoff_notices_html(_html(2025), PREV_URL)
     assert len(rows_2026) == 65
     assert len(rows_2025) == 55
     assert {r.notice_date.year for r in rows_2026} == {2026}
@@ -108,17 +108,6 @@ def test_amendment_rows_are_not_new_notices(rows) -> None:
         assert "Revision" not in r.employer, r.employer
     # Artisans has UPDATE 1 and UPDATE 2 rows; only the original notice stays.
     assert len([r for r in rows if r.employer == "Artisans Inc."]) == 1
-
-
-def test_has_updates_flag(rows) -> None:
-    assert _find(rows, "Artisans Inc.").extra["has_updates"] == "Y"
-    # Amendment spelled "Unity Point Health" still flags "UnityPoint Health".
-    assert _find(rows, "UnityPoint Health", notice_date=date(2026, 4, 20)).extra[
-        "has_updates"
-    ] == "Y"
-    # 2025 notice amended from the "Updates to Previously Filed" table.
-    assert _find(rows, "Wausau Equipment Company, LLC").extra["has_updates"] == "Y"
-    assert "has_updates" not in _find(rows, "Wantable, Inc.").extra
 
 
 def test_unknown_counts_and_dates(rows) -> None:
@@ -188,3 +177,14 @@ def test_fetch_raises_on_current_page_error() -> None:
     respx.get(CURRENT_URL).mock(return_value=httpx.Response(403))
     with pytest.raises(ScrapeFailed):
         get_scraper("WI").fetch()
+
+
+def test_page_year_reads_title_not_body() -> None:
+    from warn_v2.scrapers.states.wi import _page_year
+
+    html = (
+        "<html><head><title>2026 Layoff Notices and Updates Filed with DWD</title>"
+        "</head><body><nav>2025 Layoff Notices</nav></body></html>"
+    )
+    assert _page_year(html) == 2026
+    assert _page_year("<body>2025 Layoff Notices</body>") is None

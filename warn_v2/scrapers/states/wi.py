@@ -20,7 +20,7 @@ Company:   links the notice PDF (/sites/default/files/YYYY-MM/<id>.pdf); may
            carry a footnote as ``<br><em>* ...</em>`` (stripped).
 Amendments: rows named "UPDATE 1 - Artisans Inc." (or "... - Revision 1")
            sit in the New Notices tables; they are not new notices and are
-           skipped, but flag the original with ``extra["has_updates"] = "Y"``.
+           skipped.
 NoticeType: "CL" = Facility Closure, "WR" = Workforce Reduction (kept raw;
            warn_v2.closure maps the codes to a category).
 
@@ -70,32 +70,24 @@ def _year_url(year: int) -> str:
     return f"{_SOURCE_URL}/{year}"
 
 
+_TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+
+
 def _page_year(page_html: str) -> int | None:
     """Year a layoff-notices page covers, from its <title>."""
-    m = _TITLE_YEAR_RE.search(page_html)
+    t = _TITLE_RE.search(page_html)
+    m = _TITLE_YEAR_RE.search(t.group(1)) if t else None
     return int(m.group(1)) if m else None
-
-
-def _norm_name(name: str) -> str:
-    """Loose key for matching amendments to notices ("Unity Point" = "UnityPoint")."""
-    return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
 def parse_wi_layoff_notices_html(
     page_html: str, source_url: str = _SOURCE_URL
-) -> tuple[list[NoticeRow], set[str]]:
-    """Parse one layoff-notices year page.
-
-    Returns the new-notice rows plus the normalized employer names that have
-    an amendment on this page (UPDATE rows and the "Updates to Previously
-    Filed Notices" tables), so the caller can flag ``has_updates`` across
-    pages — an amendment can be filed in a later year than its notice.
-    """
+) -> list[NoticeRow]:
+    """New-notice rows from one layoff-notices year page (amendments skipped)."""
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(page_html, "html.parser")
     rows: list[NoticeRow] = []
-    updated: set[str] = set()
     saw_notice_table = False
 
     for table in soup.find_all("table"):
@@ -104,14 +96,6 @@ def parse_wi_layoff_notices_html(
             for th in table.find_all("th")
         ]
         if not header or "company" not in header[0]:
-            continue
-        if any("reason for update" in h for h in header):
-            for tr in table.find_all("tr"):
-                tds = tr.find_all("td")
-                if tds:
-                    name = _UPDATE_PREFIX_RE.sub("", tds[0].get_text(" ", strip=True))
-                    if name:
-                        updated.add(_norm_name(name))
             continue
         if not any("notice received" in h for h in header):
             continue
@@ -147,12 +131,8 @@ def parse_wi_layoff_notices_html(
             employer = employer.rstrip("* ").strip()
             if not employer:
                 continue
-            if _UPDATE_PREFIX_RE.match(employer):
-                updated.add(_norm_name(_UPDATE_PREFIX_RE.sub("", employer)))
-                continue
-            if _REVISION_SUFFIX_RE.search(employer):
-                updated.add(_norm_name(_REVISION_SUFFIX_RE.sub("", employer)))
-                continue
+            if _UPDATE_PREFIX_RE.match(employer) or _REVISION_SUFFIX_RE.search(employer):
+                continue  # amendment to an earlier notice, not a new one
 
             notice_date = as_date(_cell(i_notice))
             if notice_date is None:
@@ -183,9 +163,9 @@ def parse_wi_layoff_notices_html(
 
     # A brand-new year's page can legitimately have no notices yet (early
     # January); anything that isn't a layoff-notices page at all is a break.
-    if not saw_notice_table and _page_year(str(soup.title or "")) is None:
+    if not saw_notice_table and _page_year(page_html) is None:
         raise ParseFailed(f"WI: no New Notices table on {source_url}")
-    return rows, updated
+    return rows
 
 
 class WIScraper:
@@ -227,16 +207,8 @@ class WIScraper:
             raise ParseFailed("WI: page bundle is empty")
 
         rows: list[NoticeRow] = []
-        updated: set[str] = set()
         for page in pages:
-            page_rows, page_updated = parse_wi_layoff_notices_html(
-                page["html"], page["url"]
-            )
-            rows.extend(page_rows)
-            updated |= page_updated
-        for row in rows:
-            if _norm_name(row.employer) in updated:
-                row.extra["has_updates"] = "Y"
+            rows.extend(parse_wi_layoff_notices_html(page["html"], page["url"]))
         return rows
 
 
