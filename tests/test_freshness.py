@@ -396,3 +396,41 @@ def test_cli_freshness(db: Session) -> None:
     assert lines[2].startswith("  TX")
     js = CliRunner().invoke(cli.main, ["freshness", "--json"])
     assert [r["state"] for r in json.loads(js.output)][:2] == ["IL", "RI"]
+
+
+def test_extract_ignores_cache_busters() -> None:
+    html = '<a href="/f/2026_WARN.pdf?ver=2026-12-01-abc">x</a><a href="/g.pdf?id=7&v=9">y</a>'
+    assert fr.extract_data_links(html, "https://s/") == [
+        "https://s/f/2026_WARN.pdf",
+        "https://s/g.pdf?id=7",
+    ]
+
+
+def test_landing_url_ignores_source_url_reassigned_by_fetch() -> None:
+    class _S:
+        source_url = "https://nm/page"
+
+    s = _S()
+    s.source_url = "https://nm/2026_WARN.pdf"  # what NM's fetch() does
+    assert fr.landing_url_for(s) == "https://nm/page"
+
+
+def test_future_dated_notice_does_not_disable_silence(db: Session) -> None:
+    old = NOW - timedelta(days=40)
+    for i in range(120):
+        _notice(db, "XX", date(2026, 10, 1) - timedelta(days=i * 3), old)
+    _notice(db, "XX", date(2062, 3, 1), old)  # a typo'd year
+    rec = _by_state(db)["XX"]
+    assert rec.baseline_n >= 90 and rec.silent
+
+
+def test_low_volume_gap_floor_flags() -> None:
+    assert fr._past_gap_floor(5, 220)       # 3 * 73d typical gap = 219d
+    assert not fr._past_gap_floor(5, 200)
+    assert fr._past_gap_floor(200, 61)      # 60-day floor
+
+
+def test_same_night_ingest_is_not_drift() -> None:
+    changed = NOW - timedelta(days=3)
+    assert not fr.is_drift(changed, changed - timedelta(minutes=20), NOW)
+    assert fr.is_drift(changed, changed - timedelta(days=2), NOW)

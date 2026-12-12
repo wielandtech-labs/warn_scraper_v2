@@ -38,7 +38,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
-from urllib.parse import parse_qsl, urldefrag, urljoin, urlparse
+from urllib.parse import parse_qsl, urldefrag, urlencode, urljoin, urlparse
 
 from sqlalchemy import and_, case, func, or_, select
 from sqlalchemy.orm import Session
@@ -52,6 +52,18 @@ BASELINE_DAYS = 365
 SILENCE_THRESHOLD = 0.01
 # A page change counts as drift once a nightly scrape has had a chance at it.
 DRIFT_SETTLE = timedelta(hours=36)
+# check-sources runs right after scrape-all, so a new file ingested the same
+# night lands minutes *before* its page change is stamped. A new notice this
+# close to the change counts as the scraper having picked it up.
+SAME_RUN_SLACK = timedelta(hours=12)
+# The old heal-scraper rule, kept for low-volume states the Poisson test can't
+# resolve: flag after max(60d, 3x the typical gap).
+GAP_FLOOR_DAYS = 60
+GAP_MULTIPLE = 3
+# Cache-busting query params, ignored when comparing link sets.
+_VOLATILE_PARAMS = frozenset({"v", "ver", "version", "_", "t", "ts", "timestamp", "cb", "rev"})
+# compute_freshness inputs change once a night; Prometheus and the API poll.
+_CACHE_TTL = timedelta(minutes=5)
 DATA_EXTENSIONS = (".pdf", ".xlsx", ".xls", ".csv")
 FETCH_TIMEOUT = 30.0
 FETCH_WORKERS = 6
@@ -123,14 +135,32 @@ def silence_probability(baseline_n: int, age_days: float) -> float:
     return math.exp(-(baseline_n / BASELINE_DAYS) * max(age_days, 0.0))
 
 
+def _past_gap_floor(baseline_n: int, age_days: float | None) -> bool:
+    if age_days is None:
+        return False
+    return age_days > max(GAP_FLOOR_DAYS, GAP_MULTIPLE * BASELINE_DAYS / max(baseline_n, 1))
+
+
 def is_drift(
     changed_at: datetime | None, last_new_seen: datetime | None, now: datetime
 ) -> bool:
     if changed_at is None:
         return False
-    if last_new_seen is not None and changed_at <= last_new_seen:
+    if last_new_seen is not None and changed_at - SAME_RUN_SLACK <= last_new_seen:
         return False
     return now - changed_at > DRIFT_SETTLE
+
+
+_cache: tuple[datetime, list[StateFreshness]] | None = None
+
+
+def cached_freshness(session: Session) -> list[StateFreshness]:
+    """compute_freshness, memoized for a few minutes (Prometheus + public API)."""
+    global _cache
+    now = datetime.now(UTC)
+    if _cache is None or now - _cache[0] > _CACHE_TTL:
+        _cache = (now, compute_freshness(session, now))
+    return _cache[1]
 
 
 def compute_freshness(session: Session, now: datetime | None = None) -> list[StateFreshness]:
@@ -159,14 +189,16 @@ def compute_freshness(session: Session, now: datetime | None = None) -> list[Sta
         newest[state] = nd
         seen[state] = _utc(sa)
 
+    # Anchor each baseline on the newest notice_date, clamped to today so one
+    # future-dated typo can't slide the window past every real notice.
+    anchor = {st: min(nd, now.date()) for st, nd in newest.items() if nd is not None}
     windows = [
         and_(
             Notice.state == state,
             Notice.notice_date >= nd - timedelta(days=BASELINE_DAYS),
             Notice.notice_date < nd,
         )
-        for state, nd in newest.items()
-        if nd is not None
+        for state, nd in anchor.items()
     ]
     baseline: dict[str, int] = {}
     if windows:
@@ -197,7 +229,7 @@ def compute_freshness(session: Session, now: datetime | None = None) -> list[Sta
             age_days=age,
             baseline_n=n,
             p_silence=p,
-            silent=p < SILENCE_THRESHOLD,
+            silent=p < SILENCE_THRESHOLD or _past_gap_floor(n, age),
         )
         check = checks.get(state)
         if check is not None:
@@ -226,7 +258,14 @@ class PageSnapshot:
 def landing_url_for(scraper: Any) -> str:
     """The human landing page to watch: ``landing_url`` if the scraper sets one
     (its ``source_url`` is a data file or API), else ``source_url``."""
-    return getattr(scraper, "landing_url", None) or scraper.source_url
+    # Read the class attribute: several fetch()es reassign self.source_url to
+    # the file they found (NM, NC, DC, LA, TX), which would make the watched
+    # page depend on that night's scrape.
+    return (
+        getattr(scraper, "landing_url", None)
+        or getattr(type(scraper), "source_url", None)
+        or scraper.source_url
+    )
 
 
 def extract_data_links(html: str, base_url: str) -> list[str]:
@@ -248,8 +287,19 @@ def extract_data_links(html: str, base_url: str) -> list[str]:
             continue
         url = urldefrag(urljoin(base, href)).url
         if _is_data_url(url):
-            out.add(url)
+            out.add(_strip_volatile(url))
     return sorted(out)
+
+
+def _strip_volatile(url: str) -> str:
+    parts = urlparse(url)
+    if not parts.query:
+        return url
+    pairs = parse_qsl(parts.query, keep_blank_values=True)
+    kept = [(k, v) for k, v in pairs if k.lower() not in _VOLATILE_PARAMS]
+    if len(kept) == len(pairs):
+        return url  # leave the original encoding alone
+    return parts._replace(query=urlencode(kept)).geturl()
 
 
 def _is_data_url(url: str) -> bool:
@@ -272,16 +322,21 @@ def fetch_landing(url: str) -> PageSnapshot:
     """
     import httpx
 
-    r = httpx.get(
+    with httpx.stream(
+        "GET",
         url,
         headers={"User-Agent": USER_AGENT, "Accept": "text/html,*/*;q=0.8"},
         timeout=FETCH_TIMEOUT,
         follow_redirects=True,
-    )
-    if r.status_code != 200:
-        raise RuntimeError(f"HTTP {r.status_code} from {r.url}")
-    final = str(r.url)
-    return PageSnapshot(final_url=final, links=extract_data_links(r.text, final))
+    ) as r:
+        if r.status_code != 200:
+            raise RuntimeError(f"HTTP {r.status_code} from {r.url}")
+        final = str(r.url)
+        if "html" not in r.headers.get("content-type", "").lower():
+            # A data file (ND/LA PDF, TX xlsx): only a redirect is visible.
+            return PageSnapshot(final_url=final, links=[])
+        r.read()
+        return PageSnapshot(final_url=final, links=extract_data_links(r.text, final))
 
 
 def _links_hash(links: list[str]) -> str:

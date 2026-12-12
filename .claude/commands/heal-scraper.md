@@ -96,8 +96,10 @@ something newer exists, it's a real break (diagnose, fix, PR as below). If the
 source is genuinely quiet (or its next quarterly/monthly file isn't out yet,
 or the added link is one the scraper already reads), report `quiet (verified
 <source>, newest <date>)` and move on. A `last_check_error` (e.g. a landing
-page that rejects bots) only means drift can't be seen for that state;
-silence still applies.
+page that rejects bots) usually only means drift can't be seen for that state;
+silence still applies. **Exception:** `page has no data links (was N)` is also
+what a page looks like after its data moved elsewhere ("notices are now at
+…"). If that error persists, open the page and treat the state as a target.
 
 ## Per state `XX` (module `warn_v2/scrapers/states/<xx>.py`, fixtures `warn_v2/scrapers/fixtures/<xx>/`)
 

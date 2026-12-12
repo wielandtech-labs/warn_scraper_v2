@@ -295,7 +295,7 @@ class WarnCollector(Collector):
 
 
 def _freshness_metrics(s):
-    from warn_v2.observability.freshness import compute_freshness
+    from warn_v2.observability.freshness import cached_freshness
 
     silence = GaugeMetricFamily(
         "warn_state_silence_probability",
@@ -314,7 +314,7 @@ def _freshness_metrics(s):
         "it last gained a notice, more than 36h ago.",
         labels=["state"],
     )
-    for rec in compute_freshness(s):
+    for rec in cached_freshness(s):
         if rec.last_new_seen is not None:
             silence.add_metric([rec.state], rec.p_silence)
             last_new.add_metric([rec.state], rec.last_new_seen.timestamp())
