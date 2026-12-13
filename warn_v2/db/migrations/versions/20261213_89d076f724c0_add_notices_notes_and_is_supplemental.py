@@ -9,7 +9,7 @@ free text in closure_type ("Supplemental notice: <SUPP INFORMATION>"), because
 NoticeRow.extra is not persisted. The data step moves those rows to the new
 columns: notes = the text after the prefix, is_supplemental = true, and
 closure_type / closure_category = the derived type (Closure if the text says
-clos/shut, else Layoff). That rule is a SQL copy of
+clos/shut, unless temporary or a sale's closing date; else Layoff). That rule is a SQL copy of
 warn_v2.closure.supplemental_closure_type, frozen here; the two must agree
 (tests/test_supplemental_migration.py checks both on real strings).
 
@@ -34,7 +34,9 @@ depends_on: str | Sequence[str] | None = None
 _SUPP_TEXT = "SUBSTR(closure_type, 22)"
 # SQL copy of warn_v2.closure.supplemental_closure_type.
 _DERIVED_TYPE = (
-    f"CASE WHEN LOWER({_SUPP_TEXT}) LIKE '%clos%' OR LOWER({_SUPP_TEXT}) LIKE '%shut%' "
+    f"CASE WHEN LOWER({_SUPP_TEXT}) LIKE '%temporar%' "
+    f"OR LOWER({_SUPP_TEXT}) LIKE '%sale clos%' THEN 'Layoff' "
+    f"WHEN LOWER({_SUPP_TEXT}) LIKE '%clos%' OR LOWER({_SUPP_TEXT}) LIKE '%shut%' "
     "THEN 'Closure' ELSE 'Layoff' END"
 )
 

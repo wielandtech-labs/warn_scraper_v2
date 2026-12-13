@@ -36,11 +36,15 @@ _REAL = {
     "Company is closing its assembly plant for an indefinite time period resulting in an "
     "additional 1321 indefinite layoffs starting 2/28/23.": "Closure",
     "Due to the continued temporary closure, effective June 29, the company will have an "
-    "additional 215 workers on temporary furlough/layoff status": "Closure",
+    "additional 215 workers on temporary furlough/layoff status": "Layoff",
     "Between Sept. 23 and March 1, 2021, 10 workers will be temporarily laid off for a "
     "period exceeding six months.": "Layoff",
     "Beginning July 23 or within two weeks thereafter, 1643 permanent will take place at "
     "the Belvidere Assembly Plant.": "Layoff",
+    "Mariella revised the facility sale closing date from Nov. 24, or within 14 days "
+    "after, to Jan. 11, 2027, or within 14 days after. The layoff total was changed "
+    "from 61 to 65": "Layoff",
+    "Company revised layoff schedule due to delaying facility closing": "Closure",
     # Not from prod: the "shut" branch and case-insensitivity.
     "Plant SHUTDOWN moved up to 3/1": "Closure",
 }

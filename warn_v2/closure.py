@@ -62,8 +62,9 @@ def supplemental_closure_type(info: str | None) -> str:
 
     A supplemental notice adds workers to an earlier notice, so it is a
     ``"Layoff"`` unless the text says the site is closing (``"clos"`` /
-    ``"shut"``, the same substrings ``normalize_closure_category`` treats as a
-    closure; its bare "CL" code is left out because this text is prose).
+    ``"shut"``, but not "temporar…" or "sale clos…"; the same substrings
+    ``normalize_closure_category`` treats as a closure; its bare "CL" code is
+    left out because this text is prose).
     "Company will permanently close on 12/31/26 and lay off 11 additional
     workers" is a Closure here, where ``normalize_closure_category`` calls it
     ambiguous.
@@ -73,6 +74,10 @@ def supplemental_closure_type(info: str | None) -> str:
     (``tests/test_supplemental_migration.py`` checks they agree).
     """
     s = (info or "").lower()
+    # A temporary closure (furloughs) or a sale's closing date is not a site
+    # closing (seen in prod 2026-12).
+    if "temporar" in s or "sale clos" in s:
+        return LAYOFF
     return CLOSURE if "clos" in s or "shut" in s else LAYOFF
 
 
