@@ -532,3 +532,32 @@ def test_location_city_override_fixes_location_not_notice_id(db) -> None:
     notice = db.get(Notice, notice_id(row))
     assert notice is not None  # hashed from "Floor New York", as before
     assert notice.location.city == "New York"
+
+
+def test_upsert_persists_notes_and_supplemental_flag(db) -> None:
+    upsert_notices(db, [
+        _row(employer="Supp Co", notes="lay off 5 additional workers", is_supplemental=True),
+        _row(employer="Plain Co"),
+    ])
+    db.commit()
+    by_employer = {n.employer: n for n in db.query(Notice).all()}
+    assert by_employer["Supp Co"].notes == "lay off 5 additional workers"
+    assert by_employer["Supp Co"].is_supplemental is True
+    assert by_employer["Plain Co"].notes is None
+    assert by_employer["Plain Co"].is_supplemental is False
+
+
+def test_reupsert_updates_notes_and_syncs_supplemental_flag(db) -> None:
+    upsert_notices(db, [_row(notes="first text", is_supplemental=True)])
+    db.commit()
+    # A revised source text replaces the stored one.
+    upsert_notices(db, [_row(notes="revised text", is_supplemental=True)])
+    db.commit()
+    n = db.query(Notice).one()
+    assert (n.notes, n.is_supplemental) == ("revised text", True)
+    # A scrape without text keeps it; the flag follows the latest scrape.
+    upsert_notices(db, [_row(notes=None, is_supplemental=False)])
+    db.commit()
+    db.expire_all()
+    n = db.query(Notice).one()
+    assert (n.notes, n.is_supplemental) == ("revised text", False)

@@ -57,6 +57,25 @@ def normalize_closure_category(raw: str | None) -> str | None:
     return None
 
 
+def supplemental_closure_type(info: str | None) -> str:
+    """Event type for a supplemental filing (IL), from its free-text description.
+
+    A supplemental notice adds workers to an earlier notice, so it is a
+    ``"Layoff"`` unless the text says the site is closing (``"clos"`` /
+    ``"shut"``, the same substrings ``normalize_closure_category`` treats as a
+    closure; its bare "CL" code is left out because this text is prose).
+    "Company will permanently close on 12/31/26 and lay off 11 additional
+    workers" is a Closure here, where ``normalize_closure_category`` calls it
+    ambiguous.
+
+    The migration that converted stored rows (``…_add_notices_notes_and_is_supplemental``)
+    has a SQL copy of this rule; keep the two in sync
+    (``tests/test_supplemental_migration.py`` checks they agree).
+    """
+    s = (info or "").lower()
+    return CLOSURE if "clos" in s or "shut" in s else LAYOFF
+
+
 def closure_label(category: str | None) -> str:
     """Reader-facing name for a ``closure_category`` (share cards, social posts).
     Uncategorized notices stay a neutral "WARN notice", never a guessed layoff."""

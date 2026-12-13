@@ -48,6 +48,10 @@ class NoticeRow:
     # Corrected worksite city for the *location* only, when ``city`` must keep a
     # legacy (wrong) value because it is hashed into notice_id (NY).
     location_city: str | None = None
+    # Source free text about the notice (stored in notices.notes).
+    notes: str | None = None
+    # A supplemental filing adding workers to an earlier notice (IL).
+    is_supplemental: bool = False
     extra: dict[str, str] = field(default_factory=dict)
 
 
