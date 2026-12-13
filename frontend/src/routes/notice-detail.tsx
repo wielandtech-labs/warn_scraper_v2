@@ -4,7 +4,7 @@ import { Link, useParams } from "@tanstack/react-router";
 
 import { api, ApiError } from "../api/client";
 import type { NoticeOut } from "../api/types";
-import { ClosureBadge } from "../components/ClosureBadge";
+import { ClosureBadge, SupplementalBadge } from "../components/ClosureBadge";
 import { CompanyLogo } from "../components/CompanyLogo";
 import { EmbedButton } from "../components/EmbedDialog";
 import { Figure, Figures } from "../components/Figures";
@@ -132,7 +132,8 @@ export function NoticeDetail() {
             {n.closure_category === "Closure" ? "Closure" : "Layoff"} notice filed{" "}
             {fmtDate(n.notice_date)}
             {place ? ` in ${place}` : ""}.{" "}
-            <ClosureBadge category={n.closure_category} />
+            <ClosureBadge category={n.closure_category} />{" "}
+            {n.is_supplemental && <SupplementalBadge />}
           </>
         }
         aside={
@@ -168,7 +169,10 @@ export function NoticeDetail() {
             )
           }
         />
-        <Figure label="Type" value={n.closure_type ?? n.closure_category ?? "—"} />
+        <Figure
+          label="Type"
+          value={n.closure_type ?? n.closure_category ?? "—"}
+        />
       </Figures>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -176,6 +180,16 @@ export function NoticeDetail() {
           {/* Only fetch the mix when a NAICS code exists (~16% of notices);
               the component also renders nothing when OEWS has no pattern. */}
           {n.company?.naics_code && <OccupationMix noticeId={n.notice_id} />}
+
+          {/* The state's own words about the notice, rendered as plain text. */}
+          {n.notes && (
+            <section className="card">
+              <h2 className="text-lg font-semibold">Notes</h2>
+              <p className="mt-2 whitespace-pre-line text-sm text-slate-700 dark:text-slate-300">
+                {n.notes}
+              </p>
+            </section>
+          )}
 
           {n.pdf_path && (
             <section className="card">

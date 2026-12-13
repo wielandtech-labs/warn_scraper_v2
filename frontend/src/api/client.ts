@@ -113,10 +113,14 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
 
 // ---------- Notices ----------
 
+/** Supplemental filings: only them, or none of them (absent = all). */
+export type SupplementalFilter = "only" | "exclude";
+
 export interface NoticesQuery {
   state?: string;
   employer?: string;
   closure_category?: string;
+  supplemental?: SupplementalFilter;
   industry?: string;
   subsector?: string;
   min_layoffs?: number;

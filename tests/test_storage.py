@@ -532,3 +532,50 @@ def test_location_city_override_fixes_location_not_notice_id(db) -> None:
     notice = db.get(Notice, notice_id(row))
     assert notice is not None  # hashed from "Floor New York", as before
     assert notice.location.city == "New York"
+
+
+def test_upsert_persists_notes_and_supplemental_flag(db) -> None:
+    upsert_notices(db, [
+        _row(employer="Supp Co", notes="lay off 5 additional workers", is_supplemental=True),
+        _row(employer="Plain Co"),
+    ])
+    db.commit()
+    by_employer = {n.employer: n for n in db.query(Notice).all()}
+    assert by_employer["Supp Co"].notes == "lay off 5 additional workers"
+    assert by_employer["Supp Co"].is_supplemental is True
+    assert by_employer["Plain Co"].notes is None
+    assert by_employer["Plain Co"].is_supplemental is False
+
+
+def test_reupsert_updates_notes_and_syncs_supplemental_flag(db) -> None:
+    upsert_notices(db, [_row(notes="first text", is_supplemental=True)])
+    db.commit()
+    # A revised source text replaces the stored one.
+    upsert_notices(db, [_row(notes="revised text", is_supplemental=True)])
+    db.commit()
+    n = db.query(Notice).one()
+    assert (n.notes, n.is_supplemental) == ("revised text", True)
+    # A scrape without text keeps it; the flag follows the latest scrape.
+    upsert_notices(db, [_row(notes=None, is_supplemental=False)])
+    db.commit()
+    db.expire_all()
+    n = db.query(Notice).one()
+    assert (n.notes, n.is_supplemental) == ("revised text", False)
+
+
+def test_merge_supplemental_with_regular_notice_is_not_supplemental() -> None:
+    from dataclasses import replace as _replace
+    from datetime import date as _date
+
+    from warn_v2.pipeline.storage import _merge_worksite_rows
+    from warn_v2.scrapers.base import NoticeRow
+
+    base = NoticeRow(state="IL", employer="Heartland", notice_date=_date(2026, 11, 10),
+                     city="Chicago", zip="60640", layoff_count=1, address="915 W Wilson")
+    supp = _replace(base, layoff_count=121, address="4822 N Broadway",
+                    is_supplemental=True, notes="lay off 121 additional workers")
+    for order in ([supp, base], [base, supp]):
+        (m,) = _merge_worksite_rows(order)
+        assert m.layoff_count == 122 and m.is_supplemental is False and m.notes is None
+    (both,) = _merge_worksite_rows([supp, _replace(supp, layoff_count=5, address="x")])
+    assert both.is_supplemental is True and both.notes == "lay off 121 additional workers"

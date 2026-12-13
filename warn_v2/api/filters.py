@@ -36,6 +36,7 @@ def apply_notice_filters(
     state: str | None = None,
     employer: str | None = None,
     closure_category: str | None = None,
+    supplemental: str | None = None,
     industry: str | None = None,
     subsector: str | None = None,
     min_layoffs: int | None = None,
@@ -60,6 +61,9 @@ def apply_notice_filters(
     ``layoff_count IS NULL`` fails ``>=``, and many states file notices without
     a number. Callers that surface this filter should say so.
 
+    ``supplemental`` is ``"only"`` (just supplemental filings) or
+    ``"exclude"`` (none of them); anything else, including None, keeps all.
+
     ``bbox`` is ``(min_lat, min_lon, max_lat, max_lon)`` and applies only when
     all four bounds are set — a partial box is ignored, not half-applied. It
     implies ``geocoded_only`` (NULL coordinates fail the comparisons).
@@ -71,6 +75,10 @@ def apply_notice_filters(
         stmt = stmt.where(Notice.employer.ilike(f"%{employer}%"))
     if closure_category:
         stmt = stmt.where(Notice.closure_category == closure_category)
+    if supplemental == "only":
+        stmt = stmt.where(Notice.is_supplemental.is_(True))
+    elif supplemental == "exclude":
+        stmt = stmt.where(Notice.is_supplemental.is_(False))
     industry_filter = naics_filter(Company.naics_code, industry, subsector)
     if industry_filter is not None:
         if not company_joined:

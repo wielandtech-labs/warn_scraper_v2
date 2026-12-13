@@ -89,6 +89,11 @@ COLUMN_DOCS: dict[str, tuple[str, str]] = {
     "effective_date_estimated": ("boolean", "True when effective_date is the notice-period "
                                  "estimate described above rather than a date the state "
                                  "published."),
+    "is_supplemental": ("boolean", "True for a supplemental filing (Illinois) that adds "
+                        "workers to an earlier notice. It is still a WARN notice: "
+                        "layoff_count is the added workers only."),
+    "notes": ("string", "Free text the state published about the notice (Illinois "
+              "supplemental filings: what changed). Empty for most notices."),
     "detail_url": ("url", "The notice's page on WARN Index."),
 }
 # Kaggle unpacks the uploaded .csv.gz and stores it as plain .csv.

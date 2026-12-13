@@ -41,6 +41,7 @@ import openpyxl
 import pdfplumber
 from bs4 import BeautifulSoup
 
+from warn_v2.closure import supplemental_closure_type
 from warn_v2.scrapers._helpers import as_date, as_int, as_str, zip_from
 from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
 from warn_v2.scrapers.http_cache import conditional_get
@@ -523,11 +524,6 @@ def _supp_header(row: tuple) -> dict[str, int] | None:
     return header if "SUPP NOTICE DATE" in header else None
 
 
-def _supp_closure_type(info: object) -> str:
-    text = as_str(info)
-    return f"Supplemental notice: {text}"[:500] if text else "Supplemental notice"
-
-
 def _supp_row(row: tuple, header: dict[str, int]) -> NoticeRow | None:
     """A supplemental row that adds workers -> NoticeRow; anything else -> None."""
 
@@ -554,6 +550,7 @@ def _supp_row(row: tuple, header: dict[str, int]) -> NoticeRow | None:
     else:
         naics = as_str(naics_raw) or None
     initial = _as_date(_col("INITIAL NOTICE DATE"))
+    supp_info = as_str(_col("SUPP INFORMATION")) or None
     return NoticeRow(
         state="IL",
         employer=employer,
@@ -564,15 +561,17 @@ def _supp_row(row: tuple, header: dict[str, int]) -> NoticeRow | None:
         county=as_str(_col("COUNTY")) or None,
         zip=zip_from(city_state_zip),
         address=", ".join(address_parts) if address_parts else None,
-        # No TYPE OF EVENT column. NoticeRow.extra isn't stored, so the
-        # supplemental marker goes here to stay visible in the DB and UI.
-        closure_type=_supp_closure_type(_col("SUPP INFORMATION")),
+        # No TYPE OF EVENT column: the type is derived from the free text,
+        # which is kept as the notice's notes.
+        closure_type=supplemental_closure_type(supp_info),
+        notes=supp_info,
+        is_supplemental=True,
         naics_code=naics,
         source_url=_SOURCE_URL,
         extra={
             "supplemental": "Y",
             "initial_notice_date": initial.isoformat() if initial else None,
-            "supp_info": as_str(_col("SUPP INFORMATION")) or None,
+            "supp_info": supp_info,
             "event_causes": as_str(_col("EVENT CAUSES")) or None,
             "workforce_area": as_str(_col("LOCAL WORKFORCE AREA")) or None,
         },

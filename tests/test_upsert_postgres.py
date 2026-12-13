@@ -152,3 +152,19 @@ def test_raced_upsert_does_not_count_the_notice_as_new(pg, monkeypatch):
     assert upsert_notices(pg, [_row()]) == (1, 0)
     pg.commit()
     assert pg.query(Notice).count() == 1
+
+
+def test_notes_update_and_supplemental_flag_syncs(pg):
+    upsert_notices(pg, [_row(notes="first text", is_supplemental=True)])
+    pg.commit()
+    upsert_notices(pg, [_row(notes="revised text", is_supplemental=True)])
+    pg.commit()
+    pg.expire_all()
+    notice = pg.query(Notice).one()
+    assert (notice.notes, notice.is_supplemental) == ("revised text", True)
+
+    upsert_notices(pg, [_row(notes=None, is_supplemental=False)])
+    pg.commit()
+    pg.expire_all()
+    notice = pg.query(Notice).one()
+    assert (notice.notes, notice.is_supplemental) == ("revised text", False)

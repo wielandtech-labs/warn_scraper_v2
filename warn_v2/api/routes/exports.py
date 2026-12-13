@@ -45,7 +45,7 @@ NOTICE_PUBLIC_COLS = [
     "layoff_count", "closure_category", "company_name", "naics_code", "naics_desc",
     "city", "county", "zip", "lat", "lon", "source_url", "raw_notice_url",
     # Added later: last, so existing columns keep their positions.
-    "effective_date_estimated",
+    "effective_date_estimated", "is_supplemental", "notes",
 ]
 _NOTICE_ENRICHED_COLS = [
     "parent_company_name", "global_ultimate_name", "employee_count",
@@ -133,6 +133,7 @@ def export_notices(
     state: str | None = Query(None),
     employer: str | None = Query(None),
     closure_category: str | None = Query(None),
+    supplemental: str | None = Query(None, pattern="^(only|exclude)$"),
     industry: str | None = Query(None),
     subsector: str | None = Query(None),
     min_layoffs: int | None = Query(None, ge=1),
@@ -146,7 +147,7 @@ def export_notices(
     stmt = apply_notice_filters(
         notice_export_stmt(),
         state=state, employer=employer, closure_category=closure_category,
-        industry=industry, subsector=subsector, min_layoffs=min_layoffs,
+        supplemental=supplemental, industry=industry, subsector=subsector, min_layoffs=min_layoffs,
         after=after, before=before, geocoded_only=geocoded_only,
         location_joined=True, company_joined=True,
     )
@@ -180,6 +181,7 @@ def notice_export_stmt() -> Select:
             Notice.notice_id, Notice.state, Notice.employer, Notice.notice_date,
             Notice.effective_date, Notice.effective_date_estimated,
             Notice.layoff_count, Notice.closure_category,
+            Notice.is_supplemental, Notice.notes,
             Company.name.label("company_name"),
             _trusted(Company.naics_code), _trusted(Company.naics_desc),
             Location.city, Location.county, Location.zip, Location.lat, Location.lon,

@@ -703,7 +703,10 @@ def test_il_supp_row_adding_workers_is_its_own_notice() -> None:
     assert (supp.city, supp.zip, supp.county, supp.naics_code) == (
         "Chicago", "60601", "Cook", "452210")
     assert supp.address == "1 Main St, Chicago, IL 60601"
-    assert supp.closure_type == "Supplemental notice: 25 additional workers"
+    assert supp.closure_type == "Layoff"
+    assert supp.notes == "25 additional workers"
+    assert supp.is_supplemental is True and main.is_supplemental is False
+    assert main.notes is None
     assert supp.extra["supplemental"] == "Y"
     assert supp.extra["initial_notice_date"] == "2021-01-04"
     assert supp.extra["supp_info"] == "25 additional workers"
@@ -780,10 +783,15 @@ def test_il_nov_2026_supplemental_rows() -> None:
     assert supp[2].effective_date is None
 
 
-def test_il_supp_rows_carry_marker_in_closure_type() -> None:
+def test_il_supp_rows_are_flagged_with_notes_and_derived_type() -> None:
     rows = get_scraper("IL").parse((_FIXTURES / "nov2026.xlsx").read_bytes())
-    supp = [r for r in rows if (r.extra or {}).get("supplemental") == "Y"]
-    assert supp and all(r.closure_type.startswith("Supplemental notice") for r in supp)
+    supp = [r for r in rows if r.is_supplemental]
+    assert supp == [r for r in rows if (r.extra or {}).get("supplemental") == "Y"]
+    for r in supp:
+        assert r.notes == r.extra["supp_info"]
+        assert r.closure_type in ("Closure", "Layoff")
+        assert not (r.closure_type or "").startswith("Supplemental notice")
+    assert not any(r.notes for r in rows if not r.is_supplemental)
 
 
 def test_il_rows_below_unrecognised_supp_marker_are_skipped() -> None:

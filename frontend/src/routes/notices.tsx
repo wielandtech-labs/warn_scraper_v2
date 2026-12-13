@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { api } from "../api/client";
 import { ActiveFilters } from "../components/ActiveFilters";
 import { AlertSignup } from "../components/AlertSignup";
-import { ClosureBadge } from "../components/ClosureBadge";
+import { ClosureBadge, SupplementalBadge } from "../components/ClosureBadge";
 import { CompanyLogo } from "../components/CompanyLogo";
 import { DataTable, type DataTableColumnDef } from "../components/DataTable";
 import { ExportButtons } from "../components/ExportButtons";
@@ -42,6 +42,7 @@ export function NoticesPage() {
     search.state,
     search.employer,
     search.closure_category,
+    search.supplemental,
     search.industry,
     search.subsector,
     search.min_layoffs,
@@ -55,6 +56,7 @@ export function NoticesPage() {
     state: search.state,
     employer: search.employer,
     closure_category: search.closure_category,
+    supplemental: search.supplemental,
     industry: search.industry,
     subsector: search.subsector,
     min_layoffs: search.min_layoffs,
@@ -72,10 +74,10 @@ export function NoticesPage() {
   });
 
   // Monthly trend for the filters in force. The over-time endpoint takes
-  // every filter here except employer and minimum size, so the strip hides
-  // when either is set rather than show a trend for a different population.
+  // every filter here except employer, minimum size and supplemental, so the
+  // strip hides when one is set rather than show a trend for a different population.
   const { resolved } = useTheme();
-  const trendable = !search.employer && !search.min_layoffs;
+  const trendable = !search.employer && !search.min_layoffs && !search.supplemental;
   const trendParams = {
     bucket: "month" as const,
     state: search.state,
@@ -189,6 +191,7 @@ export function NoticesPage() {
                   <span className="font-medium">{name}</span>
                 )}{" "}
                 <ClosureBadge category={n.closure_category} />
+                {n.is_supplemental && <>{" "}<SupplementalBadge /></>}
               </span>
             </span>
           );
@@ -293,6 +296,7 @@ export function NoticesPage() {
           values={search}
           onChange={handleFilterChange}
           industries={industriesQuery.data}
+          showSupplemental
         />
       </div>
 
@@ -315,6 +319,7 @@ export function NoticesPage() {
               state: search.state,
               employer: search.employer,
               closure_category: search.closure_category,
+              supplemental: search.supplemental,
               industry: search.industry,
               subsector: search.subsector,
               min_layoffs: search.min_layoffs,

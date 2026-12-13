@@ -71,7 +71,7 @@ def test_notices_export_csv(api_client, db):
     assert "attachment" in resp.headers["content-disposition"]
     rows = _rows(resp.text)
     assert rows[0][:3] == ["notice_id", "state", "employer"]
-    assert "effective_date_estimated" in rows[0]
+    assert rows[0][-3:] == ["effective_date_estimated", "is_supplemental", "notes"]
     assert len(rows) == 3  # header + 2 notices
     assert "company_unique_id" not in rows[0]  # enriched columns hidden for anon
 
@@ -254,3 +254,17 @@ def test_exports_blank_unverified_industry(api_client, db):
     assert [fuzzy_row[k] for k in ("naics_code", "naics_desc", "sic_code", "sic_desc")] == [
         None, None, None, None,
     ]
+
+
+def test_notices_export_supplemental_filter_and_columns(api_client, db):
+    _notice(db, employer="Supp Co", state="IL", is_supplemental=True,
+            notes="Company to lay off 16 additional workers on 7/11/26")
+    _notice(db, employer="Plain Co", state="IL", notice_date=date(2026, 2, 1))
+    db.commit()
+
+    rows = api_client.get("/api/notices/export?format=json&supplemental=only").json()
+    assert [(r["employer"], r["is_supplemental"], r["notes"]) for r in rows] == [
+        ("Supp Co", True, "Company to lay off 16 additional workers on 7/11/26")]
+    rows = api_client.get("/api/notices/export?format=json&supplemental=exclude").json()
+    assert [r["employer"] for r in rows] == ["Plain Co"]
+    assert len(api_client.get("/api/notices/export?format=json").json()) == 2

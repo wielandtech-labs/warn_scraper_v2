@@ -30,7 +30,15 @@ _FILL_IN_FIELDS: tuple[str, ...] = (
 )
 
 # Last non-null wins: amendments may update these fields, so prefer incoming value.
-_UPDATE_FIELDS: tuple[str, ...] = ("layoff_count", "effective_date", "raw_notice_url")
+# notes is source free text the state may revise, so it updates like these.
+_UPDATE_FIELDS: tuple[str, ...] = (
+    "layoff_count", "effective_date", "raw_notice_url", "notes",
+)
+
+# Always take the incoming value: is_supplemental is never NULL (a plain
+# notice says False), so fill-in/last-non-null can't apply. The latest scrape
+# of a notice decides whether it is a supplemental filing.
+_SYNC_FIELDS: tuple[str, ...] = ("is_supplemental",)
 
 # Single-locality jurisdictions: the source publishes no worksite city/ZIP, but
 # every notice is in one place by definition (DC = the District of Columbia).
@@ -130,7 +138,12 @@ def _merge_worksite_rows(rows: Iterable[NoticeRow]) -> list[NoticeRow]:
             seen_keys.add(key)
             if row.layoff_count is not None:
                 total = (total or 0) + row.layoff_count
-        merged.append(replace(group[0], layoff_count=total))
+        # A supplemental filing merged with a regular notice (same employer,
+        # date, city, zip) is part of that notice, so the first regular row
+        # represents the group: the flag, notes and type don't depend on row
+        # order.
+        rep = next((r for r in group if not r.is_supplemental), group[0])
+        merged.append(replace(rep, layoff_count=total))
     return merged
 
 
@@ -178,6 +191,8 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
                 if row.extra.get("non_warn")
                 else normalize_closure_category(row.closure_type)
             ),
+            "notes": row.notes,
+            "is_supplemental": row.is_supplemental,
             "address": row.address,
             "source_url": row.source_url,
             "raw_notice_url": row.raw_notice_url,
@@ -230,6 +245,7 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
                 f: func.coalesce(getattr(stmt.excluded, f), getattr(Notice, f))
                 for f in _UPDATE_FIELDS
             })
+            set_.update({f: getattr(stmt.excluded, f) for f in _SYNC_FIELDS})
             # Our estimate was built from the pre-read above.  If another writer
             # inserted this notice since then, it must only fill a missing date,
             # never replace the date that writer stored (#513).  This replaces
@@ -275,6 +291,8 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
                     new_val = payload.get(field)
                     if new_val is not None:
                         setattr(existing, field, new_val)
+                for field in _SYNC_FIELDS:
+                    setattr(existing, field, payload[field])
                 if payload["effective_date"] is not None:
                     existing.effective_date_estimated = payload["effective_date_estimated"]
 
