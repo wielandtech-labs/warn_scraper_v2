@@ -74,11 +74,16 @@ def supplemental_closure_type(info: str | None) -> str:
     (``tests/test_supplemental_migration.py`` checks they agree).
     """
     s = (info or "").lower()
-    # A temporary closure (furloughs) or a sale's closing date is not a site
-    # closing (seen in prod 2026-12).
-    if "temporar" in s or "sale clos" in s:
+    if any(x in s for x in _SUPP_NOT_CLOSURE):
         return LAYOFF
     return CLOSURE if "clos" in s or "shut" in s else LAYOFF
+
+
+# Text that contains "clos"/"shut" without meaning a site closing: a temporary
+# closure (furloughs), a sale's closing date (seen in prod 2026-12), and words
+# that merely contain the letters. Plain substrings so the migration's SQL
+# LIKE copy can match exactly.
+_SUPP_NOT_CLOSURE = ("temporar", "sale clos", "disclos", "enclos", "shuttl")
 
 
 def closure_label(category: str | None) -> str:

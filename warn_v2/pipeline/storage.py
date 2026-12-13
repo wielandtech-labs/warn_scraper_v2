@@ -138,7 +138,12 @@ def _merge_worksite_rows(rows: Iterable[NoticeRow]) -> list[NoticeRow]:
             seen_keys.add(key)
             if row.layoff_count is not None:
                 total = (total or 0) + row.layoff_count
-        merged.append(replace(group[0], layoff_count=total))
+        # A supplemental filing merged with a regular notice (same employer,
+        # date, city, zip) is part of that notice, so the first regular row
+        # represents the group: the flag, notes and type don't depend on row
+        # order.
+        rep = next((r for r in group if not r.is_supplemental), group[0])
+        merged.append(replace(rep, layoff_count=total))
     return merged
 
 

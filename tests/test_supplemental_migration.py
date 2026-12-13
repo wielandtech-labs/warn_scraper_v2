@@ -45,7 +45,10 @@ _REAL = {
     "after, to Jan. 11, 2027, or within 14 days after. The layoff total was changed "
     "from 61 to 65": "Layoff",
     "Company revised layoff schedule due to delaying facility closing": "Closure",
-    # Not from prod: the "shut" branch and case-insensitivity.
+    # Not from prod: substring traps, the "shut" branch and case-insensitivity.
+    "Company disclosed 12 additional affected employees": "Layoff",
+    "See enclosed revised list of 4 additional workers": "Layoff",
+    "Adds 6 shuttle drivers": "Layoff",
     "Plant SHUTDOWN moved up to 3/1": "Closure",
 }
 
@@ -153,3 +156,9 @@ def test_downgrade_restores_closure_type_text(conn) -> None:
     assert "notes" not in cols and "is_supplemental" not in cols
     got = dict(conn.execute(text("SELECT notice_id, closure_type FROM notices")).all())
     assert got == {i: t for i, _, t, _ in original}
+
+
+def test_frozen_sql_exclusions_match_python() -> None:
+    from warn_v2.closure import _SUPP_NOT_CLOSURE
+
+    assert migration._NOT_CLOSURE == _SUPP_NOT_CLOSURE

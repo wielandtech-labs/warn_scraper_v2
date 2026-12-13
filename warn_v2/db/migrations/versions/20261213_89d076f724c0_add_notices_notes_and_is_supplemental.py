@@ -33,10 +33,14 @@ depends_on: str | Sequence[str] | None = None
 # Text after "Supplemental notice: " (21 characters).
 _SUPP_TEXT = "SUBSTR(closure_type, 22)"
 # SQL copy of warn_v2.closure.supplemental_closure_type.
+# Frozen copy of warn_v2.closure._SUPP_NOT_CLOSURE at the time of writing.
+_NOT_CLOSURE = ("temporar", "sale clos", "disclos", "enclos", "shuttl")
+_LOW = f"LOWER({_SUPP_TEXT})"
 _DERIVED_TYPE = (
-    f"CASE WHEN LOWER({_SUPP_TEXT}) LIKE '%temporar%' "
-    f"OR LOWER({_SUPP_TEXT}) LIKE '%sale clos%' THEN 'Layoff' "
-    f"WHEN LOWER({_SUPP_TEXT}) LIKE '%clos%' OR LOWER({_SUPP_TEXT}) LIKE '%shut%' "
+    "CASE WHEN "
+    + " OR ".join(f"{_LOW} LIKE '%{x}%'" for x in _NOT_CLOSURE)
+    + " THEN 'Layoff' "
+    f"WHEN {_LOW} LIKE '%clos%' OR {_LOW} LIKE '%shut%' "
     "THEN 'Closure' ELSE 'Layoff' END"
 )
 

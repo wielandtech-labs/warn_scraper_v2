@@ -191,7 +191,7 @@ export function NoticesPage() {
                   <span className="font-medium">{name}</span>
                 )}{" "}
                 <ClosureBadge category={n.closure_category} />
-                {n.is_supplemental && <SupplementalBadge />}
+                {n.is_supplemental && <>{" "}<SupplementalBadge /></>}
               </span>
             </span>
           );

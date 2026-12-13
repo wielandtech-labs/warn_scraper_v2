@@ -172,7 +172,6 @@ export function NoticeDetail() {
         <Figure
           label="Type"
           value={n.closure_type ?? n.closure_category ?? "—"}
-          note={n.is_supplemental ? <SupplementalBadge /> : undefined}
         />
       </Figures>
 
