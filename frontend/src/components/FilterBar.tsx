@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
+import type { SupplementalFilter } from "../api/client";
 import type { IndustryStat } from "../api/types";
 import { ALL_TIME } from "../lib/filters";
 import { daysAgoIso, fmtDate, stateName, US_STATES } from "../lib/format";
@@ -8,6 +9,7 @@ export interface FilterValues {
   state?: string;
   employer?: string;
   closure_category?: string;
+  supplemental?: SupplementalFilter;
   industry?: string;
   subsector?: string;
   min_layoffs?: number;
@@ -19,6 +21,7 @@ const FILTER_KEYS = [
   "state",
   "employer",
   "closure_category",
+  "supplemental",
   "industry",
   "subsector",
   "min_layoffs",
@@ -47,6 +50,8 @@ export interface FilterBarProps {
   /** Hide the After/Before inputs and quick presets — for pages where the
    *  date dimension isn't the notice date (e.g. the radar's horizon). */
   showDates?: boolean;
+  /** Render the Supplemental filter (only the notices list supports it). */
+  showSupplemental?: boolean;
   /** When provided, render an Industry (NAICS sector) dropdown of these options. */
   industries?: IndustryStat[];
   /** Window (in days) the page applies when no dates are set — that preset
@@ -68,6 +73,7 @@ export function FilterBar({
   onChange,
   showEmployer = true,
   showDates = true,
+  showSupplemental = false,
   industries,
   defaultDays,
 }: FilterBarProps) {
@@ -166,6 +172,22 @@ export function FilterBar({
           </option>
         ))}
       </select>
+
+      {showSupplemental && (
+        <select
+          aria-label="Supplemental filings"
+          title="Supplemental filings add workers to an earlier notice (Illinois)"
+          className={FIELD}
+          value={values.supplemental || ""}
+          onChange={(e) =>
+            update({ supplemental: (e.target.value || undefined) as SupplementalFilter | undefined })
+          }
+        >
+          <option value="">With supplementals</option>
+          <option value="exclude">No supplementals</option>
+          <option value="only">Supplementals only</option>
+        </select>
+      )}
 
       {industries && (
         <select

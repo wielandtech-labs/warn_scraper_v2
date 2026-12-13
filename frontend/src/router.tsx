@@ -62,6 +62,7 @@ const validateNoticesSearch = (
   state?: string;
   employer?: string;
   closure_category?: string;
+  supplemental?: "only" | "exclude";
   industry?: string;
   subsector?: string;
   min_layoffs?: number;
@@ -74,6 +75,10 @@ const validateNoticesSearch = (
   state: (search.state as string) || undefined,
   employer: (search.employer as string) || undefined,
   closure_category: (search.closure_category as string) || undefined,
+  supplemental:
+    search.supplemental === "only" || search.supplemental === "exclude"
+      ? search.supplemental
+      : undefined,
   industry: (search.industry as string) || undefined,
   subsector: (search.subsector as string) || undefined,
   min_layoffs: search.min_layoffs ? Number(search.min_layoffs) : undefined,

@@ -86,6 +86,10 @@ export interface NoticeOut {
   layoff_count: number | null;
   closure_type: string | null;
   closure_category: string | null;
+  // Free text the state published about the notice (plain text, not HTML).
+  notes: string | null;
+  // A supplemental filing (IL) adding workers to an earlier notice.
+  is_supplemental: boolean;
   address: string | null;
   source_url: string | null;
   raw_notice_url: string | null;

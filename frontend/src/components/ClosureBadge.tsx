@@ -2,6 +2,21 @@
    on every row would be noise. Closures (the whole site goes) stand out;
    Non-WARN rows (state rapid-response events, not statutory notices) are
    visibly set apart. */
+/* A supplemental filing adds workers to an earlier notice (IL). It is still a
+   WARN notice, so it stays in every count; the badge only labels it. */
+export const SUPPLEMENTAL_TITLE = "Supplemental filing: adds workers to an earlier notice";
+
+export function SupplementalBadge() {
+  return (
+    <span
+      title={SUPPLEMENTAL_TITLE}
+      className="rounded-full border border-slate-300 px-2 py-px text-[0.65rem] font-semibold uppercase tracking-wide text-slate-600 dark:border-slate-600 dark:text-slate-300"
+    >
+      Supplemental
+    </span>
+  );
+}
+
 export function ClosureBadge({ category }: { category: string | null }) {
   if (category !== "Closure" && category !== "Non-WARN") return null;
   const style =

@@ -22,6 +22,12 @@ export function ActiveFilters({
     chips.push({ key: "employer", label: `“${values.employer}”`, clear: { employer: undefined } });
   if (values.closure_category)
     chips.push({ key: "closure", label: values.closure_category, clear: { closure_category: undefined } });
+  if (values.supplemental)
+    chips.push({
+      key: "supplemental",
+      label: values.supplemental === "only" ? "Supplementals only" : "No supplementals",
+      clear: { supplemental: undefined },
+    });
   if (values.industry)
     chips.push({
       key: "industry",
