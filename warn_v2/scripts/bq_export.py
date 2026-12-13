@@ -81,6 +81,10 @@ SCHEMA_SPEC: list[tuple[str, str, str]] = [
     # Added after the tables existed: new fields go last, where BigQuery appends them.
     ("effective_date_estimated", "BOOLEAN",
      "True when effective_date is the notice-period estimate rather than a source date."),
+    ("is_supplemental", "BOOLEAN",
+     "True for a supplemental filing (IL) adding workers to an earlier notice; "
+     "layoff_count is the added workers only."),
+    ("notes", "STRING", "Free text the state published about the notice."),
 ]
 
 SNAPSHOT_EXTRA = ("snapshot_date", "DATE", "UTC date of the daily export run.")
@@ -121,6 +125,8 @@ def fetch_export_rows(db: Session, exported_at: datetime | None = None) -> list[
             "notice_date": _coerce(n.notice_date),
             "effective_date": _coerce(n.effective_date),
             "effective_date_estimated": n.effective_date_estimated,
+            "is_supplemental": n.is_supplemental,
+            "notes": n.notes,
             "layoff_count": n.layoff_count,
             "closure_type": n.closure_type,
             "closure_category": n.closure_category,

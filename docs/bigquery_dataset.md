@@ -62,6 +62,8 @@ WHERE snapshot_date = "2026-07-01" AND state = "CA" AND NOT is_superseded
 | `scraped_at` | TIMESTAMP | First seen by the scraper (UTC). |
 | `exported_at` | TIMESTAMP | Export run start (UTC) — the dataset's freshness stamp. |
 | `effective_date_estimated` | BOOLEAN | `effective_date` is the notice-period estimate, not a source date. |
+| `is_supplemental` | BOOLEAN | A supplemental filing (IL) adding workers to an earlier notice; `layoff_count` is the added workers only. |
+| `notes` | STRING | Free text the state published about the notice. |
 
 `notices_snapshots` adds a leading `snapshot_date DATE` column.
 

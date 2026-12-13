@@ -41,6 +41,12 @@ def list_notices(
     closure_category: str | None = Query(
         None, description="Normalized closure type: Closure | Layoff | Non-WARN"
     ),
+    supplemental: str | None = Query(
+        None,
+        pattern="^(only|exclude)$",
+        description="Supplemental filings (IL notices adding workers to an earlier "
+        "one): only | exclude. Absent includes them.",
+    ),
     industry: str | None = Query(
         None, description="NAICS sector id (e.g. 31-33) of the linked company"
     ),
@@ -93,6 +99,7 @@ def list_notices(
         state=state,
         employer=employer,
         closure_category=closure_category,
+        supplemental=supplemental,
         industry=industry,
         subsector=subsector,
         min_layoffs=min_layoffs,

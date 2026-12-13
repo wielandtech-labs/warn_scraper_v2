@@ -164,6 +164,10 @@ class NoticeOut(BaseModel):
     layoff_count: int | None
     closure_type: str | None
     closure_category: str | None
+    # Source free text about the notice; plain text, never HTML.
+    notes: str | None
+    # A supplemental filing adding workers to an earlier notice (IL).
+    is_supplemental: bool
     address: str | None
     source_url: str | None
     raw_notice_url: str | None

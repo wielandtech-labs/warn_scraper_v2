@@ -159,6 +159,32 @@ def test_notices_closure_category_filter(api_client, db):
     assert body["items"][0]["closure_category"] == "Closure"
 
 
+def test_notices_supplemental_filter_and_fields(api_client, db):
+    supp = _notice(db, employer="Supp Co", state="IL", closure_category="Layoff")
+    supp.is_supplemental = True
+    supp.notes = "Company will lay off 50 additional IL workers on 2/28/27"
+    _notice(db, employer="Plain Co", state="IL", notice_date=date(2026, 2, 1))
+    db.commit()
+
+    def employers(query: str) -> list[str]:
+        resp = api_client.get(f"/api/notices{query}")
+        assert resp.status_code == 200
+        return sorted(i["employer"] for i in resp.json()["items"])
+
+    assert employers("") == ["Plain Co", "Supp Co"]  # included by default
+    assert employers("?supplemental=only") == ["Supp Co"]
+    assert employers("?supplemental=exclude") == ["Plain Co"]
+    assert api_client.get("/api/notices?supplemental=bogus").status_code == 422
+
+    items = {i["employer"]: i for i in api_client.get("/api/notices").json()["items"]}
+    assert items["Supp Co"]["is_supplemental"] is True
+    assert items["Plain Co"]["is_supplemental"] is False
+    assert items["Plain Co"]["notes"] is None
+    detail = api_client.get(f"/api/notices/{supp.notice_id}").json()
+    assert detail["is_supplemental"] is True
+    assert detail["notes"] == "Company will lay off 50 additional IL workers on 2/28/27"
+
+
 def test_notices_pagination(api_client, db):
     for i in range(5):
         _notice(db, employer=f"Corp {i}", notice_date=date(2026, 1, i + 1))
