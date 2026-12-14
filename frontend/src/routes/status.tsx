@@ -182,8 +182,8 @@ export function StatusPage() {
               <th className="px-3 py-2 font-medium">State</th>
               <th className="px-3 py-2 font-medium">Status</th>
               <th className="px-3 py-2 font-medium">Notice coverage</th>
-              <th className="px-3 py-2 font-medium">Latest notice scraped</th>
               <th className="px-3 py-2 font-medium">Last successful scrape</th>
+              <th className="px-3 py-2 font-medium">Latest notice scraped</th>
               <th className="px-3 py-2 font-medium">Last run</th>
               <th className="px-3 py-2 font-medium">New / scraped</th>
             </tr>
@@ -222,6 +222,18 @@ export function StatusPage() {
                       <span className="text-slate-400 dark:text-slate-400">—</span>
                     )}
                   </td>
+                  <td className="px-3 py-2 align-top" data-label="Last successful scrape">
+                    {r.run?.last_success_at ? (
+                      <span>
+                        {fmtDate(r.run.last_success_at)}{" "}
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
+                          ({fmtRelativeDays(r.run.last_success_at)})
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-slate-400 dark:text-slate-400">—</span>
+                    )}
+                  </td>
                   <td className="px-3 py-2 align-top" data-label="Latest notice scraped">
                     {r.run?.latest_notice_id ? (
                       // min-w-0: on phones the cell is a flex row; let it shrink.
@@ -237,18 +249,6 @@ export function StatusPage() {
                         <span className="block text-xs text-slate-500 dark:text-slate-400">
                           Dated {fmtDate(r.run.latest_notice_date)} · scraped{" "}
                           {fmtRelativeDays(r.run.latest_notice_seen_at)}
-                        </span>
-                      </span>
-                    ) : (
-                      <span className="text-slate-400 dark:text-slate-400">—</span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 align-top" data-label="Last successful scrape">
-                    {r.run?.last_success_at ? (
-                      <span>
-                        {fmtDate(r.run.last_success_at)}{" "}
-                        <span className="text-xs text-slate-500 dark:text-slate-400">
-                          ({fmtRelativeDays(r.run.last_success_at)})
                         </span>
                       </span>
                     ) : (
