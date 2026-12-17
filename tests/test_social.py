@@ -226,6 +226,13 @@ def test_render_post_closure_label():
     assert "• Action: Facility closure" in text
 
 
+def test_render_post_marks_estimated_effective_date():
+    n = _notice("abc", 40, effective_date=date(2027, 2, 14))
+    assert "• Effective: Feb 14, 2027\n" in format.render_post(n)
+    n.effective_date_estimated = True
+    assert "• Effective: Feb 14, 2027 (est.)\n" in format.render_post(n)
+
+
 def test_render_post_fallbacks():
     text = format.render_post(_notice("abc", None))
     assert "Workers affected: Not published" in text
