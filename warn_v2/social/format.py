@@ -3,7 +3,7 @@ render Markdown consistently, and Bluesky caps a post at 300 graphemes."""
 from __future__ import annotations
 
 from warn_v2.api.seo import site_base_url
-from warn_v2.closure import closure_label
+from warn_v2.closure import CLOSURE, LAYOFF, closure_label
 from warn_v2.companies.naics import (
     SECTOR_NAME,
     industry_trusted,
@@ -78,12 +78,18 @@ def render_post(notice: Notice, hashtags: tuple[str, ...] = ()) -> str:
         last_space = cut.rfind(" ")
         label = (cut[:last_space].rstrip() if last_space > 0 else cut.rstrip()) + "…"
     industry_line = f"• Industry: {label}\n" if label else ""
+    # Most uncategorized notices come from states that don't publish the type;
+    # the headline already says "WARN notice", so leave the line out.
+    category = notice.closure_category
+    action_line = (
+        f"• Action: {closure_label(category)}\n" if category in (CLOSURE, LAYOFF) else ""
+    )
 
     def build(employer: str) -> str:
         return (
             f"🚨 WARN notice: {employer} ({notice.state})\n\n"
             f"• Workers affected: {count}\n"
-            f"• Action: {closure_label(notice.closure_category)}\n"
+            f"{action_line}"
             f"{industry_line}"
             f"• Location: {place(notice)}\n"
             f"• Effective: {effective}\n\n"

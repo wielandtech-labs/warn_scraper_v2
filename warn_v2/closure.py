@@ -89,4 +89,4 @@ _SUPP_NOT_CLOSURE = ("temporar", "sale clos", "disclos", "enclos", "shuttl")
 def closure_label(category: str | None) -> str:
     """Reader-facing name for a ``closure_category`` (share cards, social posts).
     Uncategorized notices stay a neutral "WARN notice", never a guessed layoff."""
-    return {CLOSURE: "Closure", LAYOFF: "Mass layoff"}.get(category or "", "WARN notice")
+    return {CLOSURE: "Facility closure", LAYOFF: "Mass layoff"}.get(category or "", "WARN notice")

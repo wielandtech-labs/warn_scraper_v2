@@ -221,10 +221,15 @@ def test_render_post_format():
     assert text.endswith("https://warnindex.com/notices/abc")
 
 
+def test_render_post_closure_label():
+    text = format.render_post(_notice("abc", 40, closure_category="Closure"))
+    assert "• Action: Facility closure" in text
+
+
 def test_render_post_fallbacks():
     text = format.render_post(_notice("abc", None))
     assert "Workers affected: Not published" in text
-    assert "Action: WARN notice" in text  # uncategorized is never called a layoff
+    assert "Action:" not in text  # uncategorized: no line, never a guessed layoff
     assert "Location: Washington" in text
     assert "Effective: Pending" in text
 
