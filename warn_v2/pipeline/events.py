@@ -38,7 +38,7 @@ from collections.abc import Hashable, Iterable
 from dataclasses import dataclass
 from datetime import date
 
-from sqlalchemy import bindparam, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from warn_v2.db.models import Company, Notice
@@ -88,27 +88,26 @@ def group_events(notices: Iterable[EventInput]) -> dict[str, Assignment]:
     def standalone(n: EventInput) -> None:
         out[n.notice_id] = Assignment(n.notice_id, n.layoff_count)
 
-    dated = []
+    dated: list[tuple[date, EventInput]] = []
     for n in notices:
         if n.notice_date is None or n.facility_key is None or n.is_supplemental:
             standalone(n)
         else:
-            dated.append(n)
-    dated.sort(key=lambda n: (n.notice_date, n.notice_id))
+            dated.append((n.notice_date, n))
+    dated.sort(key=lambda dn: (dn[0], dn[1].notice_id))
 
-    for n in dated:
+    for day, n in dated:
         bucket = events[(n.company_key, n.facility_key)]
         match = None
         # Newest event first: a restatement continues the latest matching run.
         for ev in sorted(bucket, key=lambda e: (e.last_date, e.event_id), reverse=True):
-            if not (ev.first_date < n.notice_date
-                    and (n.notice_date - ev.last_date).days <= MAX_GAP_DAYS):
+            if not (ev.first_date < day and (day - ev.last_date).days <= MAX_GAP_DAYS):
                 continue
             if n.is_amendment or _restates(n.layoff_count, ev.max_count):
                 match = ev
                 break
         if match is None:
-            bucket.append(_Event(n.notice_id, n.notice_date, n.notice_date, n.layoff_count))
+            bucket.append(_Event(n.notice_id, day, day, n.layoff_count))
             standalone(n)
             continue
         if n.layoff_count is None:
@@ -119,7 +118,7 @@ def group_events(notices: Iterable[EventInput]) -> dict[str, Assignment]:
             counted = max(0, n.layoff_count - match.max_count)
         if n.layoff_count is not None:
             match.max_count = max(match.max_count or 0, n.layoff_count)
-        match.last_date = n.notice_date
+        match.last_date = day
         out[n.notice_id] = Assignment(match.event_id, counted)
     return out
 
@@ -176,17 +175,14 @@ def assign_events(session: Session, states: Iterable[str] | None = None) -> dict
                 stats["joined"] += 1
             if (r.event_id, r.counted_layoffs) != (a.event_id, a.counted_layoffs):
                 updates.append({
-                    "nid": r.notice_id, "eid": a.event_id, "cnt": a.counted_layoffs,
+                    "notice_id": r.notice_id,
+                    "event_id": a.event_id,
+                    "counted_layoffs": a.counted_layoffs,
                 })
     if updates:
         # One lock order for every writer, so concurrent regroups can't deadlock.
-        updates.sort(key=lambda u: u["nid"])
-        session.execute(
-            update(Notice.__table__)
-            .where(Notice.__table__.c.notice_id == bindparam("nid"))
-            .values(event_id=bindparam("eid"), counted_layoffs=bindparam("cnt")),
-            updates,
-        )
+        updates.sort(key=lambda u: u["notice_id"])
+        session.execute(update(Notice), updates)  # ORM bulk UPDATE by primary key
         session.flush()
     stats["updated"] = len(updates)
     return stats
