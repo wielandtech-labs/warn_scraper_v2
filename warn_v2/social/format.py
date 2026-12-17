@@ -70,6 +70,9 @@ def render_post(notice: Notice, hashtags: tuple[str, ...] = ()) -> str:
     ellipsis when the post would run over the limit."""
     count = f"{notice.layoff_count:,}" if notice.layoff_count is not None else "Not published"
     effective = fmt_date(notice.effective_date) or "Pending"
+    if notice.effective_date and notice.effective_date_estimated:
+        # Not in the notice: filing date + the state's minimum notice period.
+        effective += " (est.)"
     tags = f"{' '.join(hashtags)}\n" if hashtags else ""
     label = industry(notice)
     if label and len(label) > MAX_INDUSTRY_CHARS:
