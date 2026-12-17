@@ -90,6 +90,7 @@ def scrape_all(states: str | None, skip: str | None, tolerate: str | None) -> No
         if run.status not in SCRAPER_SUCCESS_STATUSES:
             (tolerated_failures if run.state in tolerated else failed).append(run.state)
     _check_sources_best_effort(targets)
+    _group_events_best_effort(targets)
     if tolerated_failures:
         click.echo(
             f"tolerated failures (not failing run): {', '.join(tolerated_failures)}",
@@ -115,6 +116,67 @@ def _check_sources_best_effort(states: list[str]) -> None:
         click.echo(f"source checks: {len(rows)} states, {errors} fetch errors")
     except Exception:
         logging.getLogger(__name__).exception("source checks failed (scrape run unaffected)")
+
+
+def _group_events_best_effort(states: list[str]) -> None:
+    """Regroup this run's states once at the end (warn_v2.pipeline.events).
+
+    Each scrape already regroups its own state, but a source that answered
+    304 is never upserted, and other writers (mark-superseded aside) change
+    counts, locations and company merges without regrouping. Only this run's
+    states: the tier CronJobs scrape the states the daily run skips, so
+    concurrent runs never regroup (and lock) the same rows. Never fails the run.
+    """
+    from warn_v2.db.session import session_scope
+    from warn_v2.pipeline.events import assign_events
+
+    try:
+        with session_scope() as session:
+            stats = assign_events(session, states)
+        click.echo(
+            f"events: {stats['joined']} of {stats['notices']} notices grouped, "
+            f"{stats['updated']} updated"
+        )
+    except Exception as e:
+        click.echo(f"event grouping failed: {e}", err=True)
+
+
+@main.command(name="group-events")
+@click.option("--state", default=None, help="One state (default: all)")
+@click.option("--dry-run", is_flag=True, help="Report without writing")
+def group_events_cmd(state: str | None, dry_run: bool) -> None:
+    """Group notices that restate one layoff so its workers count once.
+
+    Deterministic (warn_v2.pipeline.events). Scrapes run it automatically;
+    use this after a manual data fix or to preview the effect.
+    """
+    from sqlalchemy import func, select
+
+    from warn_v2.db.models import Notice
+    from warn_v2.db.session import session_scope
+    from warn_v2.pipeline.events import assign_events
+
+    with session_scope() as session:
+        stats = assign_events(session, [state] if state else None)
+        live = Notice.is_superseded.is_(False)
+        stmt = select(
+            Notice.state,
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
+        ).where(live).group_by(Notice.state)
+        if state:
+            stmt = stmt.where(Notice.state == state.upper())
+        for st, raw, counted in sorted(session.execute(stmt), key=lambda r: r[1] - r[2],
+                                       reverse=True):
+            if raw != counted:
+                click.echo(f"{st}: {raw - counted:,} restated workers counted once "
+                           f"({raw:,} -> {counted:,})")
+        click.echo(
+            f"{stats['joined']} of {stats['notices']} notices grouped, "
+            f"{stats['updated']} updated{' (dry run)' if dry_run else ''}"
+        )
+        if dry_run:
+            session.rollback()
 
 
 @main.command(name="check-sources")

@@ -201,7 +201,7 @@ def _state_badge(db: Session, code: str) -> bytes:
     # For states that post promptly the two windows are nearly the same.
     today = _today()
     since = datetime.combine(today - timedelta(days=BADGE_WINDOW_DAYS), datetime.min.time(), UTC)
-    stmt = select(func.coalesce(func.sum(Notice.layoff_count), 0)).where(
+    stmt = select(func.coalesce(func.sum(Notice.counted_layoffs), 0)).where(
         Notice.state == code,
         Notice.scraped_at >= since,
         Notice.notice_date >= today - timedelta(days=BADGE_MAX_NOTICE_AGE_DAYS),

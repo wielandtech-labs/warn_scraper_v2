@@ -246,7 +246,7 @@ def _monthly_series_by_state(
             Notice.state,
             period,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         )
         .where(
             Notice.is_superseded.is_(False),

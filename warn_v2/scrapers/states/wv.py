@@ -40,6 +40,10 @@ _BASE_URL = "https://workforcewv.org"
 # Matches M-D-YY, M-D-YYYY, M_D_YYYY (underscore variant in filenames)
 _DATE_RE = re.compile(r"\d{1,2}[-_]\d{1,2}[-_]\d{2,4}")
 
+# Anchor text that marks a revision of an earlier notice ("Carter Roag WARN
+# Update 6-19-23", "Mettiki Supplemental WARN State Notice 04_1_2026").
+_AMEND_LINK_RE = re.compile(r"\b(update|supplement(al)?|amend(ed|ment)?)\b", re.IGNORECASE)
+
 # Keywords that appear in anchor text but are not part of the employer name
 _NOISE_RE = re.compile(
     r"\b(WARN|State\s+Notice|r\d+|Notice|Received|Update|Download|PDF)\b",
@@ -110,6 +114,7 @@ def _parse_notice_link(text: str, href: str) -> NoticeRow | None:
         notice_date=notice_date,
         raw_notice_url=raw_notice_url,
         source_url=SOURCE_URL,
+        is_amendment=bool(_AMEND_LINK_RE.search(text.replace("_", " "))),
     )
 
 
@@ -343,6 +348,8 @@ def parse_wv_archive_pdf(raw: bytes) -> list[NoticeRow]:
     rows: list[NoticeRow] = []
     block: dict[str, list[str]] = {}
     field: str | None = None
+    # An annotation line sits directly above the block it tags.
+    amend_next = False
 
     def flush() -> None:
         nonlocal block
@@ -365,6 +372,9 @@ def parse_wv_archive_pdf(raw: bytes) -> list[NoticeRow]:
             key = _ARCHIVE_LABELS.get(label.lower()) if label else None
             if key == "company":
                 flush()
+                if amend_next:
+                    block["amendment"] = ["y"]
+                    amend_next = False
             if key is not None:
                 field = key
                 if value:
@@ -376,6 +386,7 @@ def parse_wv_archive_pdf(raw: bytes) -> list[NoticeRow]:
                 continue  # month section header between blocks
             if _ANNOT_RE.search(value):
                 field = None  # inter-block annotation line — ends any open field
+                amend_next = True
                 continue
             if field is not None and value:
                 block.setdefault(field, []).append(value)
@@ -432,4 +443,5 @@ def _block_to_row(block: dict[str, list[str]]) -> NoticeRow | None:
         zip=zip_code,
         address=as_str(" ".join(block.get("address", []))),
         source_url=SOURCE_URL,
+        is_amendment="amendment" in block,
     )

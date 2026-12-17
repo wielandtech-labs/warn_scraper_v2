@@ -19,7 +19,7 @@ from collections.abc import Iterator
 from datetime import date, timedelta
 
 import pytest
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import Session
 
 from warn_v2.db.models import Base, Notice
@@ -168,3 +168,23 @@ def test_notes_update_and_supplemental_flag_syncs(pg):
     pg.expire_all()
     notice = pg.query(Notice).one()
     assert (notice.notes, notice.is_supplemental) == ("revised text", False)
+
+
+def test_upsert_regroups_events_on_postgres(pg):
+    # A re-scrape that flags the later notice as an amendment folds it into
+    # the first notice's event, through the ON CONFLICT path.
+    later = _NOTICE_DATE + timedelta(days=60)
+    upsert_notices(pg, [_row(layoff_count=140), _row(notice_date=later, layoff_count=9)])
+    upsert_notices(pg, [
+        _row(layoff_count=140),
+        _row(notice_date=later, layoff_count=9, is_amendment=True),
+    ])
+    pg.expire_all()
+    rows = pg.execute(
+        select(Notice.notice_date, Notice.event_id, Notice.counted_layoffs, Notice.is_amendment)
+        .order_by(Notice.notice_date)
+    ).all()
+    first_id = pg.scalars(select(Notice.notice_id).where(Notice.notice_date == _NOTICE_DATE)).one()
+    assert [(r.event_id, r.counted_layoffs, r.is_amendment) for r in rows] == [
+        (first_id, 140, False), (first_id, 0, True),
+    ]

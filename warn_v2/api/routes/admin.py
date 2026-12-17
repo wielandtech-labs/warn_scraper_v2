@@ -306,7 +306,7 @@ def logo_queue(
     totals_sq = (
         select(
             canon_id.label("cid"),
-            func.coalesce(func.sum(Notice.layoff_count), 0).label("layoff_total"),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0).label("layoff_total"),
             func.max(Notice.notice_date).label("last_notice"),
         )
         .select_from(Notice)

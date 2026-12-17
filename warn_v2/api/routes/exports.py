@@ -216,7 +216,7 @@ def export_companies(
     totals_sq = (
         select(
             canon_id.label("cid"),
-            func.coalesce(func.sum(Notice.layoff_count), 0).label("layoff_total"),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0).label("layoff_total"),
         )
         .select_from(Notice)
         .join(member, member.id == Notice.company_id)

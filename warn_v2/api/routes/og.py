@@ -40,7 +40,7 @@ def _state_card(db: Session, code: str) -> bytes:
     # Same population as /api/stats/by-state: not superseded, Non-WARN out.
     stmt = select(
         func.count(Notice.notice_id),
-        func.coalesce(func.sum(Notice.layoff_count), 0),
+        func.coalesce(func.sum(Notice.counted_layoffs), 0),
         func.count(Notice.layoff_count),  # notices that publish a count at all
     ).where(Notice.state == code)
     stmt = _apply_closure_filter(_not_superseded(stmt), None)

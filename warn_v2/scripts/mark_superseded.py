@@ -41,6 +41,7 @@ from sqlalchemy import func, select, text, update
 
 from warn_v2.db.models import Notice
 from warn_v2.db.session import session_scope
+from warn_v2.pipeline.events import assign_events
 
 log = logging.getLogger(__name__)
 
@@ -273,6 +274,11 @@ def mark_superseded(
             session.rollback()
             log.info("Dry run — no changes written.")
         else:
+            # A superseded notice leaves its event; regroup so the workers it
+            # anchored are counted by the notice that remains.
+            marked_states = {p[2] for p in pairs if p[2] not in blocked_states}
+            if marked_states:
+                assign_events(session, marked_states)
             session.commit()
 
     return stats

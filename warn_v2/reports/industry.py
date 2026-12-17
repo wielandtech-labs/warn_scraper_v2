@@ -225,7 +225,7 @@ def _sector_totals(
 ) -> tuple[int, int]:
     stmt = _sector_stmt(
         select(
-            func.count(Notice.notice_id), func.coalesce(func.sum(Notice.layoff_count), 0)
+            func.count(Notice.notice_id), func.coalesce(func.sum(Notice.counted_layoffs), 0)
         ),
         sector,
     )
@@ -240,7 +240,7 @@ def _sector_state_window(
         select(
             Notice.state,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         ),
         sector,
     ).group_by(Notice.state)
@@ -256,7 +256,7 @@ def _sector_subsector_window(
         select(
             prefix3,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         ),
         sector,
     ).group_by(prefix3)
@@ -273,7 +273,7 @@ def _sector_monthly(
             select(
                 period,
                 func.count(Notice.notice_id),
-                func.coalesce(func.sum(Notice.layoff_count), 0),
+                func.coalesce(func.sum(Notice.counted_layoffs), 0),
             ),
             sector,
         )

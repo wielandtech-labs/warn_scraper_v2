@@ -127,3 +127,21 @@ def test_registry_entry() -> None:
     spec = _BACKFILL["WV"]
     assert spec.bundled_files is wv_archive_files
     assert spec.parse_for_url("WV_WARN_Notices_3-1-11_to_6-7-21.pdf") is parse_wv_archive_pdf
+
+
+def test_bundle_flags_annotated_blocks_as_amendments() -> None:
+    # "Update to Previous Notice ..." / "Extension of ..." sit directly above
+    # the block they tag.
+    rows = parse_wv_archive_pdf(wv_archive_files()[0][1])
+    flagged = [r for r in rows if r.is_amendment]
+    assert len(flagged) == 107
+    # Arch Coal Eastern Complex: the 2012-06-21 notice, then 51 updates.
+    arch = {r.notice_date: r.is_amendment for r in rows
+            if r.employer == "Arch Coal Eastern Complex"}
+    assert arch.pop(date(2012, 6, 21)) is False
+    assert len(arch) > 40 and all(arch.values())
+    woodmark = next(r for r in rows if r.employer == "American Woodmark Corporation"
+                    and r.notice_date == date(2012, 2, 3))
+    assert woodmark.is_amendment  # "Supplement to Previous Notice - 12/13/11"
+    assert not next(r for r in rows if r.employer == "Lockheed Martin Corporation "
+                    "Information Systems & Global").is_amendment

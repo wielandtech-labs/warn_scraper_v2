@@ -927,7 +927,7 @@ def _company_meta(cid: int, db: Session | None) -> PageMeta:
                 stats = db.execute(
                     select(
                         func.count(),
-                        func.sum(Notice.layoff_count),
+                        func.sum(Notice.counted_layoffs),
                         func.count(distinct(Notice.state)),
                         func.min(Notice.notice_date),
                         func.max(Notice.notice_date),
@@ -1009,6 +1009,7 @@ def _company_body(db: Session, canon: Any, name: str) -> str | None:
     # at most for the largest employers.
     rows = db.execute(
         select(Notice.notice_id, Notice.notice_date, Notice.state, Notice.layoff_count,
+               Notice.counted_layoffs,
                Notice.closure_category, Location.city)
         .outerjoin(Location, Notice.location_id == Location.id)
         .where(Notice.company_id.in_(member_ids), Notice.is_superseded.is_(False))
@@ -1024,11 +1025,11 @@ def _company_body(db: Session, canon: Any, name: str) -> str | None:
             if k is not None:
                 bucket = out.setdefault(k, [0, 0])
                 bucket[0] += 1
-                bucket[1] += r.layoff_count or 0
+                bucket[1] += r.counted_layoffs or 0
         return out
 
     n = len(rows)
-    workers = sum(r.layoff_count or 0 for r in rows)
+    workers = sum(r.counted_layoffs or 0 for r in rows)
     by_year = tally(lambda r: r.notice_date.year if r.notice_date else None)
     by_state = tally(lambda r: r.state)
     sites = Counter(place(r) for r in rows)

@@ -76,7 +76,7 @@ def list_map_places(
             lat.label("lat"),
             lon.label("lon"),
             notices.label("notices"),
-            func.coalesce(func.sum(Notice.layoff_count), 0).label("workers"),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0).label("workers"),
             func.min(Location.city).label("city"),
             func.min(Location.state).label("state"),
         )
@@ -153,7 +153,7 @@ def _query_place_months(db: Session, f: PlaceFilters) -> _PlaceMonths:
             lon.label("lon"),
             month_col.label("month"),
             func.count().label("notices"),
-            func.coalesce(func.sum(Notice.layoff_count), 0).label("workers"),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0).label("workers"),
             func.min(Location.city).label("city"),
             func.min(Location.state).label("state"),
         )

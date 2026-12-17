@@ -129,7 +129,7 @@ def find_pending(
         # Rank by total workers affected across the company's own (non-superseded)
         # notices. coalesce -> 0 sorts companies with no/blank layoff counts last.
         affected = (
-            select(func.coalesce(func.sum(Notice.layoff_count), 0))
+            select(func.coalesce(func.sum(Notice.counted_layoffs), 0))
             .where(
                 Notice.company_id == Company.id,
                 Notice.is_superseded.is_(False),
