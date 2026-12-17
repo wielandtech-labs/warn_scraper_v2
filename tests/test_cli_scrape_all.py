@@ -35,16 +35,16 @@ def checked(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 
 
 @pytest.fixture
-def grouped(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
-    """Records each run's (stubbed) all-state event regrouping."""
-    calls: list[bool] = []
-    monkeypatch.setattr(cli, "_group_events_best_effort", lambda: calls.append(True))
+def grouped(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
+    """Records the states each run's (stubbed) event regrouping covers."""
+    calls: list[list[str]] = []
+    monkeypatch.setattr(cli, "_group_events_best_effort", calls.append)
     return calls
 
 
 @pytest.fixture
 def patched(
-    monkeypatch: pytest.MonkeyPatch, checked: list[list[str]], grouped: list[bool]
+    monkeypatch: pytest.MonkeyPatch, checked: list[list[str]], grouped: list[list[str]]
 ) -> dict[str, str]:
     """Stub registry + runner so scrape-all touches no network or DB.
 
@@ -144,8 +144,10 @@ def test_source_check_exception_never_fails_the_run(
     assert "CA status=ok" in result.output
 
 
-def test_regroups_events_once_per_run(patched: dict[str, str], grouped: list[bool]) -> None:
-    # Even when a state fails: the regroup covers the states that did write.
-    patched.update({"CA": "ok", "TX": "parse_failed"})
-    CliRunner().invoke(cli.main, ["scrape-all"])
-    assert grouped == [True]
+def test_regroups_this_runs_states_once(
+    patched: dict[str, str], grouped: list[list[str]]
+) -> None:
+    # Even when a state fails; and never a skipped (other tier's) state.
+    patched.update({"CA": "ok", "TX": "parse_failed", "NV": "ok"})
+    CliRunner().invoke(cli.main, ["scrape-all", "--skip", "NV"])
+    assert grouped == [["CA", "TX"]]

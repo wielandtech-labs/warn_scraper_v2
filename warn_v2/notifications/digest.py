@@ -124,7 +124,7 @@ def render_digest(sub: Subscription, notices: list[Notice]) -> tuple[str, str, s
 
     # employer/scope are scraped/user-supplied — escape anything dynamic that
     # lands in the HTML alternative; the text alternative above stays raw.
-    total_affected = sum(x.layoff_count or 0 for x in notices)
+    total_affected = sum(x.counted_layoffs or 0 for x in notices)
     affected_frag = (
         f" &#183; {total_affected:,} workers affected (where reported)" if total_affected else ""
     )

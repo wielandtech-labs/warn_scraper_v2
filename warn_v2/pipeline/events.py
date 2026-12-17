@@ -179,6 +179,8 @@ def assign_events(session: Session, states: Iterable[str] | None = None) -> dict
                     "nid": r.notice_id, "eid": a.event_id, "cnt": a.counted_layoffs,
                 })
     if updates:
+        # One lock order for every writer, so concurrent regroups can't deadlock.
+        updates.sort(key=lambda u: u["nid"])
         session.execute(
             update(Notice.__table__)
             .where(Notice.__table__.c.notice_id == bindparam("nid"))

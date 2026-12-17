@@ -90,7 +90,7 @@ def scrape_all(states: str | None, skip: str | None, tolerate: str | None) -> No
         if run.status not in SCRAPER_SUCCESS_STATUSES:
             (tolerated_failures if run.state in tolerated else failed).append(run.state)
     _check_sources_best_effort(targets)
-    _group_events_best_effort()
+    _group_events_best_effort(targets)
     if tolerated_failures:
         click.echo(
             f"tolerated failures (not failing run): {', '.join(tolerated_failures)}",
@@ -118,19 +118,21 @@ def _check_sources_best_effort(states: list[str]) -> None:
         logging.getLogger(__name__).exception("source checks failed (scrape run unaffected)")
 
 
-def _group_events_best_effort() -> None:
-    """Regroup every state once per run (warn_v2.pipeline.events).
+def _group_events_best_effort(states: list[str]) -> None:
+    """Regroup this run's states once at the end (warn_v2.pipeline.events).
 
     Each scrape already regroups its own state, but a source that answered
     304 is never upserted, and other writers (mark-superseded aside) change
-    counts, locations and company merges without regrouping. Never fails the run.
+    counts, locations and company merges without regrouping. Only this run's
+    states: the tier CronJobs scrape the states the daily run skips, so
+    concurrent runs never regroup (and lock) the same rows. Never fails the run.
     """
     from warn_v2.db.session import session_scope
     from warn_v2.pipeline.events import assign_events
 
     try:
         with session_scope() as session:
-            stats = assign_events(session)
+            stats = assign_events(session, states)
         click.echo(
             f"events: {stats['joined']} of {stats['notices']} notices grouped, "
             f"{stats['updated']} updated"

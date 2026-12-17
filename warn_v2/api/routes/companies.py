@@ -87,7 +87,7 @@ def list_companies(
     view: ViewerSchemas = Depends(),
     db: Session = Depends(get_db),
 ) -> Page:
-    # Workers affected per logical company: sum layoff_count over non-superseded
+    # Workers affected per logical company: sum counted_layoffs over non-superseded
     # notices, rolled up to the canonical via coalesce(canonical_company_id, id)
     # (same semantics as the family endpoint and top-employers). One grouped
     # subquery joined in — merged dupes therefore show 0 under include_merged
@@ -183,7 +183,8 @@ def get_company_summary(
     if db.get(Company, company_id) is None:
         raise HTTPException(status_code=404, detail="Company not found")
     rows = db.execute(
-        select(Notice.notice_date, Notice.state, Notice.layoff_count).where(
+        select(Notice.notice_date, Notice.state, Notice.counted_layoffs,
+               Notice.layoff_count).where(
             _company_notice_filter(company_id)
         )
     ).all()
@@ -192,7 +193,7 @@ def get_company_summary(
     years: dict[int, list[int]] = {}
     states: dict[str, list[int]] = {}
     dates = [r[0] for r in rows if r[0] is not None]
-    for notice_date, state, count in rows:
+    for notice_date, state, count, _ in rows:
         buckets = [states.setdefault(state, [0, 0])]
         if notice_date is not None:
             buckets.append(years.setdefault(notice_date.year, [0, 0]))
@@ -202,7 +203,7 @@ def get_company_summary(
     return CompanySummaryOut(
         notice_count=len(rows),
         layoff_total=sum(r[2] or 0 for r in rows),
-        counted_notices=sum(1 for r in rows if r[2] is not None),
+        counted_notices=sum(1 for r in rows if r[3] is not None),
         first_notice=min(dates, default=None),
         last_notice=max(dates, default=None),
         by_year=[

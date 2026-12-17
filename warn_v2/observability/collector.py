@@ -73,7 +73,7 @@ class WarnCollector(Collector):
 
             # ------------------------------------------------------------------
             # 2b. Notices tracked by state (total count) and workers affected
-            #     (sum of layoff_count). These are point-in-time totals; graphed
+            #     (sum of counted_layoffs). These are point-in-time totals; graphed
             #     over time in Grafana they give the "notices/workers tracked"
             #     growth curve, and their sum() gives the current totals. Both
             #     are collector-only (NOT declared in metrics.py) — same as
@@ -98,7 +98,8 @@ class WarnCollector(Collector):
             g = GaugeMetricFamily(
                 "warn_workers_affected",
                 "Total workers affected across stored WARN notices, by state "
-                "(sum of layoff_count; notices with an unknown count are excluded).",
+                "(sum of counted_layoffs: a restated layoff counts once; notices with an "
+                "unknown count are excluded).",
                 labels=["state"],
             )
             for state, total in rows:

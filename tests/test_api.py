@@ -1416,3 +1416,6 @@ def test_stats_count_restated_workers_once(api_client, db):
 
     fl = next(s for s in api_client.get("/api/stats/by-state").json() if s["state"] == "FL")
     assert (fl["notice_count"], fl["layoff_total"]) == (3, 500)
+    summary = api_client.get(f"/api/companies/{company.id}/summary").json()
+    assert (summary["notice_count"], summary["layoff_total"]) == (3, 500)
+    assert summary["by_year"] == [{"year": 2025, "notice_count": 3, "layoff_total": 500}]

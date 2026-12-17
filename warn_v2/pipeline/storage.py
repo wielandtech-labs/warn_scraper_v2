@@ -145,7 +145,9 @@ def _merge_worksite_rows(rows: Iterable[NoticeRow]) -> list[NoticeRow]:
         # represents the group: the flag, notes and type don't depend on row
         # order.
         rep = next((r for r in group if not r.is_supplemental), group[0])
-        merged.append(replace(rep, layoff_count=total))
+        # Any worksite row marked as an amendment marks the notice.
+        merged.append(replace(rep, layoff_count=total,
+                              is_amendment=any(r.is_amendment for r in group)))
     return merged
 
 
