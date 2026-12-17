@@ -161,6 +161,27 @@ one sheet).
 
 ---
 
+## Worker totals sum `counted_layoffs`, never `layoff_count`
+
+Employers re-file for one layoff (amendments, extensions, rolling closures that
+restate the whole headcount in every letter: Stryker Lakeland, FL, filed 19
+letters of ~500 workers for one ~500-worker closure). `warn_v2/pipeline/events.py`
+groups those notices into events (`event_id`) and sets `counted_layoffs`, the
+workers each notice adds to its event. Any new query that totals workers must
+`func.sum(Notice.counted_layoffs)`; summing `layoff_count` brings the double
+count back (it was ~1.6% nationally, ~22% in WV). Per-notice display still uses
+`layoff_count`, and notice counts still count filings.
+
+Grouping is deterministic and re-runs after every upsert (for the states it
+touched), after `mark-superseded`, and over all states at the end of
+`scrape-all`. `warn-v2 group-events [--state ST] [--dry-run]` runs it by hand
+and prints what it changes. A script that changes `layoff_count`, a location or
+a company merge outside those paths leaves totals slightly stale until the next
+nightly `scrape-all`; setting `layoff_count` through the ORM copies it into
+`counted_layoffs` meanwhile, so a fix never under-counts.
+
+---
+
 ## PDF streaming endpoint
 
 `GET /api/notices/{id}/pdf` streams the file from the PVC via FastAPI

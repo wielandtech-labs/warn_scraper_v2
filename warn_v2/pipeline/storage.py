@@ -18,6 +18,7 @@ from warn_v2.geo.city_centroids import city_from_address_tail
 from warn_v2.geo.geocoder import geocode as _geocode
 from warn_v2.notice_period import estimated_effective_date
 from warn_v2.pipeline.dedup import notice_id
+from warn_v2.pipeline.events import assign_events
 from warn_v2.scrapers._helpers import norm
 from warn_v2.scrapers.base import NoticeRow
 
@@ -35,10 +36,11 @@ _UPDATE_FIELDS: tuple[str, ...] = (
     "layoff_count", "effective_date", "raw_notice_url", "notes",
 )
 
-# Always take the incoming value: is_supplemental is never NULL (a plain
-# notice says False), so fill-in/last-non-null can't apply. The latest scrape
-# of a notice decides whether it is a supplemental filing.
-_SYNC_FIELDS: tuple[str, ...] = ("is_supplemental",)
+# Always take the incoming value: is_supplemental and is_amendment are never
+# NULL (a plain notice says False), so fill-in/last-non-null can't apply. The
+# latest scrape of a notice decides whether it is a supplemental filing or an
+# amendment.
+_SYNC_FIELDS: tuple[str, ...] = ("is_supplemental", "is_amendment")
 
 # Single-locality jurisdictions: the source publishes no worksite city/ZIP, but
 # every notice is in one place by definition (DC = the District of Columbia).
@@ -168,8 +170,10 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
     # their distinct-address layoff counts (see _merge_worksite_rows).
     rows = _merge_worksite_rows(rows)
 
+    states: set[str] = set()
     for row in rows:
         seen += 1
+        states.add(row.state.upper())
         nid = notice_id(row)
         company = _get_or_create_company(session, row.employer, row.naics_code)
         location = _get_or_create_location(session, row)
@@ -193,6 +197,11 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
             ),
             "notes": row.notes,
             "is_supplemental": row.is_supplemental,
+            "is_amendment": row.is_amendment,
+            # Its own event until assign_events below regroups the state.
+            # Insert-only: neither is in the ON CONFLICT update set.
+            "event_id": nid,
+            "counted_layoffs": row.layoff_count,
             "address": row.address,
             "source_url": row.source_url,
             "raw_notice_url": row.raw_notice_url,
@@ -297,6 +306,9 @@ def upsert_notices(session: Session, rows: Iterable[NoticeRow]) -> tuple[int, in
                     existing.effective_date_estimated = payload["effective_date_estimated"]
 
     session.flush()
+    # A new or re-counted notice can join or leave an event: regroup its states.
+    if states:
+        assign_events(session, states)
     return seen, new
 
 

@@ -18,6 +18,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     desc,
+    event,
     func,
     text,
 )
@@ -222,6 +223,19 @@ class Notice(Base):
     is_supplemental: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false", index=True
     )
+    # The source marks this filing as an update, extension or supplement of an
+    # earlier notice for the same layoff (WV). Event grouping joins it to that
+    # notice's event without the count check (warn_v2.pipeline.events).
+    is_amendment: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    # Event grouping (warn_v2.pipeline.events): notices that restate one layoff
+    # share event_id (the first notice's notice_id), and counted_layoffs is
+    # what this notice adds to the event's workers. Worker totals sum
+    # counted_layoffs, never layoff_count. Setting layoff_count through the ORM
+    # copies it here (_sync_counted_layoffs) until the next grouping pass.
+    event_id: Mapped[str | None] = mapped_column(String(64), index=True)
+    counted_layoffs: Mapped[int | None] = mapped_column(Integer)
     address: Mapped[str | None] = mapped_column(Text)
     source_url: Mapped[str | None] = mapped_column(String(1024))
     raw_notice_url: Mapped[str | None] = mapped_column(String(1024))
@@ -269,6 +283,16 @@ class Notice(Base):
             "notice_id",
         ).ddl_if(dialect="postgresql"),
     )
+
+
+@event.listens_for(Notice.layoff_count, "set")
+def _sync_counted_layoffs(target: Notice, value: int | None, *_: object) -> None:
+    """A count changed through the ORM counts in full until the next regroup.
+
+    Never leaves a stale (lower) counted_layoffs behind a corrected count; the
+    next assign_events pass trims it back if the notice restates its event.
+    """
+    target.counted_layoffs = value
 
 
 class NoticeOccupation(Base):

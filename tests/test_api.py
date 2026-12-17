@@ -1394,3 +1394,25 @@ def test_notice_pdf_policy_lets_the_browser_viewer_render(api_client, db, tmp_pa
     assert resp.headers.get_list("content-security-policy") == [PDF_CSP]
     assert "object-src" not in PDF_CSP
     assert "frame-ancestors 'self'" in PDF_CSP
+
+
+def test_stats_count_restated_workers_once(api_client, db):
+    # Three letters restating one 500-worker closure: three notices, 500 workers.
+    from warn_v2.pipeline.events import assign_events
+
+    company = Company(name="Stryker")
+    db.add(company)
+    db.flush()
+    loc = Location(state="FL", city="Lakeland")
+    db.add(loc)
+    db.flush()
+    for i, d in enumerate([date(2025, 1, 10), date(2025, 2, 12), date(2025, 6, 16)]):
+        n = _notice(db, company=company, state="FL", employer=f"Stryker {i}",
+                    notice_date=d, layoff_count=500)
+        n.location_id = loc.id
+    db.flush()
+    assign_events(db)
+    db.commit()
+
+    fl = next(s for s in api_client.get("/api/stats/by-state").json() if s["state"] == "FL")
+    assert (fl["notice_count"], fl["layoff_total"]) == (3, 500)

@@ -61,3 +61,10 @@ def test_wv_raises_on_no_pdf_links() -> None:
     scraper = get_scraper("WV")
     with pytest.raises(ParseFailed):
         scraper.parse(b"<html><body><p>no links here</p></body></html>")
+
+
+def test_wv_link_text_marks_amendments(wv_sample_html: bytes) -> None:
+    rows = get_scraper("WV").parse(wv_sample_html)
+    assert sorted(r.employer for r in rows if r.is_amendment) == [
+        "Carter Roag", "Mettiki Supplemental", "Mylan Pharmaceuticals",
+    ]

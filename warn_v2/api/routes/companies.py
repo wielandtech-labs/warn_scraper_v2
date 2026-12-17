@@ -42,7 +42,7 @@ def company_totals(where=None):
         select(
             canon_id.label("cid"),
             func.count(Notice.notice_id).label("notices"),
-            func.coalesce(func.sum(Notice.layoff_count), 0).label("layoff_total"),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0).label("layoff_total"),
         )
         .select_from(Notice)
         .join(member, member.id == Notice.company_id)
@@ -268,7 +268,7 @@ def _closest_in_time(
             select(
                 canon_id.label("cid"),
                 func.count(Notice.notice_id),
-                func.coalesce(func.sum(Notice.layoff_count), 0),
+                func.coalesce(func.sum(Notice.counted_layoffs), 0),
                 func.max(Notice.notice_date),
             )
             .select_from(Notice)
@@ -414,7 +414,7 @@ def list_company_members(
             Company.id,
             Company.name,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         )
         .select_from(Company)
         .outerjoin(
@@ -475,7 +475,7 @@ def list_company_family(
         select(
             canon_id.label("cid"),
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         )
         .select_from(Notice)
         .join(Company, Notice.company_id == Company.id, isouter=True)

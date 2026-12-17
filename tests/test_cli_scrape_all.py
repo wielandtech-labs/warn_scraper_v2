@@ -35,7 +35,17 @@ def checked(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
 
 
 @pytest.fixture
-def patched(monkeypatch: pytest.MonkeyPatch, checked: list[list[str]]) -> dict[str, str]:
+def grouped(monkeypatch: pytest.MonkeyPatch) -> list[bool]:
+    """Records each run's (stubbed) all-state event regrouping."""
+    calls: list[bool] = []
+    monkeypatch.setattr(cli, "_group_events_best_effort", lambda: calls.append(True))
+    return calls
+
+
+@pytest.fixture
+def patched(
+    monkeypatch: pytest.MonkeyPatch, checked: list[list[str]], grouped: list[bool]
+) -> dict[str, str]:
     """Stub registry + runner so scrape-all touches no network or DB.
 
     Returns a mutable {state: status} map the test controls.
@@ -132,3 +142,10 @@ def test_source_check_exception_never_fails_the_run(
     result = CliRunner().invoke(cli.main, ["scrape-all"])
     assert result.exit_code == 0, result.output
     assert "CA status=ok" in result.output
+
+
+def test_regroups_events_once_per_run(patched: dict[str, str], grouped: list[bool]) -> None:
+    # Even when a state fails: the regroup covers the states that did write.
+    patched.update({"CA": "ok", "TX": "parse_failed"})
+    CliRunner().invoke(cli.main, ["scrape-all"])
+    assert grouped == [True]

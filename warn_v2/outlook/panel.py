@@ -108,7 +108,7 @@ def build_panel(
             prefix,
             period,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         ).outerjoin(Company, Notice.company_id == Company.id)
     ).where(Notice.notice_date >= start, Notice.notice_date < as_of.replace(day=1))
     stmt = stmt.group_by(Notice.state, prefix, period)

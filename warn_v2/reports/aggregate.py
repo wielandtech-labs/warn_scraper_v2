@@ -204,7 +204,7 @@ def _window_totals(
     session: Session, state: str | None, start: date, end: date
 ) -> tuple[int, int]:
     stmt = select(
-        func.count(Notice.notice_id), func.coalesce(func.sum(Notice.layoff_count), 0)
+        func.count(Notice.notice_id), func.coalesce(func.sum(Notice.counted_layoffs), 0)
     )
     row = session.execute(_in_window(stmt, state, start, end)).one()
     return _int(row[0]), _int(row[1])
@@ -228,7 +228,7 @@ def _county_window(
         select(
             Location.county,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         )
         .select_from(Notice)
         .join(Location, Notice.location_id == Location.id, isouter=True)
@@ -287,7 +287,7 @@ def _sector_window(
         select(
             prefix2,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         )
         .select_from(Notice)
         .join(Company, Notice.company_id == Company.id)
@@ -322,7 +322,7 @@ def _monthly_series(
         select(
             period,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         )
         .where(
             Notice.is_superseded.is_(False),
@@ -343,7 +343,7 @@ def _state_window(session: Session, start: date, end: date) -> dict[str, tuple[i
     stmt = select(
         Notice.state,
         func.count(Notice.notice_id),
-        func.coalesce(func.sum(Notice.layoff_count), 0),
+        func.coalesce(func.sum(Notice.counted_layoffs), 0),
     ).group_by(Notice.state)
     rows = session.execute(_in_window(stmt, None, start, end)).all()
     return {r[0]: (_int(r[1]), _int(r[2])) for r in rows}

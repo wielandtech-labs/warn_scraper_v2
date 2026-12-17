@@ -92,7 +92,7 @@ class WarnCollector(Collector):
             yield g
 
             rows = s.execute(
-                select(Notice.state, func.coalesce(func.sum(Notice.layoff_count), 0))
+                select(Notice.state, func.coalesce(func.sum(Notice.counted_layoffs), 0))
                 .group_by(Notice.state)
             ).all()
             g = GaugeMetricFamily(

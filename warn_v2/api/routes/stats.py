@@ -207,7 +207,7 @@ def by_state(
         select(
             Notice.state,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         )
         .group_by(Notice.state)
         .order_by(Notice.state)
@@ -244,7 +244,7 @@ def _aggregate_over_time(
         select(
             period_col,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         )
         .where(Notice.notice_date.is_not(None))
         .group_by(period_col)
@@ -478,7 +478,7 @@ def top_employers(
     # Roll duplicate companies up to their canonical row: group by
     # coalesce(canonical_company_id, company_id) and label by the canonical
     # company's name, so "Acme Inc" + "Acme, LLC" collapse into one row.
-    layoff_sum = func.coalesce(func.sum(Notice.layoff_count), 0)
+    layoff_sum = func.coalesce(func.sum(Notice.counted_layoffs), 0)
     canon_id = func.coalesce(Company.canonical_company_id, Notice.company_id)
     canon = aliased(Company)
     stmt = (
@@ -547,7 +547,7 @@ def industries(
         select(
             sub3,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         )
         .select_from(Notice)
         .join(Company, Notice.company_id == Company.id)
@@ -620,7 +620,7 @@ def _query_industry_months(db: Session, f: IndustryFilters) -> list[tuple[str, s
             prefix,
             month_col,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         )
         .select_from(Notice)
         .outerjoin(Company, Notice.company_id == Company.id)
@@ -754,7 +754,7 @@ def by_parent_group(
             canon_id.label("cid"),
             func.min(canon.name).label("name"),
             func.count(Notice.notice_id).label("notices"),
-            func.coalesce(func.sum(Notice.layoff_count), 0).label("layoffs"),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0).label("layoffs"),
         )
         .select_from(Notice)
         .join(Company, Notice.company_id == Company.id)
@@ -835,7 +835,7 @@ def county_impact(
             Location.state,
             Location.county,
             func.count(Notice.notice_id),
-            func.coalesce(func.sum(Notice.layoff_count), 0),
+            func.coalesce(func.sum(Notice.counted_layoffs), 0),
         )
         .select_from(Notice)
         .join(Location, Notice.location_id == Location.id)
