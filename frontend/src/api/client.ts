@@ -26,6 +26,8 @@ import type {
   MergeResult,
   MergeSuggestionOut,
   MonthStat,
+  EventOverrideAction,
+  EventReviewItem,
   NoticeEventOut,
   NoticeOut,
   OccupationMixOut,
@@ -293,6 +295,14 @@ export const api = {
     get<MergeSuggestionOut[]>("/api/admin/companies/merge-suggestions" + qs({ status })),
   adminAcceptSuggestion: (id: number) =>
     post<MergeResult>(`/api/admin/companies/merge-suggestions/${id}/accept`),
+  adminEventReview: (q: { state?: string; limit?: number } = {}) =>
+    get<EventReviewItem[]>("/api/admin/events/review" + qs(q)),
+  adminSetEventOverride: (
+    noticeId: string,
+    body: { action: EventOverrideAction; target_notice_id?: string; note?: string },
+  ) => put<NoticeEventOut>(`/api/admin/events/${encodeURIComponent(noticeId)}/override`, body),
+  adminClearEventOverride: (noticeId: string) =>
+    del<NoticeEventOut>(`/api/admin/events/${encodeURIComponent(noticeId)}/override`),
   adminRejectSuggestion: (id: number) =>
     post<{ id: number; status: string }>(`/api/admin/companies/merge-suggestions/${id}/reject`),
 

@@ -542,3 +542,20 @@ export interface NoticeEventOut {
   last_notice: string | null;
   notices: EventNoticeOut[];
 }
+
+/** A notice the count rule joined to an earlier one (GET /api/admin/events/review). */
+export interface EventReviewItem {
+  notice_id: string;
+  state: string;
+  employer: string;
+  city: string | null;
+  notice_date: string | null;
+  layoff_count: number | null;
+  counted_layoffs: number | null;
+  restated: number;
+  anchor: { notice_id: string; notice_date: string | null; layoff_count: number | null };
+  // An earlier join/confirm that no longer matches (target gone, or regrouped).
+  stale_action: "join" | "confirm" | null;
+}
+
+export type EventOverrideAction = "split" | "join" | "confirm";
