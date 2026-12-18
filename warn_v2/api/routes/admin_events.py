@@ -13,7 +13,8 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import and_, func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, aliased
 
 from warn_v2.api.deps import get_db, require_admin
@@ -32,7 +33,7 @@ class ReviewSide(BaseModel):
 
 
 class ReviewItem(BaseModel):
-    """A notice the count rule joined to an earlier one, not yet reviewed."""
+    """A count-rule join not yet reviewed, or a decision that no longer applies."""
 
     notice_id: str
     state: str
@@ -41,9 +42,13 @@ class ReviewItem(BaseModel):
     notice_date: date | None
     layoff_count: int | None
     counted_layoffs: int | None
-    # Workers this join takes out of totals: layoff_count - counted_layoffs.
+    # Workers this grouping takes out of totals: layoff_count - counted_layoffs.
     restated: int
+    # The first notice of the event it is in now (itself if it stands alone).
     anchor: ReviewSide
+    # Set when an earlier join/confirm no longer matches: its target is gone or
+    # superseded, or the notice was regrouped into another event.
+    stale_action: Literal["join", "confirm"] | None = None
 
 
 class OverrideRequest(BaseModel):
@@ -59,23 +64,36 @@ def review_queue(
     _: User = Depends(require_admin),
     db: Session = Depends(get_db),
 ) -> list[ReviewItem]:
-    """Count-rule joins without a decision, the most workers removed first.
-
-    Amendments are left out: the state itself says they restate a notice.
+    """Count-rule joins without a decision, plus stale decisions; the most
+    workers removed first. Amendments are left out: the state itself says
+    they restate a notice.
     """
     anchor = aliased(Notice)
+    target = aliased(Notice)
     restated = Notice.layoff_count - Notice.counted_layoffs
-    stmt = (
-        select(Notice, Location.city, anchor)
-        .join(anchor, anchor.notice_id == Notice.event_id)
+    base = (
+        select(Notice, Location.city, anchor, NoticeEventOverride.action)
+        .join(anchor, anchor.notice_id == func.coalesce(Notice.event_id, Notice.notice_id))
         .outerjoin(Location, Location.id == Notice.location_id)
         .outerjoin(NoticeEventOverride, NoticeEventOverride.notice_id == Notice.notice_id)
-        .where(
-            Notice.event_id != Notice.notice_id,
-            Notice.is_superseded.is_(False),
-            Notice.is_amendment.is_(False),
-            NoticeEventOverride.notice_id.is_(None),
-        )
+        .outerjoin(target, target.notice_id == NoticeEventOverride.target_notice_id)
+        .where(Notice.is_superseded.is_(False))
+    )
+    unreviewed = and_(
+        NoticeEventOverride.notice_id.is_(None),
+        Notice.event_id != Notice.notice_id,
+        Notice.is_amendment.is_(False),
+    )
+    stale = and_(
+        NoticeEventOverride.action.in_(["join", "confirm"]),
+        or_(
+            target.notice_id.is_(None),
+            target.is_superseded.is_(True),
+            Notice.event_id.is_distinct_from(target.event_id),
+        ),
+    )
+    stmt = (
+        base.where(or_(unreviewed, stale))
         .order_by(restated.desc().nullslast(), Notice.notice_id)
         .limit(limit)
     )
@@ -89,8 +107,9 @@ def review_queue(
             restated=(n.layoff_count or 0) - (n.counted_layoffs or 0),
             anchor=ReviewSide(notice_id=a.notice_id, notice_date=a.notice_date,
                               layoff_count=a.layoff_count),
+            stale_action=action,
         )
-        for n, city, a in db.execute(stmt)
+        for n, city, a, action in db.execute(stmt)
     ]
 
 
@@ -129,6 +148,12 @@ def set_override(
         target_id = target.notice_id
     elif body.target_notice_id:
         raise HTTPException(status_code=400, detail=f"{body.action} takes no target")
+    elif body.action == "confirm":
+        # Record what was confirmed: the event the notice is in now. If a later
+        # regroup moves it, the queue shows the confirmation as stale.
+        if not notice.event_id or notice.event_id == notice.notice_id:
+            raise HTTPException(status_code=400, detail="Only a grouped notice can be confirmed")
+        target_id = notice.event_id
 
     row = db.get(NoticeEventOverride, notice_id)
     if row is None:
@@ -139,7 +164,12 @@ def set_override(
     row.decided_by = admin.id
     row.decided_at = datetime.now(UTC)
     row.note = body.note
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        # Two decisions for one notice at once (double click, two admins).
+        db.rollback()
+        raise HTTPException(status_code=409, detail="Decided concurrently; reload") from None
     assign_events(db, [notice.state])
     db.commit()
     return notice_event(db, notice)

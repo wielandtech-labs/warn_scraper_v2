@@ -30,10 +30,14 @@ def upgrade() -> None:
     sa.Column('note', sa.Text(), nullable=True),
     sa.ForeignKeyConstraint(['decided_by'], ['users.id'], ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['notice_id'], ['notices.notice_id'], ondelete='CASCADE'),
-    sa.ForeignKeyConstraint(['target_notice_id'], ['notices.notice_id'], ondelete='CASCADE'),
+    sa.ForeignKeyConstraint(['target_notice_id'], ['notices.notice_id'], ondelete='SET NULL'),
     sa.PrimaryKeyConstraint('notice_id')
     )
+    op.create_index(op.f('ix_notice_event_overrides_target_notice_id'),
+                    'notice_event_overrides', ['target_notice_id'], unique=False)
 
 
 def downgrade() -> None:
+    op.drop_index(op.f('ix_notice_event_overrides_target_notice_id'),
+                  table_name='notice_event_overrides')
     op.drop_table('notice_event_overrides')

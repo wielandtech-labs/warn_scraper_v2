@@ -20,16 +20,22 @@ same company at the same location (``location_id``, city level):
 - the source marks it as an amendment (``is_amendment``), or both counts are
   at least ``MIN_COUNT`` and within ``COUNT_TOLERANCE`` of the event's largest.
 
-Notices without a date or a location, and IL supplemental filings (which add
-new workers by definition), always stand alone. A company is its canonical
-company (after consolidation), so name variants group together.
+Notices without a date never join. The rules leave notices without a
+location, and IL supplemental filings (which add new workers by definition),
+alone. A company is its canonical company (after consolidation), so name
+variants group together.
+
+Admin overrides (``NoticeEventOverride``, /admin/events) win over the rules:
+``split`` keeps a notice out of earlier events, ``join`` puts it in a given
+earlier notice's event (any dated notice, located or not), ``confirm`` only
+marks a rule join as reviewed. A join from another site counts once but does
+not move what later notices at the event's own site match against.
 
 Tuned on all ~97k notices (2026-12): the 180-day gap keeps rolling closures
 together (Stryker's letters come 1-5 months apart) while joins at 180-400 days
 were mostly real later waves at large employers (Genentech, FCA Toledo,
 Credit Suisse). A sample of joins within 180 days read as ~80% restatements;
-the rest are same-size repeat layoffs, an accepted cost of a rule with no
-per-notice review.
+the rest are same-size repeat layoffs, which the admin review queue splits.
 """
 from __future__ import annotations
 
@@ -74,9 +80,15 @@ class Assignment:
 @dataclass(slots=True)
 class _Event:
     event_id: str
+    # (company, facility) bucket the rules match it in; None if they can't.
+    key: tuple | None
     first_date: date
+    # What the rules match against: the latest date and largest count of the
+    # notices that share the event's bucket.
     last_date: date
     max_count: int | None
+    # Largest count of any member (admin joins included), for counted_layoffs.
+    counted_max: int | None
 
 
 def _restates(count: int | None, event_max: int | None) -> bool:
@@ -109,7 +121,8 @@ def group_events(notices: Iterable[EventInput]) -> dict[str, Assignment]:
         # The rules see only located, non-supplemental notices; an admin join
         # reaches any dated one.
         by_rule = n.facility_key is not None and not n.is_supplemental
-        bucket = events[(n.company_key, n.facility_key)] if by_rule else []
+        key = (n.company_key, n.facility_key) if by_rule else None
+        bucket = events[key] if key is not None else []
         match = event_of.get(n.join_to) if n.join_to else None
         if match is None and by_rule and not n.split:
             # Newest event first: a restatement continues the latest matching run.
@@ -120,21 +133,26 @@ def group_events(notices: Iterable[EventInput]) -> dict[str, Assignment]:
                     match = ev
                     break
         if match is None:
-            ev = _Event(n.notice_id, day, day, n.layoff_count)
-            if by_rule:
+            ev = _Event(n.notice_id, key, day, day, n.layoff_count, n.layoff_count)
+            if key is not None:
                 bucket.append(ev)
             event_of[n.notice_id] = ev
             standalone(n)
             continue
         if n.layoff_count is None:
             counted = None
-        elif match.max_count is None:
+        elif match.counted_max is None:
             counted = n.layoff_count
         else:
-            counted = max(0, n.layoff_count - match.max_count)
+            counted = max(0, n.layoff_count - match.counted_max)
         if n.layoff_count is not None:
-            match.max_count = max(match.max_count or 0, n.layoff_count)
-        match.last_date = max(match.last_date, day)
+            match.counted_max = max(match.counted_max or 0, n.layoff_count)
+            # An admin join from another site (or no site) counts once but
+            # doesn't move what later notices at the event's own site match.
+            if key is not None and key == match.key:
+                match.max_count = max(match.max_count or 0, n.layoff_count)
+        if key is not None and key == match.key:
+            match.last_date = max(match.last_date, day)
         event_of[n.notice_id] = match
         out[n.notice_id] = Assignment(match.event_id, counted)
     return out

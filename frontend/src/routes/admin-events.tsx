@@ -12,6 +12,8 @@ import { fmtDate, fmtNum } from "../lib/format";
 // (warn_v2.pipeline.events). Confirm a restatement, or split a real repeat
 // layoff back out. Force-join covers restatements the rules missed. Every
 // decision is an override the nightly regroup re-applies.
+const PAGE = 100;
+
 export function AdminEventsPage() {
   useDocumentTitle("Review layoff grouping — WARN Index");
   const auth = useAuth();
@@ -22,9 +24,12 @@ export function AdminEventsPage() {
   const [joinTarget, setJoinTarget] = useState("");
 
   const isAdmin = auth.data?.role === "admin";
+  // Filter only on a whole state code; one letter is still being typed.
+  const stateFilter = state.length === 2 ? state : undefined;
   const queue = useQuery({
-    queryKey: ["admin", "events", "review", state],
-    queryFn: () => api.adminEventReview({ state: state || undefined, limit: 100 }),
+    queryKey: ["admin", "events", "review", stateFilter],
+    // One past the page, to tell "100" from "more than 100".
+    queryFn: () => api.adminEventReview({ state: stateFilter, limit: PAGE + 1 }),
     enabled: isAdmin,
   });
 
@@ -43,8 +48,12 @@ export function AdminEventsPage() {
         setJoinNotice("");
         setJoinTarget("");
       }
-      // Totals change everywhere a regrouped state appears.
-      await queryClient.invalidateQueries();
+      // The queue, and every notice page and total of the regrouped state.
+      await Promise.all(
+        ["admin", "notice", "notices", "stats", "company"].map((k) =>
+          queryClient.invalidateQueries({ queryKey: [k] }),
+        ),
+      );
     },
     onError: (e) => setMessage(`Failed: ${(e as Error).message}`),
   });
@@ -54,7 +63,8 @@ export function AdminEventsPage() {
     return <div className="card text-red-600 dark:text-red-400">Admin access required.</div>;
   }
 
-  const items = queue.data ?? [];
+  const items = (queue.data ?? []).slice(0, PAGE);
+  const more = (queue.data?.length ?? 0) > PAGE;
 
   return (
     <div className="space-y-4">
@@ -81,10 +91,15 @@ export function AdminEventsPage() {
           />
           {queue.data && (
             <span className="text-sm text-slate-500 dark:text-slate-400">
-              {items.length === 100 ? "100+" : items.length} to review
+              {more ? `${PAGE}+` : items.length} to review
             </span>
           )}
         </div>
+        {queue.isError && (
+          <div className="text-sm text-red-600 dark:text-red-400">
+            Could not load the queue: {(queue.error as Error).message}
+          </div>
+        )}
         {message && <div className="text-sm text-slate-700 dark:text-slate-300">{message}</div>}
       </div>
 
@@ -104,6 +119,11 @@ export function AdminEventsPage() {
               <tr key={r.notice_id} className="border-t align-top dark:border-slate-800">
                 <td className="px-3 py-2">
                   <div className="font-medium">{r.employer}</div>
+                  {r.stale_action && (
+                    <div className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                      Earlier {r.stale_action} no longer applies
+                    </div>
+                  )}
                   <div className="text-xs text-slate-500 dark:text-slate-400">
                     {[r.city, r.state].filter(Boolean).join(", ")}
                   </div>

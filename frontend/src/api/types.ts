@@ -554,6 +554,8 @@ export interface EventReviewItem {
   counted_layoffs: number | null;
   restated: number;
   anchor: { notice_id: string; notice_date: string | null; layoff_count: number | null };
+  // An earlier join/confirm that no longer matches (target gone, or regrouped).
+  stale_action: "join" | "confirm" | null;
 }
 
 export type EventOverrideAction = "split" | "join" | "confirm";

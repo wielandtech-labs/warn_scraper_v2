@@ -176,3 +176,45 @@ def test_join_and_its_validation(db, api_client, lakeland):
     event = put("c", action="join", target_notice_id="b").json()
     assert event["event_id"] == "a" and event["notice_count"] == 4
     assert _total(db) == 520
+
+
+def test_a_join_from_another_site_does_not_move_what_the_site_matches():
+    # Admin joins a 900-worker no-location notice to a; a later 800 at a's
+    # site must not restate that 900 (800 vs 500 is a new layoff).
+    got = _shape(group_events([
+        _n("a", 0, 500), _n("x", 100, 900, facility=None, join_to="a"), _n("z", 150, 800),
+    ]))
+    assert got == {"a": ("a", 500), "x": ("a", 400), "z": ("z", 800)}
+
+
+def test_confirm_records_the_event_and_resurfaces_when_regrouped(db, api_client, lakeland):
+    _login_as(db, api_client, "admin")
+    assert api_client.put("/api/admin/events/a/override",
+                          json={"action": "confirm"}).status_code == 400  # not grouped
+    api_client.put("/api/admin/events/b/override", json={"action": "confirm"})
+    assert db.get(NoticeEventOverride, "b").target_notice_id == "a"
+    assert [r["notice_id"] for r in api_client.get("/api/admin/events/review").json()] == ["c"]
+
+    # The anchor is superseded; b is regrouped onto nothing (stands alone or
+    # anchors c). The confirmation no longer describes b: it comes back.
+    db.get(Notice, "a").is_superseded = True
+    db.flush()
+    assign_events(db)
+    db.commit()
+    queue = {r["notice_id"]: r for r in api_client.get("/api/admin/events/review").json()}
+    assert queue["b"]["stale_action"] == "confirm"
+
+
+def test_a_join_whose_target_goes_away_resurfaces(db, api_client, lakeland):
+    _login_as(db, api_client, "admin")
+    api_client.put("/api/admin/events/c/override", json={"action": "split"})
+    api_client.put("/api/admin/events/c/override", json={"action": "join", "target_notice_id": "b"})
+    assert "c" not in [r["notice_id"] for r in api_client.get("/api/admin/events/review").json()]
+
+    db.delete(db.get(Notice, "b"))  # e.g. purge-impossible-dates
+    db.flush()
+    assert db.get(NoticeEventOverride, "c") is not None  # the decision is kept
+    assign_events(db)
+    db.commit()
+    queue = {r["notice_id"]: r for r in api_client.get("/api/admin/events/review").json()}
+    assert queue["c"]["stale_action"] == "join"
