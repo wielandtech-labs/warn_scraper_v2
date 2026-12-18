@@ -194,3 +194,20 @@ def assign_events(session: Session, states: Iterable[str] | None = None) -> dict
         session.flush()
     stats["updated"] = len(updates)
     return stats
+
+
+def restated_by_state(session: Session, state: str | None = None) -> dict[str, int]:
+    """Workers on live notices that grouping counts once instead of again.
+
+    Per row, layoff_count - counted_layoffs, so a notice not regrouped yet
+    (either NULL) adds nothing. Shared by `warn-v2 group-events` and the
+    warn_workers_restated gauge.
+    """
+    stmt = (
+        select(Notice.state, func.sum(Notice.layoff_count - Notice.counted_layoffs))
+        .where(Notice.is_superseded.is_(False))
+        .group_by(Notice.state)
+    )
+    if state:
+        stmt = stmt.where(Notice.state == state.upper())
+    return {st: int(total or 0) for st, total in session.execute(stmt)}
