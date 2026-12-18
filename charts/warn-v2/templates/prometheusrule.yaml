@@ -115,13 +115,17 @@ spec:
         # parser began duplicating (or lost) filings, a source re-keyed its
         # notices, or grouping changed. Both thresholds, so small states'
         # ordinary restatements and big states' normal growth don't page.
-        # Needs a day of history, so a new deploy can't fire it.
+        # max by (state): the gauge carries the API pod's labels, and every
+        # deploy starts a new series; without it the day-old side never
+        # matches after a rollout. It resolves itself once the new level is a
+        # day old, so act on it the day it fires.
         - alert: WarnRestatedJump
           expr: >-
-            abs(warn_workers_restated - warn_workers_restated offset 1d) > 2000
-            and
-            abs(warn_workers_restated - warn_workers_restated offset 1d)
-              > 0.5 * warn_workers_restated offset 1d
+            abs(
+              max by (state) (warn_workers_restated)
+              - max by (state) (warn_workers_restated offset 1d)
+            ) > 2000
+            > 0.5 * max by (state) (warn_workers_restated offset 1d)
           for: 1h
           labels:
             severity: warning

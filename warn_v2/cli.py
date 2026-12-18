@@ -150,27 +150,15 @@ def group_events_cmd(state: str | None, dry_run: bool) -> None:
     Deterministic (warn_v2.pipeline.events). Scrapes run it automatically;
     use this after a manual data fix or to preview the effect.
     """
-    from sqlalchemy import func, select
-
-    from warn_v2.db.models import Notice
     from warn_v2.db.session import session_scope
-    from warn_v2.pipeline.events import assign_events
+    from warn_v2.pipeline.events import assign_events, restated_by_state
 
     with session_scope() as session:
         stats = assign_events(session, [state] if state else None)
-        live = Notice.is_superseded.is_(False)
-        stmt = select(
-            Notice.state,
-            func.coalesce(func.sum(Notice.counted_layoffs), 0),
-            func.coalesce(func.sum(Notice.counted_layoffs), 0),
-        ).where(live).group_by(Notice.state)
-        if state:
-            stmt = stmt.where(Notice.state == state.upper())
-        for st, raw, counted in sorted(session.execute(stmt), key=lambda r: r[1] - r[2],
-                                       reverse=True):
-            if raw != counted:
-                click.echo(f"{st}: {raw - counted:,} restated workers counted once "
-                           f"({raw:,} -> {counted:,})")
+        restated = restated_by_state(session, state)
+        for st, workers in sorted(restated.items(), key=lambda kv: kv[1], reverse=True):
+            if workers:
+                click.echo(f"{st}: {workers:,} restated workers counted once")
         click.echo(
             f"{stats['joined']} of {stats['notices']} notices grouped, "
             f"{stats['updated']} updated{' (dry run)' if dry_run else ''}"

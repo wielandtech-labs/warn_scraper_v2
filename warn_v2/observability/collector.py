@@ -49,6 +49,7 @@ class WarnCollector(Collector):
             Subscription,
         )
         from warn_v2.db.session import get_session_factory
+        from warn_v2.pipeline.events import restated_by_state
 
         with get_session_factory()() as s:
             # ------------------------------------------------------------------
@@ -110,24 +111,14 @@ class WarnCollector(Collector):
             # instead of again: listed minus counted, live notices only. A
             # sudden move means a parser started re-emitting (or stopped
             # emitting) restatements, or grouping changed: WarnRestatedJump.
-            rows = s.execute(
-                select(
-                    Notice.state,
-                    func.coalesce(
-                        func.sum(Notice.layoff_count) - func.sum(Notice.counted_layoffs), 0
-                    ),
-                )
-                .where(Notice.is_superseded.is_(False))
-                .group_by(Notice.state)
-            ).all()
             g = GaugeMetricFamily(
                 "warn_workers_restated",
                 "Workers listed on live notices that restate an earlier notice's layoff "
                 "and so are counted once (sum of layoff_count - counted_layoffs), by state.",
                 labels=["state"],
             )
-            for state, total in rows:
-                g.add_metric([state], float(total or 0))
+            for state, total in restated_by_state(s).items():
+                g.add_metric([state], float(total))
             yield g
 
             # ------------------------------------------------------------------

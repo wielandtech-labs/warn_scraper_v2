@@ -279,7 +279,11 @@ def test_restated_workers_gauge_counts_live_restatements(
         s.flush()
         later = s.get(Notice, "fl-2")
         later.event_id, later.counted_layoffs = "fl-1", 30  # restates fl-1
-        s.get(Notice, "fl-old").is_superseded = True  # out of every total
+        old = s.get(Notice, "fl-old")
+        old.is_superseded, old.counted_layoffs = True, 0  # out of every total
+        s.add(Notice(notice_id="tx-2", state="TX", employer="X", layoff_count=900))
+        s.flush()
+        s.get(Notice, "tx-2").counted_layoffs = None  # not regrouped yet: adds nothing
         s.commit()
 
     assert _samples("warn_workers_restated") == {"FL": 500, "TX": 0}
