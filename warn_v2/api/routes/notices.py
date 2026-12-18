@@ -132,12 +132,8 @@ def get_notice(
     return view.notice.model_validate(notice)
 
 
-@router.get("/{notice_id}/event", response_model=NoticeEventOut)
-def get_notice_event(notice_id: str, db: Session = Depends(get_db)) -> NoticeEventOut:
+def notice_event(db: Session, notice: Notice) -> NoticeEventOut:
     """Every non-superseded filing in this notice's event, oldest first."""
-    notice = db.get(Notice, notice_id)
-    if notice is None:
-        raise HTTPException(status_code=404, detail="Notice not found")
     event_id = notice.event_id or notice.notice_id
     members = list(db.scalars(
         select(Notice)
@@ -157,6 +153,15 @@ def get_notice_event(notice_id: str, db: Session = Depends(get_db)) -> NoticeEve
         last_notice=max(dates, default=None),
         notices=[EventNoticeOut.model_validate(m) for m in members],
     )
+
+
+@router.get("/{notice_id}/event", response_model=NoticeEventOut)
+def get_notice_event(notice_id: str, db: Session = Depends(get_db)) -> NoticeEventOut:
+    """Every non-superseded filing in this notice's event, oldest first."""
+    notice = db.get(Notice, notice_id)
+    if notice is None:
+        raise HTTPException(status_code=404, detail="Notice not found")
+    return notice_event(db, notice)
 
 
 @router.get("/{notice_id}/pdf")

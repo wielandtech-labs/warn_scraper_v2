@@ -75,7 +75,12 @@ export function AdminCompaniesPage() {
   return (
     <div className="space-y-4">
       <div className="card space-y-3">
-        <h1 className="text-2xl font-semibold">Merge companies</h1>
+        <div className="flex items-baseline justify-between gap-3">
+          <h1 className="text-2xl font-semibold">Merge companies</h1>
+          <Link to="/admin/events" className="text-sm text-sky-700 hover:underline dark:text-sky-400">
+            Review layoff grouping →
+          </Link>
+        </div>
         <p className="text-sm text-slate-600 dark:text-slate-400">
           Search, tick the rows that are the same company, pick the row whose name should
           label the group, then merge. Ticks and the label row survive a new search, so

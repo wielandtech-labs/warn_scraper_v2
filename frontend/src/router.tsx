@@ -442,6 +442,12 @@ const adminCompaniesRoute = createRoute({
   ),
 });
 
+const adminEventsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/admin/events",
+  component: lazyRouteComponent(() => import("./routes/admin-events"), "AdminEventsPage"),
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   noticesRoute,
@@ -474,6 +480,7 @@ const routeTree = rootRoute.addChildren([
   accountRoute,
   alertsRoute,
   adminCompaniesRoute,
+  adminEventsRoute,
 ]);
 
 export const router = createRouter({

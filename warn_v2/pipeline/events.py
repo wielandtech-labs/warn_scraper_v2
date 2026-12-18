@@ -41,7 +41,7 @@ from datetime import date
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from warn_v2.db.models import Company, Notice
+from warn_v2.db.models import Company, Notice, NoticeEventOverride
 
 # Published: the dataset card reads these, and frontend/src/routes/content/
 # methodology.tsx ("One layoff, many filings") states them. Update the page too.
@@ -59,6 +59,10 @@ class EventInput:
     layoff_count: int | None
     is_amendment: bool = False
     is_supplemental: bool = False
+    # Admin overrides (NoticeEventOverride): never join an earlier event /
+    # join this notice's event regardless of the rules.
+    split: bool = False
+    join_to: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,30 +90,40 @@ def group_events(notices: Iterable[EventInput]) -> dict[str, Assignment]:
     """Assign every notice to an event. Pure: same input, same output."""
     out: dict[str, Assignment] = {}
     events: dict[tuple, list[_Event]] = defaultdict(list)
+    # Every dated notice's event, for admin joins. A join target must sort
+    # before the notice (date, then id), so joins can never form a cycle.
+    event_of: dict[str, _Event] = {}
 
     def standalone(n: EventInput) -> None:
         out[n.notice_id] = Assignment(n.notice_id, n.layoff_count)
 
     dated: list[tuple[date, EventInput]] = []
     for n in notices:
-        if n.notice_date is None or n.facility_key is None or n.is_supplemental:
+        if n.notice_date is None:
             standalone(n)
         else:
             dated.append((n.notice_date, n))
     dated.sort(key=lambda dn: (dn[0], dn[1].notice_id))
 
     for day, n in dated:
-        bucket = events[(n.company_key, n.facility_key)]
-        match = None
-        # Newest event first: a restatement continues the latest matching run.
-        for ev in sorted(bucket, key=lambda e: (e.last_date, e.event_id), reverse=True):
-            if not (ev.first_date < day and (day - ev.last_date).days <= MAX_GAP_DAYS):
-                continue
-            if n.is_amendment or _restates(n.layoff_count, ev.max_count):
-                match = ev
-                break
+        # The rules see only located, non-supplemental notices; an admin join
+        # reaches any dated one.
+        by_rule = n.facility_key is not None and not n.is_supplemental
+        bucket = events[(n.company_key, n.facility_key)] if by_rule else []
+        match = event_of.get(n.join_to) if n.join_to else None
+        if match is None and by_rule and not n.split:
+            # Newest event first: a restatement continues the latest matching run.
+            for ev in sorted(bucket, key=lambda e: (e.last_date, e.event_id), reverse=True):
+                if not (ev.first_date < day and (day - ev.last_date).days <= MAX_GAP_DAYS):
+                    continue
+                if n.is_amendment or _restates(n.layoff_count, ev.max_count):
+                    match = ev
+                    break
         if match is None:
-            bucket.append(_Event(n.notice_id, day, day, n.layoff_count))
+            ev = _Event(n.notice_id, day, day, n.layoff_count)
+            if by_rule:
+                bucket.append(ev)
+            event_of[n.notice_id] = ev
             standalone(n)
             continue
         if n.layoff_count is None:
@@ -120,7 +134,8 @@ def group_events(notices: Iterable[EventInput]) -> dict[str, Assignment]:
             counted = max(0, n.layoff_count - match.max_count)
         if n.layoff_count is not None:
             match.max_count = max(match.max_count or 0, n.layoff_count)
-        match.last_date = day
+        match.last_date = max(match.last_date, day)
+        event_of[n.notice_id] = match
         out[n.notice_id] = Assignment(match.event_id, counted)
     return out
 
@@ -153,11 +168,28 @@ def assign_events(session: Session, states: Iterable[str] | None = None) -> dict
     for row in session.execute(stmt):
         by_state[row.state].append(row)
 
+    ovr_stmt = select(
+        NoticeEventOverride.notice_id, NoticeEventOverride.action,
+        NoticeEventOverride.target_notice_id,
+    )
+    if states is not None:
+        ovr_stmt = ovr_stmt.join(Notice, Notice.notice_id == NoticeEventOverride.notice_id).where(
+            Notice.state.in_([s.upper() for s in states])
+        )
+    overrides = {nid: (action, target) for nid, action, target in session.execute(ovr_stmt)}
+
     stats = {"notices": 0, "joined": 0, "updated": 0}
     updates: list[dict] = []
     for rows in by_state.values():
-        inputs = [
-            EventInput(
+        # Superseded notices are out of every event: never split, joined or
+        # joined to. A join target must be a live notice of the same state.
+        live = {r.notice_id for r in rows if not r.is_superseded}
+        inputs = []
+        for r in rows:
+            action, target = (None, None) if r.is_superseded else overrides.get(
+                r.notice_id, (None, None)
+            )
+            inputs.append(EventInput(
                 notice_id=r.notice_id,
                 # A notice without a company row falls back to its name.
                 company_key=r[2] if r[2] is not None else r.employer.strip().lower(),
@@ -166,9 +198,9 @@ def assign_events(session: Session, states: Iterable[str] | None = None) -> dict
                 layoff_count=r.layoff_count,
                 is_amendment=r.is_amendment,
                 is_supplemental=r.is_supplemental,
-            )
-            for r in rows
-        ]
+                split=action == "split",
+                join_to=target if action == "join" and target in live else None,
+            ))
         assigned = group_events(inputs)
         for r in rows:
             a = assigned[r.notice_id]
