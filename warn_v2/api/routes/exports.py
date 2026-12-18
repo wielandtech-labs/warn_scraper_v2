@@ -46,6 +46,7 @@ NOTICE_PUBLIC_COLS = [
     "city", "county", "zip", "lat", "lon", "source_url", "raw_notice_url",
     # Added later: last, so existing columns keep their positions.
     "effective_date_estimated", "is_supplemental", "notes",
+    "is_amendment", "event_id", "counted_layoffs",
 ]
 _NOTICE_ENRICHED_COLS = [
     "parent_company_name", "global_ultimate_name", "employee_count",
@@ -182,6 +183,10 @@ def notice_export_stmt() -> Select:
             Notice.effective_date, Notice.effective_date_estimated,
             Notice.layoff_count, Notice.closure_category,
             Notice.is_supplemental, Notice.notes,
+            # A notice not grouped yet is its own event.
+            Notice.is_amendment,
+            func.coalesce(Notice.event_id, Notice.notice_id).label("event_id"),
+            Notice.counted_layoffs,
             Company.name.label("company_name"),
             _trusted(Company.naics_code), _trusted(Company.naics_desc),
             Location.city, Location.county, Location.zip, Location.lat, Location.lon,

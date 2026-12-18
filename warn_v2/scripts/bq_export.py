@@ -85,6 +85,13 @@ SCHEMA_SPEC: list[tuple[str, str, str]] = [
      "True for a supplemental filing (IL) adding workers to an earlier notice; "
      "layoff_count is the added workers only."),
     ("notes", "STRING", "Free text the state published about the notice."),
+    ("is_amendment", "BOOLEAN",
+     "True when the state marks the notice as an update of an earlier notice (WV)."),
+    ("event_id", "STRING",
+     "Notices that restate one layoff share this id (the first notice's notice_id)."),
+    ("counted_layoffs", "INTEGER",
+     "Workers this notice adds to its event (often 0 for a restatement). Sum this, "
+     "not layoff_count, to count each layoff once."),
 ]
 
 SNAPSHOT_EXTRA = ("snapshot_date", "DATE", "UTC date of the daily export run.")
@@ -127,6 +134,9 @@ def fetch_export_rows(db: Session, exported_at: datetime | None = None) -> list[
             "effective_date_estimated": n.effective_date_estimated,
             "is_supplemental": n.is_supplemental,
             "notes": n.notes,
+            "is_amendment": n.is_amendment,
+            "event_id": n.event_id or n.notice_id,
+            "counted_layoffs": n.counted_layoffs,
             "layoff_count": n.layoff_count,
             "closure_type": n.closure_type,
             "closure_category": n.closure_category,

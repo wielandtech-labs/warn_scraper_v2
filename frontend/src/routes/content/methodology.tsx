@@ -39,6 +39,26 @@ export function MethodologyPage() {
         </li>
       </ul>
 
+      <h2 id="events">One layoff, many filings</h2>
+      <p>
+        Employers often file more than once for the same layoff: amendments,
+        extensions, and rolling closures that send a new letter every few months
+        restating the site's whole headcount. Adding those up would count the same
+        workers many times, so we group them into one event and{" "}
+        <strong>count each layoff's workers once</strong>. Every filing stays listed.
+      </p>
+      <p>
+        The grouping follows fixed rules, the same for every state. A notice joins an
+        earlier one when it is from the same employer at the same city, is filed no
+        more than 180 days after the event's latest notice, and either the state marks
+        it as an amendment or both list at least 25 workers within 15% of each other.
+        A later notice then adds only the workers above the event's largest count so
+        far, usually none. Most matches are restatements; a repeat layoff of the same
+        size at the same site can occasionally be grouped too, and we correct those
+        by hand when we find them. Downloads include <code>event_id</code> and{" "}
+        <code>counted_layoffs</code> so you can count the same way.
+      </p>
+
       <h2>Enrichment</h2>
       <p>
         Where possible we attach industry classification (NAICS/SIC), a website, and

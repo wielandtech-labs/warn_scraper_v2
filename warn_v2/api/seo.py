@@ -1221,6 +1221,12 @@ def _notice_body(n: Any, place: str) -> str:
         rows.append(("Address as filed", escape(n.address)))
     if n.layoff_count:
         rows.append(("Workers affected", f"{n.layoff_count:,}"))
+    if n.event_id and n.event_id != n.notice_id:
+        added = f"{n.counted_layoffs:,}" if n.counted_layoffs else "no"
+        rows.append(("Counted in totals", (
+            f"{added} additional workers: this filing restates an "
+            f"{_a(f'/notices/{n.event_id}', 'earlier notice')} for the same layoff"
+        )))
     if n.closure_type:
         rows.append(("Type", escape(n.closure_type.strip())))
     if n.notice_date:

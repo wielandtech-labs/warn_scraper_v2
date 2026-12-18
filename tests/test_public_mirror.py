@@ -54,6 +54,15 @@ def test_frame_is_public_columns_only(db):
     assert row["detail_url"] == "https://warnindex.com/notices/a1"
     assert row["lat"] == 30.267153
     assert pd.isna(df.set_index("notice_id").loc["b2", "layoff_count"])  # stays null, not 0
+    assert str(df["counted_layoffs"].dtype) == "Int64"
+    assert row["counted_layoffs"] == 300 and row["event_id"] == "a1"
+
+
+def test_card_tells_users_to_sum_counted_layoffs(db):
+    _seed(db)
+    card = mirror.render_card(mirror.fetch_frame(db), NOW)
+    assert "sum `counted_layoffs`, not `layoff_count`" in card
+    assert "| `event_id` |" in card and "| `counted_layoffs` |" in card
 
 
 def test_write_mirror_files_and_card(db, tmp_path):
@@ -99,9 +108,10 @@ def test_blank_implausible_values():
         "effective_date": [nd, date(2020, 8, 1), nd, date(2017, 1, 1), date(2030, 1, 1),
                            date(2025, 5, 30), date(2020, 1, 1), date(1, 1, 1)],
         "layoff_count": pd.array([-3, 81, 0, 5, 5, 5, 5, 5], dtype="Int64"),
+        "counted_layoffs": pd.array([-3, 81, 0, 5, 5, 5, 5, 5], dtype="Int64"),
     })
     out = mirror.blank_implausible(df).set_index("notice_id")
-    assert pd.isna(out.loc["neg", "layoff_count"])
+    assert pd.isna(out.loc["neg", "layoff_count"]) and pd.isna(out.loc["neg", "counted_layoffs"])
     assert out.loc["zero", "layoff_count"] == 0 and out.loc["ok", "layoff_count"] == 81
     assert out.loc["ok", "effective_date"] == date(2020, 8, 1)
     assert out.loc["early", "effective_date"] is None  # > 2 years before
