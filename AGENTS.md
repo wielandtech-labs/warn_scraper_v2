@@ -180,6 +180,13 @@ a company merge outside those paths leaves totals slightly stale until the next
 nightly `scrape-all`; setting `layoff_count` through the ORM copies it into
 `counted_layoffs` meanwhile, so a fix never under-counts.
 
+Admins correct the rules at `/admin/events` (API `/api/admin/events/...`): a
+`notice_event_overrides` row splits a notice out, joins it to an earlier
+notice's event, or confirms a rule join. `assign_events` applies them on every
+regroup. A join or confirm that no longer matches (its target superseded or
+deleted, or the notice regrouped elsewhere) shows up in the review queue as
+stale instead of failing silently.
+
 ---
 
 ## PDF streaming endpoint
