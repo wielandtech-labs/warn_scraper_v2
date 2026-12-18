@@ -107,7 +107,8 @@ def review_queue(
             restated=(n.layoff_count or 0) - (n.counted_layoffs or 0),
             anchor=ReviewSide(notice_id=a.notice_id, notice_date=a.notice_date,
                               layoff_count=a.layoff_count),
-            stale_action=action,
+            # Only join/confirm rows reach here with an override (split never does).
+            stale_action="join" if action == "join" else "confirm" if action else None,
         )
         for n, city, a, action in db.execute(stmt)
     ]
