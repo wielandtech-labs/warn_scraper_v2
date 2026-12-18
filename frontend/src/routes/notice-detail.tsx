@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "@tanstack/react-router";
 
 import { api, ApiError } from "../api/client";
-import type { NoticeOut } from "../api/types";
+import type { NoticeEventOut, NoticeOut } from "../api/types";
 import { ClosureBadge, SupplementalBadge } from "../components/ClosureBadge";
 import { CompanyLogo } from "../components/CompanyLogo";
 import { EmbedButton } from "../components/EmbedDialog";
@@ -53,6 +53,14 @@ export function NoticeDetail() {
     queryKey: ["company", companyId, "notices", OTHER_FILINGS + 1],
     queryFn: () => api.listCompanyNotices(companyId!, { limit: OTHER_FILINGS + 1 }),
     enabled: companyId != null,
+  });
+  // The other filings for the same layoff (warn_v2.pipeline.events). Only a
+  // grouped notice's event_id differs from its own id, but the first notice
+  // of an event doesn't know it has followers, so always ask once.
+  const event = useQuery({
+    queryKey: ["notice", noticeId, "event"],
+    queryFn: () => api.getNoticeEvent(noticeId),
+    enabled: query.data != null,
   });
   const [showPdf, setShowPdf] = useState(false);
 
@@ -154,7 +162,16 @@ export function NoticeDetail() {
       />
 
       <Figures>
-        <Figure label="Workers affected" value={fmtNum(n.layoff_count)} accent />
+        <Figure
+          label="Workers affected"
+          value={fmtNum(n.layoff_count)}
+          accent
+          note={
+            n.layoff_count != null && n.counted_layoffs != null && n.counted_layoffs < n.layoff_count
+              ? `${fmtNum(n.counted_layoffs)} new in totals`
+              : undefined
+          }
+        />
         <Figure label="Filed" value={fmtDate(n.notice_date)} note={fmtRelativeDays(n.notice_date) ?? undefined} />
         <Figure
           label="Effective"
@@ -180,6 +197,10 @@ export function NoticeDetail() {
           {/* Only fetch the mix when a NAICS code exists (~16% of notices);
               the component also renders nothing when OEWS has no pattern. */}
           {n.company?.naics_code && <OccupationMix noticeId={n.notice_id} />}
+
+          {event.data && event.data.notice_count > 1 && (
+            <EventFilings event={event.data} current={n.notice_id} />
+          )}
 
           {/* The state's own words about the notice, rendered as plain text. */}
           {n.notes && (
@@ -329,6 +350,75 @@ export function NoticeDetail() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** The filings that restate one layoff. Their workers are counted once in
+ *  every total; each row shows what it adds. */
+function EventFilings({ event, current }: { event: NoticeEventOut; current: string }) {
+  return (
+    <section className="card p-0">
+      <div className="px-5 pb-2 pt-5">
+        <h2 className="text-lg font-semibold">
+          One layoff, {fmtNum(event.notice_count)} filings
+        </h2>
+        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+          These notices describe the same layoff at this site
+          {event.first_notice && event.last_notice
+            ? ` (${fmtDate(event.first_notice)} to ${fmtDate(event.last_notice)})`
+            : ""}
+          : amendments, extensions, or letters that restate the total. WARN Index
+          counts its workers once: {fmtNum(event.counted_layoffs)} in all.{" "}
+          <Link
+            to="/methodology"
+            hash="events"
+            className="font-medium text-sky-700 hover:underline dark:text-sky-400"
+          >
+            How we group filings
+          </Link>
+        </p>
+      </div>
+      <table className="w-full text-sm">
+        <thead className="text-left text-xs uppercase text-slate-500 dark:text-slate-400">
+          <tr>
+            <th className="px-5 py-2 font-medium">Filed</th>
+            <th className="px-2 py-2 text-right font-medium">Workers listed</th>
+            <th className="px-5 py-2 text-right font-medium">Added to totals</th>
+          </tr>
+        </thead>
+        <tbody>
+          {event.notices.map((e) => (
+            <tr
+              key={e.notice_id}
+              className={
+                e.notice_id === current
+                  ? "border-t bg-sky-50 dark:border-slate-800 dark:bg-sky-950/40"
+                  : "border-t dark:border-slate-800"
+              }
+            >
+              <td className="px-5 py-2">
+                {e.notice_id === current ? (
+                  <span className="font-medium">{fmtDate(e.notice_date)} (this notice)</span>
+                ) : (
+                  <Link
+                    to="/notices/$noticeId"
+                    params={{ noticeId: e.notice_id }}
+                    className="text-sky-700 hover:underline dark:text-sky-400"
+                  >
+                    {fmtDate(e.notice_date)}
+                  </Link>
+                )}
+                {e.is_amendment && (
+                  <span className="ml-2 text-xs text-slate-500 dark:text-slate-400">amendment</span>
+                )}
+              </td>
+              <td className="px-2 py-2 text-right tabular-nums">{fmtNum(e.layoff_count)}</td>
+              <td className="px-5 py-2 text-right tabular-nums">{fmtNum(e.counted_layoffs)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
 

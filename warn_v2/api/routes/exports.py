@@ -47,6 +47,11 @@ NOTICE_PUBLIC_COLS = [
     # Added later: last, so existing columns keep their positions.
     "effective_date_estimated", "is_supplemental", "notes",
 ]
+# Event grouping (warn_v2.pipeline.events). Public, but added after the paid
+# tiers' columns existed: they go after those too, so no column a paid script
+# reads by position moves.
+_NOTICE_EVENT_COLS = ["is_amendment", "event_id", "counted_layoffs"]
+NOTICE_PUBLIC_COLS = [*NOTICE_PUBLIC_COLS, *_NOTICE_EVENT_COLS]
 _NOTICE_ENRICHED_COLS = [
     "parent_company_name", "global_ultimate_name", "employee_count",
 ]
@@ -151,11 +156,12 @@ def export_notices(
         after=after, before=before, geocoded_only=geocoded_only,
         location_joined=True, company_joined=True,
     )
-    columns = list(NOTICE_PUBLIC_COLS)
+    columns = [c for c in NOTICE_PUBLIC_COLS if c not in _NOTICE_EVENT_COLS]
     if access.enriched:
         columns += _NOTICE_ENRICHED_COLS
     if access.enterprise:
         columns += _NOTICE_ENTERPRISE_COLS
+    columns += _NOTICE_EVENT_COLS
     return _respond(
         format, columns, _stream_rows(db, stmt.limit(access.cap)), "warn-notices"
     )
@@ -182,6 +188,10 @@ def notice_export_stmt() -> Select:
             Notice.effective_date, Notice.effective_date_estimated,
             Notice.layoff_count, Notice.closure_category,
             Notice.is_supplemental, Notice.notes,
+            # A notice not grouped yet is its own event.
+            Notice.is_amendment,
+            func.coalesce(Notice.event_id, Notice.notice_id).label("event_id"),
+            Notice.counted_layoffs,
             Company.name.label("company_name"),
             _trusted(Company.naics_code), _trusted(Company.naics_desc),
             Location.city, Location.county, Location.zip, Location.lat, Location.lon,

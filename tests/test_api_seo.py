@@ -861,3 +861,30 @@ def test_related_scope_and_company_ranking_are_cached_between_requests(api_clien
     clear_ranking_cache()
     assert sorted(nearby(111)) == ["Late Arrival", "Neighbour One"]
     assert 'href="/companies/113"' in listed()
+
+
+def test_notice_page_says_a_restatement_is_counted_once(db):
+    first = _notice(db, state="FL", employer="Stryker", layoff_count=500,
+                    notice_date=date(2025, 1, 10))
+    later = _notice(db, state="FL", employer="Stryker", layoff_count=530,
+                    notice_date=date(2025, 3, 1))
+    later.event_id, later.counted_layoffs = first.notice_id, 30
+    db.commit()
+
+    body = _root(render_index(_BASE_HTML, page_meta_for_path(f"/notices/{later.notice_id}", db=db)))
+    assert "Counted in totals" in body and "30 additional workers" in body
+
+    later.counted_layoffs = 1
+    db.commit()
+    body = _root(render_index(_BASE_HTML, page_meta_for_path(f"/notices/{later.notice_id}", db=db)))
+    assert "1 additional worker:" in body
+    later.counted_layoffs = None  # count unknown: no claim about it
+    db.commit()
+    body = _root(render_index(_BASE_HTML, page_meta_for_path(f"/notices/{later.notice_id}", db=db)))
+    assert "additional" not in body and "restates an" in body
+    assert f'<a href="/notices/{first.notice_id}"' in body
+
+    first.event_id = first.notice_id
+    db.commit()
+    body = _root(render_index(_BASE_HTML, page_meta_for_path(f"/notices/{first.notice_id}", db=db)))
+    assert "Counted in totals" not in body

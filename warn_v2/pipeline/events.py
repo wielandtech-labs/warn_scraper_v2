@@ -43,6 +43,8 @@ from sqlalchemy.orm import Session
 
 from warn_v2.db.models import Company, Notice
 
+# Published: the dataset card reads these, and frontend/src/routes/content/
+# methodology.tsx ("One layoff, many filings") states them. Update the page too.
 MAX_GAP_DAYS = 180
 MIN_COUNT = 25
 COUNT_TOLERANCE = 1.15  # larger count / smaller count
@@ -183,6 +185,12 @@ def assign_events(session: Session, states: Iterable[str] | None = None) -> dict
         # One lock order for every writer, so concurrent regroups can't deadlock.
         updates.sort(key=lambda u: u["notice_id"])
         session.execute(update(Notice), updates)  # ORM bulk UPDATE by primary key
+        # A bulk UPDATE by primary key doesn't refresh objects this session
+        # already holds; expire the two columns so they reload on next access.
+        for u in updates:
+            obj = session.identity_map.get(session.identity_key(Notice, u["notice_id"]))
+            if obj is not None:
+                session.expire(obj, ["event_id", "counted_layoffs"])
         session.flush()
     stats["updated"] = len(updates)
     return stats

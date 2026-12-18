@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 
 class LocationOut(BaseModel):
@@ -168,6 +168,13 @@ class NoticeOut(BaseModel):
     notes: str | None
     # A supplemental filing adding workers to an earlier notice (IL).
     is_supplemental: bool
+    # The source marks this filing as an update of an earlier notice (WV).
+    is_amendment: bool
+    # Notices that restate one layoff share event_id (the first notice's id);
+    # counted_layoffs is what this notice adds to worker totals (often 0 for a
+    # restatement). See warn_v2.pipeline.events.
+    event_id: str | None
+    counted_layoffs: int | None
     address: str | None
     source_url: str | None
     raw_notice_url: str | None
@@ -175,6 +182,36 @@ class NoticeOut(BaseModel):
     scraped_at: datetime
     company: CompanyOut | None
     location: LocationOut | None
+
+    @model_validator(mode="after")
+    def _own_event_until_grouped(self) -> NoticeOut:
+        # Same rule as the exports: a notice not grouped yet is its own event.
+        if self.event_id is None:
+            self.event_id = self.notice_id
+        return self
+
+
+class EventNoticeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    notice_id: str
+    notice_date: date | None
+    layoff_count: int | None
+    counted_layoffs: int | None
+    is_amendment: bool
+
+
+class NoticeEventOut(BaseModel):
+    """The filings that restate one layoff (warn_v2.pipeline.events), oldest
+    first. A notice that stands alone is an event of one."""
+
+    event_id: str
+    notice_count: int
+    # Workers the event adds to totals: the sum of counted_layoffs.
+    counted_layoffs: int
+    first_notice: date | None
+    last_notice: date | None
+    notices: list[EventNoticeOut]
 
 
 class NoticeEnrichedOut(NoticeOut):

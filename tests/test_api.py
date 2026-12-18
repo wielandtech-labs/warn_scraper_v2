@@ -1419,3 +1419,55 @@ def test_stats_count_restated_workers_once(api_client, db):
     summary = api_client.get(f"/api/companies/{company.id}/summary").json()
     assert (summary["notice_count"], summary["layoff_total"]) == (3, 500)
     assert summary["by_year"] == [{"year": 2025, "notice_count": 3, "layoff_total": 500}]
+
+
+def test_notice_event_lists_the_filings_of_one_layoff(api_client, db):
+    from warn_v2.pipeline.events import assign_events
+
+    company = Company(name="Stryker")
+    loc = Location(state="FL", city="Lakeland")
+    db.add_all([company, loc])
+    db.flush()
+    ids = []
+    for i, (d, count) in enumerate([(date(2025, 1, 10), 500), (date(2025, 3, 1), 530),
+                                    (date(2025, 6, 1), 520)]):
+        n = _notice(db, company=company, state="FL", employer=f"Stryker {i}",
+                    notice_date=d, layoff_count=count)
+        n.location_id = loc.id
+        ids.append(n.notice_id)
+    gone = _notice(db, company=company, state="FL", employer="Stryker old",
+                   notice_date=date(2025, 2, 1), layoff_count=500)
+    gone.location_id, gone.is_superseded = loc.id, True
+    lone = _notice(db, state="TX", employer="Solo Co")
+    db.flush()
+    assign_events(db)
+    db.commit()
+
+    body = api_client.get(f"/api/notices/{ids[2]}/event").json()
+    assert body["event_id"] == ids[0]
+    assert (body["notice_count"], body["counted_layoffs"]) == (3, 530)
+    assert (body["first_notice"], body["last_notice"]) == ("2025-01-10", "2025-06-01")
+    assert [(e["notice_id"], e["counted_layoffs"]) for e in body["notices"]] == [
+        (ids[0], 500), (ids[1], 30), (ids[2], 0),
+    ]
+
+    detail = api_client.get(f"/api/notices/{ids[1]}").json()
+    assert (detail["event_id"], detail["counted_layoffs"], detail["is_amendment"]) == (
+        ids[0], 30, False,
+    )
+
+    solo = api_client.get(f"/api/notices/{lone.notice_id}/event").json()
+    assert solo["notice_count"] == 1 and solo["notices"][0]["notice_id"] == lone.notice_id
+    # A superseded notice is out of every event: its event is itself, even
+    # with a stale event_id pointing at a live event.
+    gone_event = api_client.get(f"/api/notices/{gone.notice_id}/event").json()
+    assert gone_event["notice_count"] == 1
+    assert gone_event["notices"][0]["notice_id"] == gone.notice_id
+    gone.event_id = ids[0]
+    db.commit()
+    assert api_client.get(f"/api/notices/{gone.notice_id}/event").json()["notice_count"] == 1
+    # Not grouped yet: the API reports it as its own event.
+    lone.event_id = None
+    db.commit()
+    assert api_client.get(f"/api/notices/{lone.notice_id}").json()["event_id"] == lone.notice_id
+    assert api_client.get("/api/notices/nope/event").status_code == 404

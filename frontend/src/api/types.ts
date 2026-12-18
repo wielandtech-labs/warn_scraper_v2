@@ -90,6 +90,12 @@ export interface NoticeOut {
   notes: string | null;
   // A supplemental filing (IL) adding workers to an earlier notice.
   is_supplemental: boolean;
+  // The state marks this filing as an update of an earlier notice (WV).
+  is_amendment: boolean;
+  // Filings that restate one layoff share event_id (the first notice's id);
+  // counted_layoffs is what this filing adds to worker totals.
+  event_id: string | null;
+  counted_layoffs: number | null;
   address: string | null;
   source_url: string | null;
   raw_notice_url: string | null;
@@ -516,4 +522,23 @@ export interface CompanySummaryOut {
   last_notice: string | null;
   by_year: { year: number; notice_count: number; layoff_total: number }[];
   by_state: { state: string; notice_count: number; layoff_total: number }[];
+}
+
+/** One filing in a notice's event (GET /api/notices/{id}/event). */
+export interface EventNoticeOut {
+  notice_id: string;
+  notice_date: string | null;
+  layoff_count: number | null;
+  counted_layoffs: number | null;
+  is_amendment: boolean;
+}
+
+/** The filings that restate one layoff, oldest first. */
+export interface NoticeEventOut {
+  event_id: string;
+  notice_count: number;
+  counted_layoffs: number;
+  first_notice: string | null;
+  last_notice: string | null;
+  notices: EventNoticeOut[];
 }

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from warn_v2.api.deps import PaginationParams, ViewerSchemas, get_db
 from warn_v2.api.filters import apply_notice_filters
-from warn_v2.api.schemas import Page
+from warn_v2.api.schemas import EventNoticeOut, NoticeEventOut, Page
 from warn_v2.api.security_headers import PDF_CSP
 from warn_v2.db.models import Notice
 
@@ -130,6 +130,33 @@ def get_notice(
     if notice is None:
         raise HTTPException(status_code=404, detail="Notice not found")
     return view.notice.model_validate(notice)
+
+
+@router.get("/{notice_id}/event", response_model=NoticeEventOut)
+def get_notice_event(notice_id: str, db: Session = Depends(get_db)) -> NoticeEventOut:
+    """Every non-superseded filing in this notice's event, oldest first."""
+    notice = db.get(Notice, notice_id)
+    if notice is None:
+        raise HTTPException(status_code=404, detail="Notice not found")
+    event_id = notice.event_id or notice.notice_id
+    members = list(db.scalars(
+        select(Notice)
+        .where(Notice.event_id == event_id, Notice.is_superseded.is_(False))
+        .order_by(Notice.notice_date.asc().nullslast(), Notice.notice_id)
+    ))
+    if notice.is_superseded or notice not in members:
+        # Superseded notices are out of every event; one not regrouped yet
+        # (or whose stored event_id is stale) is shown alone.
+        members = [notice]
+    dates = [m.notice_date for m in members if m.notice_date is not None]
+    return NoticeEventOut(
+        event_id=event_id,
+        notice_count=len(members),
+        counted_layoffs=sum(m.counted_layoffs or 0 for m in members),
+        first_notice=min(dates, default=None),
+        last_notice=max(dates, default=None),
+        notices=[EventNoticeOut.model_validate(m) for m in members],
+    )
 
 
 @router.get("/{notice_id}/pdf")

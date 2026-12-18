@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from warn_v2.api.routes.exports import NOTICE_PUBLIC_COLS, notice_export_stmt
 from warn_v2.api.seo import site_base_url
+from warn_v2.pipeline import events
 
 log = logging.getLogger(__name__)
 
@@ -94,6 +95,17 @@ COLUMN_DOCS: dict[str, tuple[str, str]] = {
                         "layoff_count is the added workers only."),
     "notes": ("string", "Free text the state published about the notice (Illinois "
               "supplemental filings: what changed). Empty for most notices."),
+    "is_amendment": ("boolean", "True when the state marks the notice as an update, "
+                     "extension or supplement of an earlier notice for the same layoff "
+                     "(West Virginia)."),
+    "event_id": ("string", "Notices that restate one layoff (amendments, extensions, "
+                 "rolling closures that repeat the whole headcount in every letter) share "
+                 "an event_id: the notice_id of the event's first notice. A notice that "
+                 "stands alone has its own notice_id."),
+    "counted_layoffs": ("integer", "Workers this notice adds to its event: the full "
+                        "layoff_count for an event's first notice, only the increase "
+                        "for a later one (usually 0). Sum this column, not layoff_count, "
+                        "to count each layoff once."),
     "detail_url": ("url", "The notice's page on WARN Index."),
 }
 # Kaggle unpacks the uploaded .csv.gz and stores it as plain .csv.
@@ -131,7 +143,7 @@ def blank_implausible(df: pd.DataFrame) -> pd.DataFrame:
     Blanks negative layoff_count and effective_date outside the window above.
     """
     neg = df["layoff_count"].notna() & (df["layoff_count"] < 0)
-    df.loc[neg, "layoff_count"] = pd.NA
+    df.loc[neg, ["layoff_count", "counted_layoffs"]] = pd.NA
 
     def implausible(eff: object, notice: object) -> bool:
         if not isinstance(eff, date) or not isinstance(notice, date):
@@ -158,6 +170,7 @@ def fetch_frame(db: Session) -> pd.DataFrame:
     for col in ("lat", "lon"):
         df[col] = pd.to_numeric(df[col]).astype("float64")
     df["layoff_count"] = df["layoff_count"].astype("Int64")
+    df["counted_layoffs"] = df["counted_layoffs"].astype("Int64")
     # Dates stay datetime.date objects (pyarrow writes them as date32): going
     # through pd.to_datetime would raise on any source typo outside 1677-2262.
     return blank_implausible(df)[COLUMNS]
@@ -220,7 +233,20 @@ what the data shows: [project writeup]({KAGGLE_WRITEUP}).
 {fields}
 
 `detail_url` links each notice to its page on WARN Index. Superseded duplicates
-are excluded. Records come from public state filings; `company_name` is WARN
+are excluded.
+
+**Totals: sum `counted_layoffs`, not `layoff_count`.** Employers often re-file
+for one layoff, and a rolling closure can restate its whole headcount in every
+letter, so summing `layoff_count` counts those workers many times. WARN Index
+groups such filings into events with fixed rules: a notice joins an earlier
+one from the same company and city when it is filed later, at most
+{events.MAX_GAP_DAYS} days after the event's latest notice, and either the
+state marks it as an amendment or both list at least {events.MIN_COUNT} workers
+and its count is within {round((events.COUNT_TOLERANCE - 1) * 100)}% of the
+event's largest so far ({base}/methodology#events). `counted_layoffs` holds
+each notice's share, and the site's totals use it.
+
+Records come from public state filings; `company_name` is WARN
 Index's employer matching, the NAICS fields its industry classification (left
 empty unless the employer match is exact), and `lat`/`lon` its geocoding.
 Values that cannot be right are left empty here (a negative `layoff_count`,

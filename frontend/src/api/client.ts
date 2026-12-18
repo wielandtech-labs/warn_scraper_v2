@@ -26,6 +26,7 @@ import type {
   MergeResult,
   MergeSuggestionOut,
   MonthStat,
+  NoticeEventOut,
   NoticeOut,
   OccupationMixOut,
   Page,
@@ -212,6 +213,8 @@ export const api = {
     get<Page<NoticeOut>>("/api/notices" + qs(q as Record<string, string | number | undefined>)),
   getNotice: (id: string) =>
     get<NoticeOut>(`/api/notices/${encodeURIComponent(id)}`),
+  getNoticeEvent: (id: string) =>
+    get<NoticeEventOut>(`/api/notices/${encodeURIComponent(id)}/event`),
 
   // ---------- Radar (upcoming layoffs by effective date) ----------
   listRadar: (q: RadarQuery = {}) =>
