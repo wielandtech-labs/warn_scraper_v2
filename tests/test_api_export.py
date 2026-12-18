@@ -271,3 +271,17 @@ def test_notices_export_supplemental_filter_and_columns(api_client, db):
     rows = api_client.get("/api/notices/export?format=json&supplemental=exclude").json()
     assert [r["employer"] for r in rows] == ["Plain Co"]
     assert len(api_client.get("/api/notices/export?format=json").json()) == 2
+
+
+def test_event_columns_come_after_paid_tier_columns(api_client, db):
+    # Positions a paid script reads by index (parent_company_name...) don't move.
+    _notice(db, employer="Acme Inc")
+    _user(db, "p2@example.com", role="paid")
+    db.commit()
+    _login(api_client, "p2@example.com")
+
+    header = _rows(api_client.get("/api/notices/export").text)[0]
+    assert header[-6:] == [
+        "parent_company_name", "global_ultimate_name", "employee_count",
+        "is_amendment", "event_id", "counted_layoffs",
+    ]

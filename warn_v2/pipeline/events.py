@@ -43,6 +43,8 @@ from sqlalchemy.orm import Session
 
 from warn_v2.db.models import Company, Notice
 
+# Published: the dataset card reads these, and frontend/src/routes/content/
+# methodology.tsx ("One layoff, many filings") states them. Update the page too.
 MAX_GAP_DAYS = 180
 MIN_COUNT = 25
 COUNT_TOLERANCE = 1.15  # larger count / smaller count

@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from warn_v2.api.routes.exports import NOTICE_PUBLIC_COLS, notice_export_stmt
 from warn_v2.api.seo import site_base_url
+from warn_v2.pipeline import events
 
 log = logging.getLogger(__name__)
 
@@ -237,10 +238,15 @@ are excluded.
 **Totals: sum `counted_layoffs`, not `layoff_count`.** Employers often re-file
 for one layoff, and a rolling closure can restate its whole headcount in every
 letter, so summing `layoff_count` counts those workers many times. WARN Index
-groups such filings into events with fixed, documented rules (same company and
-city, at most 180 days apart, counts within 15%, or the state marks an
-amendment); `counted_layoffs` holds each notice's share, and the site's totals
-use it. Records come from public state filings; `company_name` is WARN
+groups such filings into events with fixed rules: a notice joins an earlier
+one from the same company and city when it is filed later, at most
+{events.MAX_GAP_DAYS} days after the event's latest notice, and either the
+state marks it as an amendment or both list at least {events.MIN_COUNT} workers
+and its count is within {round((events.COUNT_TOLERANCE - 1) * 100)}% of the
+event's largest so far ({base}/methodology#events). `counted_layoffs` holds
+each notice's share, and the site's totals use it.
+
+Records come from public state filings; `company_name` is WARN
 Index's employer matching, the NAICS fields its industry classification (left
 empty unless the employer match is exact), and `lat`/`lon` its geocoding.
 Values that cannot be right are left empty here (a negative `layoff_count`,

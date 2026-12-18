@@ -144,7 +144,9 @@ def get_notice_event(notice_id: str, db: Session = Depends(get_db)) -> NoticeEve
         .where(Notice.event_id == event_id, Notice.is_superseded.is_(False))
         .order_by(Notice.notice_date.asc().nullslast(), Notice.notice_id)
     ))
-    if not members:  # a superseded notice (or one not yet grouped): just itself
+    if notice.is_superseded or notice not in members:
+        # Superseded notices are out of every event; one not regrouped yet
+        # (or whose stored event_id is stale) is shown alone.
         members = [notice]
     dates = [m.notice_date for m in members if m.notice_date is not None]
     return NoticeEventOut(

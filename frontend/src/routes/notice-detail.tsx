@@ -369,9 +369,13 @@ function EventFilings({ event, current }: { event: NoticeEventOut; current: stri
             : ""}
           : amendments, extensions, or letters that restate the total. WARN Index
           counts its workers once: {fmtNum(event.counted_layoffs)} in all.{" "}
-          <a href="/methodology#events" className="font-medium text-sky-700 hover:underline dark:text-sky-400">
+          <Link
+            to="/methodology"
+            hash="events"
+            className="font-medium text-sky-700 hover:underline dark:text-sky-400"
+          >
             How we group filings
-          </a>
+          </Link>
         </p>
       </div>
       <table className="w-full text-sm">

@@ -873,6 +873,15 @@ def test_notice_page_says_a_restatement_is_counted_once(db):
 
     body = _root(render_index(_BASE_HTML, page_meta_for_path(f"/notices/{later.notice_id}", db=db)))
     assert "Counted in totals" in body and "30 additional workers" in body
+
+    later.counted_layoffs = 1
+    db.commit()
+    body = _root(render_index(_BASE_HTML, page_meta_for_path(f"/notices/{later.notice_id}", db=db)))
+    assert "1 additional worker:" in body
+    later.counted_layoffs = None  # count unknown: no claim about it
+    db.commit()
+    body = _root(render_index(_BASE_HTML, page_meta_for_path(f"/notices/{later.notice_id}", db=db)))
+    assert "additional" not in body and "restates an" in body
     assert f'<a href="/notices/{first.notice_id}"' in body
 
     first.event_id = first.notice_id

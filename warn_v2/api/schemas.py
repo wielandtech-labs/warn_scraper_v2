@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
 
 
 class LocationOut(BaseModel):
@@ -182,6 +182,13 @@ class NoticeOut(BaseModel):
     scraped_at: datetime
     company: CompanyOut | None
     location: LocationOut | None
+
+    @model_validator(mode="after")
+    def _own_event_until_grouped(self) -> NoticeOut:
+        # Same rule as the exports: a notice not grouped yet is its own event.
+        if self.event_id is None:
+            self.event_id = self.notice_id
+        return self
 
 
 class EventNoticeOut(BaseModel):

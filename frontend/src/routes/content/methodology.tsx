@@ -49,9 +49,10 @@ export function MethodologyPage() {
       </p>
       <p>
         The grouping follows fixed rules, the same for every state. A notice joins an
-        earlier one when it is from the same employer at the same city, is filed no
-        more than 180 days after the event's latest notice, and either the state marks
-        it as an amendment or both list at least 25 workers within 15% of each other.
+        earlier one when it is from the same employer at the same city, is filed after
+        the event's first notice and no more than 180 days after its latest, and either
+        the state marks it as an amendment or both list at least 25 workers and its
+        count is within 15% of the event's largest so far.
         A later notice then adds only the workers above the event's largest count so
         far, usually none. Most matches are restatements; a repeat layoff of the same
         size at the same site can occasionally be grouped too, and we correct those

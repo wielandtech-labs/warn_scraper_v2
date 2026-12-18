@@ -91,7 +91,8 @@ SCHEMA_SPEC: list[tuple[str, str, str]] = [
      "Notices that restate one layoff share this id (the first notice's notice_id)."),
     ("counted_layoffs", "INTEGER",
      "Workers this notice adds to its event (often 0 for a restatement). Sum this, "
-     "not layoff_count, to count each layoff once."),
+     "not layoff_count, over notices_active (or WHERE NOT is_superseded) to count each "
+     "layoff once; superseded rows stand alone and carry their full count."),
 ]
 
 SNAPSHOT_EXTRA = ("snapshot_date", "DATE", "UTC date of the daily export run.")

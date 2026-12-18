@@ -1221,12 +1221,17 @@ def _notice_body(n: Any, place: str) -> str:
         rows.append(("Address as filed", escape(n.address)))
     if n.layoff_count:
         rows.append(("Workers affected", f"{n.layoff_count:,}"))
-    if n.event_id and n.event_id != n.notice_id:
-        added = f"{n.counted_layoffs:,}" if n.counted_layoffs else "no"
-        rows.append(("Counted in totals", (
-            f"{added} additional workers: this filing restates an "
-            f"{_a(f'/notices/{n.event_id}', 'earlier notice')} for the same layoff"
-        )))
+    if n.event_id and n.event_id != n.notice_id and not n.is_superseded:
+        earlier = _a(f"/notices/{n.event_id}", "earlier notice")
+        if n.counted_layoffs is None:
+            added = ""
+        elif n.counted_layoffs == 0:
+            added = "No additional workers: "
+        else:
+            word = "worker" if n.counted_layoffs == 1 else "workers"
+            added = f"{n.counted_layoffs:,} additional {word}: "
+        rows.append(("Counted in totals",
+                     f"{added}this filing restates an {earlier} for the same layoff"))
     if n.closure_type:
         rows.append(("Type", escape(n.closure_type.strip())))
     if n.notice_date:

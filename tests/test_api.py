@@ -1458,6 +1458,16 @@ def test_notice_event_lists_the_filings_of_one_layoff(api_client, db):
 
     solo = api_client.get(f"/api/notices/{lone.notice_id}/event").json()
     assert solo["notice_count"] == 1 and solo["notices"][0]["notice_id"] == lone.notice_id
-    # A superseded notice is out of every event: its event is itself.
+    # A superseded notice is out of every event: its event is itself, even
+    # with a stale event_id pointing at a live event.
+    gone_event = api_client.get(f"/api/notices/{gone.notice_id}/event").json()
+    assert gone_event["notice_count"] == 1
+    assert gone_event["notices"][0]["notice_id"] == gone.notice_id
+    gone.event_id = ids[0]
+    db.commit()
     assert api_client.get(f"/api/notices/{gone.notice_id}/event").json()["notice_count"] == 1
+    # Not grouped yet: the API reports it as its own event.
+    lone.event_id = None
+    db.commit()
+    assert api_client.get(f"/api/notices/{lone.notice_id}").json()["event_id"] == lone.notice_id
     assert api_client.get("/api/notices/nope/event").status_code == 404
