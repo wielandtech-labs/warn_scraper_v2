@@ -266,3 +266,20 @@ def test_ml_gauges_come_from_each_models_latest_run(
     registry = CollectorRegistry()
     registry.register(WarnCollector())
     assert "warn_ml_score_psi" in generate_latest(registry).decode()
+
+
+def test_restated_workers_gauge_counts_live_restatements(
+    db_session_factory: sessionmaker[Session],
+) -> None:
+    with db_session_factory() as s:
+        _notice(s, "fl-1", "FL", 500)
+        _notice(s, "fl-2", "FL", 530)
+        _notice(s, "tx-1", "TX", 40)
+        _notice(s, "fl-old", "FL", 500)
+        s.flush()
+        later = s.get(Notice, "fl-2")
+        later.event_id, later.counted_layoffs = "fl-1", 30  # restates fl-1
+        s.get(Notice, "fl-old").is_superseded = True  # out of every total
+        s.commit()
+
+    assert _samples("warn_workers_restated") == {"FL": 500, "TX": 0}

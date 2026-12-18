@@ -106,6 +106,30 @@ class WarnCollector(Collector):
                 g.add_metric([state], float(total or 0))
             yield g
 
+            # Workers event grouping (warn_v2.pipeline.events) counts once
+            # instead of again: listed minus counted, live notices only. A
+            # sudden move means a parser started re-emitting (or stopped
+            # emitting) restatements, or grouping changed: WarnRestatedJump.
+            rows = s.execute(
+                select(
+                    Notice.state,
+                    func.coalesce(
+                        func.sum(Notice.layoff_count) - func.sum(Notice.counted_layoffs), 0
+                    ),
+                )
+                .where(Notice.is_superseded.is_(False))
+                .group_by(Notice.state)
+            ).all()
+            g = GaugeMetricFamily(
+                "warn_workers_restated",
+                "Workers listed on live notices that restate an earlier notice's layoff "
+                "and so are counted once (sum of layoff_count - counted_layoffs), by state.",
+                labels=["state"],
+            )
+            for state, total in rows:
+                g.add_metric([state], float(total or 0))
+            yield g
+
             # ------------------------------------------------------------------
             # 3. Provider attempts and misses. A miss stamps
             #    provider_attempted_at but leaves enriched_at NULL — the company

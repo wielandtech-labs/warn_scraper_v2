@@ -108,4 +108,29 @@ spec:
               The scraper is probably reading a stale source. See
               https://warnindex.com/api/freshness and run
               /heal-scraper {{ "{{ $labels.state }}" }}.
+
+        # Event grouping (warn_v2/pipeline/events.py) counts restated layoffs
+        # once. A state's restated workers move only a little day to day;
+        # a jump either way by both 2,000 workers and half its level means a
+        # parser began duplicating (or lost) filings, a source re-keyed its
+        # notices, or grouping changed. Both thresholds, so small states'
+        # ordinary restatements and big states' normal growth don't page.
+        # Needs a day of history, so a new deploy can't fire it.
+        - alert: WarnRestatedJump
+          expr: >-
+            abs(warn_workers_restated - warn_workers_restated offset 1d) > 2000
+            and
+            abs(warn_workers_restated - warn_workers_restated offset 1d)
+              > 0.5 * warn_workers_restated offset 1d
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "warn-v2 restated workers jumped in {{ "{{ $labels.state }}" }}"
+            description: >-
+              Workers counted once as restatements in
+              {{ "{{ $labels.state }}" }} moved by {{ "{{ $value }}" }} in a
+              day, more than half their level. Check the state's latest
+              scrape for duplicated or re-keyed notices, and recent grouping
+              or override changes (`warn-v2 group-events --state ... --dry-run`).
 {{- end }}
