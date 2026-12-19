@@ -295,6 +295,41 @@ def _sync_counted_layoffs(target: Notice, value: int | None, *_: object) -> None
     target.counted_layoffs = value
 
 
+class NoticeEventOverride(Base):
+    """An admin's decision about one notice's event (warn_v2.pipeline.events).
+
+    action 'split'   => the notice never joins an earlier event (a real new
+                        layoff the rules took for a restatement).
+    action 'join'    => the notice joins target_notice_id's event whatever the
+                        rules say (a restatement the rules missed).
+    action 'confirm' => reviewed: the notice restates target_notice_id's event
+                        (the event it was in when confirmed). Changes nothing.
+    One row per notice (latest decision wins). group_events applies them on
+    every regroup, so the nightly recompute can't revert them. A join or
+    confirm whose target is gone or superseded, or whose notice is no longer
+    in the target's event, is stale: the review queue lists it again.
+    """
+
+    __tablename__ = "notice_event_overrides"
+
+    notice_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("notices.notice_id", ondelete="CASCADE"), primary_key=True
+    )
+    action: Mapped[str] = mapped_column(String(16), nullable=False)
+    # SET NULL, not CASCADE: a deleted target leaves the decision visible as
+    # stale rather than silently reverting it.
+    target_notice_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("notices.notice_id", ondelete="SET NULL"), index=True
+    )
+    decided_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    decided_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    note: Mapped[str | None] = mapped_column(Text)
+
+
 class NoticeOccupation(Base):
     """One employer-filed job title + count from a notice's WARN letter.
 
