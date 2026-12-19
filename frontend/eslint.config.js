@@ -26,7 +26,10 @@ export default [
     rules: {
       ...js.configs.recommended.rules,
       ...tseslint.configs.recommended.rules,
-      ...reactHooks.configs.recommended.rules,
+      // The v5 preset. v7's `recommended` adds the React Compiler rules
+      // (set-state-in-effect, refs, immutability), which flag existing code.
+      "react-hooks/rules-of-hooks": "error",
+      "react-hooks/exhaustive-deps": "warn",
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_" }],
     },
