@@ -148,7 +148,7 @@ def list_companies(
     for company, company_layoffs in rows:
         # CompanyOut picks this up via from_attributes; only the list route
         # computes it (None elsewhere = "not computed", not zero).
-        company.layoff_total = int(company_layoffs)
+        company.layoff_total = int(company_layoffs)  # type: ignore[attr-defined]
         items.append(company)
     return view.company_page(items, total, pagination.limit, pagination.offset)
 
