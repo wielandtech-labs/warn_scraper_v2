@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from warn_v2.pipeline.validate import validate
-from warn_v2.scrapers.base import ParseFailed
+from warn_v2.scrapers.base import ParseFailed, ScrapeFailed
 from warn_v2.scrapers.registry import get_scraper
 
 FIXTURE = (
@@ -132,3 +132,38 @@ def test_ms_values_in_ghost_columns() -> None:
         "Leggett & Platt Flooring Products",
         "Wheeler Fleet Solutions",
     ]
+
+
+_OUTAGE_HTML = (
+    b"<html><head><title>Important Update</title></head>"
+    b"<body><p>MDES Services are Offline</p></body></html>"
+)
+
+
+def test_ms_fetch_non_pdf_is_fetch_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Dec 2026: mdes.ms.gov answered every URL with a 200 outage page.
+
+    That is the source being down, not a layout change, so fetch() must raise
+    ScrapeFailed (fetch_failed) instead of handing HTML to the PDF parser.
+    """
+    from warn_v2.scrapers.states import ms
+
+    monkeypatch.setattr(ms, "_discover_pdf_urls", lambda: [ms._FALLBACK_URL])
+    monkeypatch.setattr(ms, "conditional_get", lambda *a, **k: _OUTAGE_HTML)
+    invalidated: list[str] = []
+    monkeypatch.setattr(ms.http_cache, "invalidate_state", invalidated.append)
+    with pytest.raises(ScrapeFailed, match="Important Update"):
+        get_scraper("MS").fetch()
+    # conditional_get cached the outage page; it must be dropped, or the next
+    # identical outage page hash-matches and reports not_modified (a success).
+    assert invalidated == ["MS"]
+
+
+def test_ms_fetch_passes_pdf_through(
+    monkeypatch: pytest.MonkeyPatch, ms_sample_pdf: bytes
+) -> None:
+    from warn_v2.scrapers.states import ms
+
+    monkeypatch.setattr(ms, "_discover_pdf_urls", lambda: [ms._FALLBACK_URL])
+    monkeypatch.setattr(ms, "conditional_get", lambda *a, **k: ms_sample_pdf)
+    assert get_scraper("MS").fetch() == ms_sample_pdf

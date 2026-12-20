@@ -50,19 +50,30 @@ class MOScraper(PlaywrightScraper):
     def _navigate(self, page) -> None:  # type: ignore[override]
         """Navigate all year pages in a single browser session, return combined JSON."""
         pages: list[dict[str, str]] = []
+        errors: list[str] = []
         current_year = date.today().year
         for year in range(_FIRST_YEAR, current_year + 1):
             url = f"{SOURCE_BASE}{year}"
             try:
                 # Use 'load' not 'networkidle' — MO site has background XHR that never idles
-                page.goto(url, wait_until="load", timeout=60_000)
-                page.wait_for_selector("table, .no-results, main", timeout=15_000)
-                html = page.content()
-                pages.append({"url": url, "html": html})
-            except Exception:
+                resp = page.goto(url, wait_until="load", timeout=60_000)
+            except Exception as exc:
+                errors.append(f"{year}: {type(exc).__name__}: {str(exc)[:120]}")
                 continue
+            # Record what the site served: an outage page (Dec 2026: Incapsula
+            # 503 "Technical Difficulties") is not data, even if it happens to
+            # match the selector below.
+            if resp is not None and resp.status >= 400:
+                errors.append(f"{year}: {resp.status} {page.title()}")
+                continue
+            try:
+                page.wait_for_selector("table, .no-results, main", timeout=15_000)
+            except Exception:
+                errors.append(f"{year}: {page.title()!r} has no table/main")
+                continue
+            pages.append({"url": url, "html": page.content()})
         # Stash collected pages in a JS global so fetch() can retrieve them
-        payload = json.dumps(pages)
+        payload = json.dumps({"pages": pages, "errors": errors})
         page.evaluate(f"window.__mo_pages__ = {json.dumps(payload)}")
 
     def fetch(self) -> bytes:
@@ -82,8 +93,8 @@ class MOScraper(PlaywrightScraper):
                 finally:
                     browser.close()
             if not payload:
-                raise ScrapeFailed("MO: _navigate produced no pages")
-            return json.dumps({"pages": json.loads(payload)}).encode()
+                raise ScrapeFailed("MO: _navigate stash missing")
+            return _envelope(json.loads(payload))
         except ScrapeFailed:
             raise
         except Exception as exc:
@@ -108,6 +119,20 @@ class MOScraper(PlaywrightScraper):
         if not rows:
             raise ParseFailed("MO: no data rows parsed from any year page")
         return rows
+
+
+def _envelope(stash: dict) -> bytes:
+    """The raw bytes parse() reads, or ScrapeFailed when no year page loaded.
+
+    No page at all means the source is down, not that the layout changed, so
+    it is reported as fetch_failed with what each year URL served, not as
+    parse_failed with an empty payload.
+    """
+    if not stash["pages"]:
+        raise ScrapeFailed(
+            "MO: no year page loaded: " + "; ".join(stash["errors"][-3:])
+        )
+    return json.dumps({"pages": stash["pages"]}).encode()
 
 
 def _cell_str(cells: list, col: dict, c_key: str | None) -> str | None:
