@@ -45,6 +45,7 @@ import httpx
 import pdfplumber
 from bs4 import BeautifulSoup
 
+from warn_v2.scrapers import http_cache
 from warn_v2.scrapers._helpers import as_date, as_str
 from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
 from warn_v2.scrapers.http_cache import conditional_get
@@ -690,9 +691,20 @@ class MSScraper:
         urls = _discover_pdf_urls()
         pdf_url = urls[0] if urls else _FALLBACK_URL
         try:
-            return conditional_get(pdf_url, state=self.state, headers=_UA, timeout=60)
+            body = conditional_get(pdf_url, state=self.state, headers=_UA, timeout=60)
         except httpx.HTTPError as e:
             raise ScrapeFailed(f"GET {pdf_url}: {e}") from e
+        if b"%PDF" not in body[:1024]:
+            # mdes.ms.gov serves outage pages with HTTP 200 (Dec 2026: "MDES
+            # Services are Offline" on every URL). That is the source being
+            # down, not a layout change for the parser to heal.
+            # conditional_get already cached this body; drop it, or the next
+            # identical outage page would hash-match and report not_modified.
+            http_cache.invalidate_state(self.state)
+            title = BeautifulSoup(body, "html.parser").title
+            label = title.get_text(strip=True) if title else body[:80]
+            raise ScrapeFailed(f"GET {pdf_url}: not a PDF (page title: {label!r})")
+        return body
 
     def parse(self, raw: bytes) -> list[NoticeRow]:
         return _parse_pdf(raw)
