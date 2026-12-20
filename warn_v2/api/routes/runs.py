@@ -187,6 +187,8 @@ def _coverage_start(db: Session) -> dict[str, date]:
     )
     by_state: dict[str, dict[int, date]] = {}
     for state, y, first in rows:
+        if first is None:  # never: the query drops NULL notice dates
+            continue
         by_state.setdefault(state, {})[int(y)] = first
     out = {}
     for state, years in by_state.items():
