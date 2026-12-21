@@ -9,6 +9,9 @@ Schema (confirmed from live site, May 2026):
   Received | Title | Industry | Location(s) | County | Region |
   Type | Layoff date(s) | # affected | Notes
 
+When the current year's listing does not load, recent notices come from the
+single /warn-notice/ pages listed in sitemap.xml (see "Sitemap fallback").
+
 Historical backfill (Jul 2001 - Dec 2018): jobs.mo.gov purged its pre-2019
 program-year pages (MO publishes by Program Year, July-June), but the Wayback
 Machine holds a consolidated Jul-2012→Jun-2015 log PDF, the PY2015 log PDF,
@@ -23,8 +26,10 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import re
-from datetime import date
+import time
+from datetime import date, timedelta
 
 import pdfplumber
 from bs4 import BeautifulSoup
@@ -34,6 +39,8 @@ from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
 from warn_v2.scrapers.bundled import DATA_DIR, load_pinned
 from warn_v2.scrapers.playwright_base import PlaywrightScraper
 from warn_v2.scrapers.registry import register
+
+log = logging.getLogger(__name__)
 
 _DATE_RE = re.compile(r"\d{1,2}/\d{1,2}/\d{4}")
 
@@ -72,8 +79,15 @@ class MOScraper(PlaywrightScraper):
                 errors.append(f"{year}: {page.title()!r} has no table/main")
                 continue
             pages.append({"url": url, "html": page.content()})
+        # Without the current year's listing, new notices come from the sitemap
+        # (also covers early January, before /warn/<new year> exists).
+        loaded = {p["url"] for p in pages}
+        notices = (
+            [] if f"{SOURCE_BASE}{current_year}" in loaded
+            else _fetch_recent_notices(page, errors)
+        )
         # Stash collected pages in a JS global so fetch() can retrieve them
-        payload = json.dumps({"pages": pages, "errors": errors})
+        payload = json.dumps({"pages": pages, "notices": notices, "errors": errors})
         page.evaluate(f"window.__mo_pages__ = {json.dumps(payload)}")
 
     def fetch(self) -> bytes:
@@ -107,32 +121,227 @@ class MOScraper(PlaywrightScraper):
             raise ParseFailed(f"MO: raw bytes are not valid JSON: {exc}") from exc
 
         pages = data.get("pages", [])
-        if not pages:
+        notices = data.get("notices", [])
+        if not pages and not notices:
             raise ParseFailed("MO: JSON payload contains no pages")
 
         rows: list[NoticeRow] = []
+        listed_years: set[int] = set()
         for page in pages:
             html = page.get("html", "")
             url = page.get("url", SOURCE_BASE)
             rows.extend(_parse_page(html, url))
+            if url[-4:].isdigit():
+                listed_years.add(int(url[-4:]))
+        # Notice pages only fill years whose listing did not load; a loaded
+        # year's table stays authoritative (and avoids duplicate rows).
+        rows.extend(
+            r for r in _parse_notice_pages(notices)
+            if r.notice_date.year not in listed_years
+        )
 
         if not rows:
-            raise ParseFailed("MO: no data rows parsed from any year page")
+            raise ParseFailed("MO: no data rows parsed from any year or notice page")
         return rows
 
 
 def _envelope(stash: dict) -> bytes:
-    """The raw bytes parse() reads, or ScrapeFailed when no year page loaded.
+    """The raw bytes parse() reads, or ScrapeFailed when nothing loaded.
 
-    No page at all means the source is down, not that the layout changed, so
-    it is reported as fetch_failed with what each year URL served, not as
-    parse_failed with an empty payload.
+    Year pages are used as loaded; the sitemap fallback's notice pages are
+    added when the current year's listing failed. With neither, the source is
+    down (not a layout change), so it is reported as fetch_failed with what
+    each URL served, not parse_failed.
     """
-    if not stash["pages"]:
+    pages, notices = stash["pages"], stash.get("notices", [])
+    if not pages and not notices:
         raise ScrapeFailed(
             "MO: no year page loaded: " + "; ".join(stash["errors"][-3:])
         )
-    return json.dumps({"pages": stash["pages"]}).encode()
+    if notices:
+        log.warning(
+            "MO: current-year listing down (%s); using %d notice pages from the sitemap",
+            "; ".join(stash["errors"][-3:]),
+            len(notices),
+        )
+    out: dict[str, list] = {"pages": pages}
+    if notices:
+        out["notices"] = notices
+    return json.dumps(out).encode()
+
+
+# ---------------------------------------------------------------------------
+# Sitemap fallback. Since 2026-12-11 every jobs.mo.gov/warn/YYYY listing
+# returns Incapsula's 503 "Technical Difficulties", while the single
+# /warn-notice/<slug> pages and sitemap.xml still load. A notice page carries
+# the same Drupal fields the year table renders, and rows built from them
+# reproduce the stored notice_ids (verified 345/345 against prod, 2026-12-20).
+#
+# The listing hides some notices that still have a page (42 of 387, all
+# received 2019-2024, none ever stored), so the fallback only takes notices
+# the sitemap shows as recently modified, and drops any whose received date
+# is far older than that modification (an old hidden notice re-edited).
+# ---------------------------------------------------------------------------
+
+_INDEX_URL = "https://jobs.mo.gov/employer/warn"
+_SITEMAP_URL = "https://jobs.mo.gov/sitemap.xml"
+_NOTICE_WINDOW_DAYS = 365
+_SITEMAP_ATTEMPTS = 4
+# Bound the fallback so a tarpitting outage cannot eat the shared scrape Job's
+# deadline: stop after this many seconds, or this many failures in a row.
+_NOTICE_BUDGET_SECONDS = 600
+_NOTICE_MAX_CONSECUTIVE_FAILURES = 5
+_SITEMAP_ENTRY_RE = re.compile(
+    r"<loc>\s*(https://jobs\.mo\.gov/warn-notice/[^<\s]+)\s*</loc>\s*"
+    r"<lastmod>\s*([^<\s]+)\s*</lastmod>"
+)
+
+
+def _recent_notice_urls(sitemap_xml: str, *, since: date) -> list[tuple[str, str]]:
+    """(url, lastmod) for /warn-notice/ entries modified on or after ``since``.
+
+    An entry whose lastmod is not an ISO date is skipped, not fatal.
+    """
+    out: list[tuple[str, str]] = []
+    for m in _SITEMAP_ENTRY_RE.finditer(sitemap_xml):
+        try:
+            if date.fromisoformat(m.group(2)[:10]) >= since:
+                out.append((m.group(1), m.group(2)))
+        except ValueError:
+            continue
+    return out
+
+
+def _fetch_recent_notices(page, errors: list[str]) -> list[dict[str, str]]:
+    """Load the recently modified notice pages listed in sitemap.xml."""
+    since = date.today() - timedelta(days=_NOTICE_WINDOW_DAYS)
+    try:
+        page.goto(_INDEX_URL, wait_until="load", timeout=60_000)
+        # Incapsula sets its cookie from JS after the page loads, so an early
+        # request can still get the HTML challenge (with a 200). Retry until
+        # the body is the real sitemap.
+        xml = ""
+        for _ in range(_SITEMAP_ATTEMPTS):
+            page.wait_for_timeout(2_000)
+            resp = page.request.get(_SITEMAP_URL, timeout=60_000)
+            xml = resp.text() if resp.ok else ""
+            if "<urlset" in xml:
+                break
+        else:
+            errors.append(f"sitemap: no <urlset> after {_SITEMAP_ATTEMPTS} tries")
+            return []
+        entries = _recent_notice_urls(xml, since=since)
+        if not entries:
+            errors.append(f"sitemap: no /warn-notice/ entries modified since {since}")
+            return []
+    except Exception as exc:
+        errors.append(f"sitemap: {type(exc).__name__}: {str(exc)[:120]}")
+        return []
+    notices: list[dict[str, str]] = []
+    deadline = time.monotonic() + _NOTICE_BUDGET_SECONDS
+    failures_in_row = 0
+    for url, lastmod in entries:
+        if time.monotonic() > deadline:
+            errors.append(f"notices: time budget spent after {len(notices)} pages")
+            break
+        if failures_in_row >= _NOTICE_MAX_CONSECUTIVE_FAILURES:
+            errors.append(f"notices: stopped after {failures_in_row} failures in a row")
+            break
+        html = _load_notice(page, url, errors)
+        if html is None:
+            failures_in_row += 1
+            continue
+        failures_in_row = 0
+        notices.append({"url": url, "lastmod": lastmod, "html": html})
+    if not notices:
+        errors.append(f"notices: 0 of {len(entries)} notice pages loaded")
+    return notices
+
+
+def _load_notice(page, url: str, errors: list[str]) -> str | None:
+    """The page's title + notice article HTML, or None (reason in ``errors``).
+
+    A 200 that is not a notice (an Incapsula challenge, an error page) is a
+    failure, not data. Keeping only the two elements parse reads keeps the
+    stash and the parse-failure snapshot small.
+    """
+    try:
+        r = page.goto(url, wait_until="domcontentloaded", timeout=45_000)
+    except Exception as exc:
+        errors.append(f"{url}: {type(exc).__name__}")
+        return None
+    if r is not None and r.status >= 400:
+        errors.append(f"{url}: {r.status}")
+        return None
+    soup = BeautifulSoup(page.content(), "html.parser")
+    h1 = soup.find("h1", class_="page-title")
+    art = soup.find("article", class_="node--type-warn-notice")
+    if h1 is None or art is None:
+        errors.append(f"{url}: not a notice page ({page.title()!r})")
+        return None
+    return f"{h1}{art}"
+
+
+def _notice_field(art, name: str) -> list:
+    fld = art.find("div", class_=f"field--name-{name}")
+    return fld.find_all("div", class_="field__item") if fld else []
+
+
+def _notice_dates(art, name: str) -> list[date]:
+    fld = art.find("div", class_=f"field--name-{name}")
+    if fld is None:
+        return []
+    out: list[date] = []
+    for t in fld.find_all("time"):
+        try:
+            out.append(date.fromisoformat(str(t.get("datetime", ""))[:10]))
+        except ValueError:
+            continue  # one malformed <time> must not fail the whole parse
+    return out
+
+
+def _parse_notice_pages(notices: list[dict]) -> list[NoticeRow]:
+    """Rows from /warn-notice/ pages, matching the year-table parser field by field.
+
+    Year table -> notice page: Title -> h1.page-title; Received -> Date
+    received; Location(s) (cell text, space-joined) -> Locations items joined
+    with spaces; # affected -> Affected employees (not the free-text "Number
+    affected"); Layoff date(s) -> first Layoff date; Type, County -> same.
+    """
+    rows: list[NoticeRow] = []
+    for n in notices:
+        soup = BeautifulSoup(n.get("html", ""), "html.parser")
+        h1 = soup.find("h1", class_="page-title")
+        art = soup.find("article", class_="node--type-warn-notice")
+        if h1 is None or art is None:
+            continue
+        employer = as_str(_text(h1))
+        received = _notice_dates(art, "field-date-received")
+        if not employer or not received:
+            continue
+        notice_date = received[0]
+        lastmod = date.fromisoformat(n["lastmod"][:10])
+        if (lastmod - notice_date).days > _NOTICE_WINDOW_DAYS:
+            continue  # an old notice re-edited: possibly one the listing hides
+        layoff = _notice_dates(art, "field-dates")
+        locations = [_text(i) for i in _notice_field(art, "field-locations")]
+        county = [_text(i) for i in _notice_field(art, "field-county")]
+        kind = [_text(i) for i in _notice_field(art, "field-type")]
+        affected = [_text(i) for i in _notice_field(art, "field-affected-employees")]
+        rows.append(
+            NoticeRow(
+                state="MO",
+                employer=employer,
+                notice_date=notice_date,
+                effective_date=layoff[0] if layoff else None,
+                layoff_count=as_int(affected[0]) if affected else None,
+                closure_type=as_str(kind[0]) if kind else None,
+                city=as_str(" ".join(locations)),
+                county=as_str(county[0]) if county else None,
+                source_url=n["url"],
+            )
+        )
+    return rows
 
 
 def _cell_str(cells: list, col: dict, c_key: str | None) -> str | None:
