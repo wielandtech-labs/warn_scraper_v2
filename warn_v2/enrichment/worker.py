@@ -7,6 +7,7 @@ Cascade (cheapest first):
 """
 from __future__ import annotations
 
+import csv
 import json
 import logging
 import signal
@@ -16,6 +17,8 @@ from collections.abc import Collection
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from functools import cache
+from pathlib import Path
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -23,6 +26,7 @@ from sqlalchemy.orm import Session
 from warn_v2.companies.normalize import (
     alt_queries,
     cleaned_key,
+    differs_only_in_spacing,
     is_unsearchable,
     match_is_consistent,
     search_name,
@@ -243,22 +247,32 @@ def _persist_lookup_result(
 _DONOR_CONFLICT = object()
 
 
+# Spellings that match but are different companies: the 1926-1991 airline and
+# the 2010s startup that reused its name.
+_NOT_SIBLINGS = frozenset({"eastern air lines"})
+
+
+def _spaceless(cleaned: str) -> str:
+    """Index key that ignores spacing. The prefix keeps it apart from exact keys."""
+    return "~" + cleaned.replace(" ", "")
+
+
 def _add_donor(donors: dict, donor: Company) -> None:
-    """Register a provider-enriched company as a propagation donor for its key."""
-    key = cleaned_key(donor.name)
-    if not key or is_unsearchable(key):
+    """Register a provider-enriched company as a propagation donor, under its
+    cleaned name and under the same name without spaces."""
+    cleaned = cleaned_key(donor.name)
+    if not cleaned or is_unsearchable(cleaned) or cleaned in _NOT_SIBLINGS:
         return
-    existing = donors.get(key)
-    if existing is _DONOR_CONFLICT:
-        return
-    if existing is None:
-        donors[key] = donor
-    elif existing.unique_id != donor.unique_id:
-        donors[key] = _DONOR_CONFLICT
+    for key in (cleaned, _spaceless(cleaned)):
+        existing = donors.get(key)
+        if existing is None:
+            donors[key] = donor
+        elif existing is not _DONOR_CONFLICT and existing.unique_id != donor.unique_id:
+            donors[key] = _DONOR_CONFLICT
 
 
 def _load_donor_index(session: Session) -> dict:
-    """Map cleaned_key -> provider-enriched donor Company (or _DONOR_CONFLICT).
+    """Map name key (_add_donor) -> provider-enriched donor Company (or _DONOR_CONFLICT).
 
     Donors are provider hits with a unique id only — the highest-quality anchor.
     edgar/claude enrichments are guesses and never propagate; siblings never
@@ -275,6 +289,40 @@ def _load_donor_index(session: Session) -> dict:
     for donor in rows:
         _add_donor(donors, donor)
     return donors
+
+
+@cache
+def _spelling_fixes() -> dict[str, str]:
+    """Misspelled -> known cleaned name, from the hand-reviewed list of filings
+    that misspell a company we already enriched ("cisco sytems"). A list, not a
+    similarity threshold: Quiksilver / Quicksilver and Amylin / Amylyx are one
+    letter apart and are different companies."""
+    path = Path(__file__).parent / "_data" / "spelling_fixes.csv"
+    with path.open(encoding="utf-8", newline="") as f:
+        return {r["filed_as"]: r["known_as"] for r in csv.DictReader(f)}
+
+
+def _find_donor(donors: dict, name: str) -> Company | None:
+    """The enriched company ``name`` is another spelling of, if unambiguous.
+
+    Tries the exact cleaned name, then ignoring spaces, then the reviewed list.
+    The first key that exists decides, so "Delta Air Lines" keeps its own donor
+    even though "Delta Airlines" has another unique id.
+    """
+    cleaned = cleaned_key(name)
+    if not cleaned or cleaned in _NOT_SIBLINGS:
+        return None
+    for key in (cleaned, _spaceless(cleaned)):
+        donor = donors.get(key)
+        if donor is _DONOR_CONFLICT:
+            return None
+        if donor is not None:
+            same = match_is_consistent(name, donor.name) or differs_only_in_spacing(
+                name, donor.name
+            )
+            return donor if same else None
+    donor = donors.get(_spelling_fixes().get(cleaned, ""))
+    return None if donor is _DONOR_CONFLICT else donor
 
 
 def _persist_sibling_result(session: Session, company: Company, donor: Company) -> None:
@@ -326,10 +374,8 @@ def _propagate_siblings(session: Session, donors: dict, *, dry_run: bool = False
         select(Company.id, Company.name).where(Company.enriched_at.is_(None))
     ).all()
     for company_id, name in pending:
-        donor = donors.get(cleaned_key(name))
-        if donor is None or donor is _DONOR_CONFLICT:
-            continue
-        if not match_is_consistent(name, donor.name):
+        donor = _find_donor(donors, name)
+        if donor is None:
             continue
         log.info(
             "company_id=%d name=%r: sibling enrichment from company_id=%d name=%r unique_id=%r",
@@ -422,9 +468,9 @@ def enrich_batch(
 
     Before the batch, a sibling pre-pass copies provider enrichment onto ALL
     pending site-variant twins of already-enriched companies (same
-    ``cleaned_key``, a single distinct unique id, faithful match) — zero provider
-    cost, and it reaches backlog twins whose ``provider_attempted_at`` stamp
-    hides them from provider-only ``find_pending``.
+    name ignoring spaces, or a reviewed spelling fix, a single distinct unique id,
+    faithful match) — zero provider cost, and it reaches backlog twins whose
+    ``provider_attempted_at`` stamp hides them from provider-only ``find_pending``.
 
     Tiers (subset of {"provider", "edgar", "claude"}):
       1. ``provider.lookup()`` if a provider is configured — unique-id linkage,
@@ -536,13 +582,8 @@ def enrich_batch(
 
         # A donor may have appeared mid-run (a fresh provider hit on a twin
         # earlier in this batch) — copy it instead of burning another lookup.
-        donor = donors.get(cleaned_key(company.name))
-        if (
-            donor is not None
-            and donor is not _DONOR_CONFLICT
-            and donor.id != company.id
-            and match_is_consistent(company.name, donor.name)
-        ):
+        donor = _find_donor(donors, company.name)
+        if donor is not None and donor.id != company.id:
             log.info(
                 "company_id=%d name=%r: sibling enrichment from company_id=%d "
                 "name=%r unique_id=%r",
