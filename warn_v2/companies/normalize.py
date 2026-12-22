@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import html
 import re
+import unicodedata
 from urllib.parse import urlsplit
 
 # True legal-entity suffixes only. Order doesn't matter; matched token-wise after
@@ -46,7 +47,7 @@ _TRAILING_SITE_NO = re.compile(r"(?:\s+\d{3,})+\s*$")
 _DASH_SEGMENT = re.compile(r"\s+[-–]\s+(?P<seg>[^-–]+?)\s*$")  # noqa: RUF001
 # "Good Sports Plus Ltd. dba Arc" / "GMRI, Inc. d/b/a Eddie V's" -> keep the
 # legal entity before the trade name (consume an optional leading comma too).
-_DBA = re.compile(r"\s*,?\s+(?:d/b/a|d\.b\.a\.?|dba)\s+.*$", re.IGNORECASE)
+_DBA = re.compile(r"\s*,?\s+(?:d/b/a/?|d\.b\.?a\.?|dba)\s+.*$", re.IGNORECASE)
 # "TC&Js Enterprises, franchise operator of Chick-fil-A" -> drop the descriptive
 # clause. Keyed on markers so it never cuts a ", Inc."/law-firm-style name.
 _DESCRIPTIVE_CLAUSE = re.compile(
@@ -57,7 +58,22 @@ _DESCRIPTIVE_CLAUSE = re.compile(
 # "Advance Stores Company, Incorporated and its subsidiary, Golden State ..." ->
 # keep the parent. The subsidiary keyword trails "and its" rather than a bare
 # comma, so _DESCRIPTIVE_CLAUSE (comma-anchored) misses it.
-_SUBSIDIARY_CLAUSE = re.compile(r"\s+and\s+its\s+subsidiar(?:y|ies)\b.*$", re.IGNORECASE)
+# "Welcome Wagon a subsidiary of Move Inc." has no comma either.
+_SUBSIDIARY_CLAUSE = re.compile(
+    r"\s+(?:and\s+its\s+subsidiar(?:y|ies)\b|"
+    r"(?:a\s+)?(?:wholly[\s-]*owned\s+)?subsidiary\s+of\b|a\s+division\s+of\b).*$",
+    re.IGNORECASE,
+)
+# "Harriet Carter Gifts, Inc.; Fresh Finds LLC": several entities, keep the first.
+_SEMICOLON_LIST = re.compile(r"(?<=\w\w|\w\.)\s*;.*$")
+# "Kmart -- Store # 3608 -- Lakeland", "General Motors, LLC \u2014 Lansing Region":
+# unlike a single hyphen these never sit inside a name, so no spaces are needed.
+_WIDE_DASH = re.compile(r"\s*(?:--+|\u2014)\s*(?P<seg>.*)$")
+# "Take 5 Department 189", "K-Mart Store No. 3321", "Dick's ... Store #12".
+_STORE_NO_TAIL = re.compile(
+    r"[\s,-]+(?:store|unit|department|dept)\.?\s*(?:no\.?|number|#)?\s*:?\s*#?\s*\d+\b(?P<seg>.*)$",
+    re.IGNORECASE,
+)
 # Trailing footnote/status annotation introduced by a spaced asterisk:
 # "... *Due to COVID-19 Tampa, FL 33607". The required leading whitespace keeps
 # mid-name stars ("E*Trade") safe.
@@ -78,7 +94,7 @@ _TRAILING_BRACKET = re.compile(r"\s*\[[^\[\]]*\]\**\s*$")
 _TRAILING_PAREN_COUNT = re.compile(r"([)\]]|\bcounty)\s*\d{1,2}\s*$", re.IGNORECASE)
 # Dangling conjunction left over from a truncated multi-entity name:
 # "Alliance Castings Company, LLC Alliance (Stark) 394 and".
-_TRAILING_CONJ = re.compile(r"\s+(?:and|&)\s*$", re.IGNORECASE)
+_TRAILING_CONJ = re.compile(r"\s+(?:and|&|at)\s*$", re.IGNORECASE)
 # Leading filing-status noise: bare star wrappers ("**JC Penney (Cancelled)",
 # "*RESCINDED* Advanced Packaging, Inc.") and UPPERCASE status words
 # ("UPDATE First Brands Group ..."). Case-sensitive on the words so an ordinary
@@ -93,6 +109,26 @@ _LEADING_NOISE = re.compile(
 # ("10x Genomics", "3M", "10 Roads") safe; the middle is length-bounded so a
 # digit-prefixed name without a real ZIP can't trigger catastrophic backtracking.
 _TRAILING_ADDR_ZIP = re.compile(r"\s+\d{1,6}\s+.{0,80}?\b[A-Z]{2}\s+\d{5}(?:-\d{4})?\s*$")
+# The same without a ZIP. Needs a street word, or "Forever 21 Retail, CA" and
+# "Century 21 Real Estate, PA" read as addresses.
+_TRAILING_ADDR_STATE = re.compile(
+    r"\s+\d{1,6}\s+[^,]{0,40}?\b(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|"
+    r"Lane|Ln|Way|Parkway|Pkwy|Circle|Court|Ct|Place|Pl|Highway|Hwy|Center|Plaza)\b"
+    r".{0,60},\s*[A-Z]{2}\s*$"
+)
+# Notes a state's list appends to the employer: "PSA Airlines COVID19",
+# "Friday Health Plans Update", "Lockheed Martin-Rev to 7/20/15 WARN".
+_TRAILING_NOTE = re.compile(
+    r"[\s*/-]+(?:covid[\s-]*(?:19)?|updated?|revised|amended|(?:mass\s+)?layoffs?|"
+    r"(?:possible\s+)?closing|rif|(?:rev(?:ised|ision)?|correction)\s+to\s+\d.*)\s*$",
+    re.IGNORECASE,
+)
+# Bank charter / "et al" tails. Two words must remain: "Harris N.A." alone
+# would search for any company called Harris.
+_TRAILING_CHARTER = re.compile(
+    r"(?<=\w)(?P<sep>,?\s+)(?:N\.\s?A\.?|FSB|F\.S\.B\.?|(?i:et\.?\s?al\.?))\s*$"
+)
+_TRAILING_THE = re.compile(r",\s*the\s*$", re.IGNORECASE)
 # Trailing facility descriptors: "Target Corp. Distribution Center" -> the
 # parent; "Home Depot Design Center" -> "Home Depot". Kept narrow — only words
 # that are unambiguously facility tags, never a company's own name (so "5 Star
@@ -110,6 +146,7 @@ _GENERIC_SINGLE_TOKENS: frozenset[str] = frozenset({
     "partners", "holdings", "enterprises", "industries", "systems",
     "management", "center", "consulting", "logistics", "ministries",
     "foundation", "institute", "international", "national", "regional",
+    "store",
 })
 # Joining words ignored when checking that a match stays faithful to the original.
 _STOPWORDS: frozenset[str] = frozenset({
@@ -150,6 +187,8 @@ def search_name(name: str | None) -> str:
     # anchored rule below uses ``.*$``, which can't cross a "\n", so a multi-line
     # stored name would silently defeat the descriptive/paren/address strips.
     s = _WS.sub(" ", s)
+    # "Caf\u00e9" -> "Cafe": the provider and other states spell it without accents.
+    s = "".join(c for c in unicodedata.normalize("NFD", s) if not unicodedata.combining(c))
     # Leading status noise can stack ("**RESCINDED** Acme"); strip until stable,
     # but never down to nothing.
     head = s
@@ -160,7 +199,10 @@ def search_name(name: str | None) -> str:
         head = stripped
     if head.strip():
         s = head
-    s = _HASH_STORE_NO.sub(" ", _LEADING_STORE_NO.sub("", s))
+    s = _SEMICOLON_LIST.sub("", s)
+    s = _strip_tail(_WIDE_DASH, s)
+    s = _LEADING_STORE_NO.sub("", s)
+    s = _HASH_STORE_NO.sub(" ", _strip_tail(_STORE_NO_TAIL, s))
     s = _DBA.sub("", s)
     s = _DESCRIPTIVE_CLAUSE.sub("", s)
     s = _SUBSIDIARY_CLAUSE.sub("", s)
@@ -174,6 +216,12 @@ def search_name(name: str | None) -> str:
         s = _TRAILING_STAR_NOTE.sub("", s)
         s = _TRAILING_OPEN_PAREN.sub("", s)
         s = _TRAILING_ADDR_ZIP.sub("", s)
+        s = _TRAILING_ADDR_STATE.sub("", s)
+        s = _TRAILING_NOTE.sub("", s)
+        s = _TRAILING_THE.sub("", s)
+        charterless = _TRAILING_CHARTER.sub("", s)
+        if len(charterless.split()) >= 2:
+            s = charterless
         # Trailing parens/brackets can stack ("Foo (Bar) (1234)"); strip until stable.
         while True:
             stripped = _TRAILING_BRACKET.sub("", _TRAILING_PAREN.sub("", s))
@@ -195,8 +243,8 @@ def search_name(name: str | None) -> str:
 # mirror image of _DBA (which keeps the legal entity). Includes aka/fka — a
 # former or alternate name is still a searchable identity.
 _DBA_EXTRACT = re.compile(
-    r"\b(?:d/b/a|d\.b\.a\.?|dba|a/k/a|a\.k\.a\.?|aka|f/k/a|f\.k\.a\.?|fka)\b"
-    r"[:\s]+(?P<trade>.+)$",
+    r"\b(?:d/b/a|d\.b\.?a\.?|dba|a/k/a|a\.k\.a\.?|aka|f/k/a|f\.k\.a\.?|fka)\b"
+    r"[./:\s]+(?P<trade>.+)$",
     re.IGNORECASE,
 )
 
@@ -324,6 +372,16 @@ def alt_queries(name: str | None) -> list[str]:
         if len(out) == _MAX_ALT_QUERIES:
             break
     return out
+
+
+def _strip_tail(pattern: re.Pattern[str], s: str) -> str:
+    """Keep what precedes ``pattern``, unless its ``seg`` ends in a legal entity
+    (same exception as ``_strip_dash_segment``)."""
+    m = pattern.search(s)
+    if not m or not m.start():
+        return s
+    tail = _PUNCT.sub(" ", m.group("seg").lower()).split()
+    return s if tail and tail[-1] in _LEGAL_SUFFIXES else s[: m.start()]
 
 
 def _strip_dash_segment(s: str) -> str:
@@ -492,6 +550,19 @@ def cleaned_key(name: str | None) -> str:
     propagation), never for destructive merging.
     """
     return canonical_name(search_name(name))
+
+
+def differs_only_in_spacing(a: str, b: str) -> bool:
+    """True for "TalkAmerica" / "Talk America", which share no whole token, so
+    ``match_is_consistent`` can't see they agree. Needs a distinctive token on
+    each side: "Global Health Care" / "Global Healthcare" could be two firms."""
+    ka, kb = cleaned_key(a), cleaned_key(b)
+    return (
+        ka != kb
+        and ka.replace(" ", "") == kb.replace(" ", "")
+        and bool(_significant_tokens(a) - _GENERIC_MATCH_TOKENS)
+        and bool(_significant_tokens(b) - _GENERIC_MATCH_TOKENS)
+    )
 
 
 def canonical_name(name: str | None) -> str:

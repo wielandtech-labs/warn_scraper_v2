@@ -4,6 +4,7 @@ from __future__ import annotations
 from warn_v2.companies.normalize import (
     alt_queries,
     canonical_name,
+    cleaned_key,
     dba_name,
     is_unsearchable,
     match_is_consistent,
@@ -462,7 +463,7 @@ def test_is_unsearchable_flags_over_long_queries():
 
 def test_alt_queries_cut_to_the_company_the_filing_glued_things_onto():
     # Legal entity followed by a site / second entity / facility.
-    assert alt_queries("Safeway Inc. Store 0137") == ["Safeway Inc."]
+    assert search_name("Safeway Inc. Store 0137") == "Safeway Inc."  # primary query already
     assert alt_queries("DRUMMOND CO., INC. SHOAL CREEK MINE") == ["DRUMMOND CO., INC."]
     assert alt_queries("Hallmark Cards, Inc. and Hallmark Marketing Company, LLC") == [
         "Hallmark Cards, Inc."
@@ -520,3 +521,95 @@ def test_alt_queries_cap_and_never_repeat_the_primary():
     alts = alt_queries(name)
     assert 1 <= len(alts) <= 2
     assert search_name(name) not in alts
+
+
+# ---------------------------------------------------------------------------
+# Gaps found in the 2026-12 audit of provider misses
+# ---------------------------------------------------------------------------
+
+def test_search_name_strips_double_and_em_dash_sites():
+    assert search_name("Kmart -- Store # 3608 -- Lakeland") == "Kmart"
+    assert search_name("Delta Air Lines -- Miami") == "Delta Air Lines"
+    assert search_name("King Companies--Workforce Alternatives") == "King Companies"
+    assert search_name("General Motors, LLC \u2014 Lansing Region") == "General Motors, LLC"
+    # As with " - ", a segment that is itself a legal entity is kept.
+    assert search_name("Acme -- Widgets LLC") == "Acme -- Widgets LLC"
+
+
+def test_search_name_strips_trailing_covid_tag():
+    assert search_name("PSA Airlines COVID19") == "PSA Airlines"
+    assert search_name("Ahern Rentals - COVID-19") == "Ahern Rentals"
+    assert search_name("COVID19") == "COVID19"  # never down to nothing
+
+
+def test_search_name_strips_trailing_status_words():
+    assert search_name("Friday Health Plans Update") == "Friday Health Plans"
+    assert search_name("Tyson Foods, Inc (Amarillo B-Shift Operations) Updated") == (
+        "Tyson Foods, Inc"
+    )
+    assert search_name("MEDLAB mass layoff") == "MEDLAB"
+    assert search_name("Boeing Huntington Beach RIF") == "Boeing Huntington Beach"
+    assert search_name("Lockheed Martin-Rev to 7/20/15 WARN") == "Lockheed Martin"
+    assert search_name("Public Storage Correction to 7/22/26 WARN") == "Public Storage"
+    # Words that merely start like a status word are part of the name.
+    assert search_name("Bay Correctional Facility") == "Bay Correctional Facility"
+
+
+def test_search_name_strips_bank_charter_and_et_al():
+    assert search_name("Capital One, N.A.") == "Capital One"
+    assert search_name("Anchor Bank FSB") == "Anchor Bank"
+    assert search_name("Gebbers Farms, Etal") == "Gebbers Farms"
+    # One leftover word is too little to search on ("Harris" is any Harris).
+    assert search_name("Harris N.A.") == "Harris N.A."
+
+
+def test_search_name_strips_unhashed_store_numbers():
+    assert search_name("Take 5 Department 189") == "Take 5"
+    assert search_name("K-Mart Store No. 3321") == "K-Mart"
+    assert search_name("Sur La Table, Store 122") == "Sur La Table"
+    assert search_name("Dick's Sporting Goods Store #12") == "Dick's Sporting Goods"
+    assert search_name("Company Store 2 LLC") == "Company Store 2 LLC"  # a legal entity
+    assert search_name("Store #128") == "Store"  # no company in it at all
+    assert is_unsearchable(search_name("Store #128"))
+
+
+def test_search_name_strips_more_dba_and_subsidiary_spellings():
+    assert search_name("Gulf Coast Optometry, P.A., D.Ba. Global Care Optometry") == (
+        "Gulf Coast Optometry, P.A."
+    )
+    assert dba_name("Gulf Coast Optometry, P.A., D.Ba. Global Care Optometry") == (
+        "Global Care Optometry"
+    )
+    assert search_name("Ideal Mortgage Bankers d/b/a/ Lend America") == "Ideal Mortgage Bankers"
+    assert dba_name("Ideal Mortgage Bankers d/b/a/ Lend America") == "Lend America"
+    assert dba_name("Acme Holdings d.b.a. Eddie V's") == "Eddie V's"
+    assert search_name("Welcome Wagon a subsidiary of Move Inc.") == "Welcome Wagon"
+    assert search_name("HMS Business Services, Inc. wholly owned subsidiary of HMS Holdings") == (
+        "HMS Business Services, Inc."
+    )
+
+
+def test_search_name_keeps_first_of_semicolon_list():
+    assert search_name("Harriet Carter Gifts, Inc.; Fresh Finds LLC; Wise and Well LLC") == (
+        "Harriet Carter Gifts, Inc."
+    )
+    assert search_name("Ben &amp; Jerry&rsquo;s") == "Ben & Jerry's"  # entity ";" is not a list
+
+
+def test_search_name_strips_address_without_zip():
+    assert search_name("DRS Technologies 141 North Avenue Bridgeport, CT") == "DRS Technologies"
+    assert search_name("Take 5 Oil Change, LLC") == "Take 5 Oil Change, LLC"
+    assert search_name(
+        "Avante-Waynesboro 4601 Sheridan Street, Suite 500 Hollywood, FL"
+    ) == "Avante-Waynesboro"
+    # A number in the name is not a street number.
+    for name in ("Forever 21 Retail, CA", "Century 21 Real Estate, PA", "Route 66 Casino, NM"):
+        assert search_name(name) == name
+    assert search_name("Level 10 Construction, LP") == "Level 10 Construction, LP"
+
+
+def test_search_name_folds_accents_and_inverted_the():
+    assert search_name("Hard Rock Caf\u00e9 Miami") == "Hard Rock Cafe Miami"
+    assert search_name("Acme\u2122 Widgets") == "Acme\u2122 Widgets"  # not "AcmeTM"
+    assert cleaned_key("Bon App&eacute;tit") == cleaned_key("Bon Appetit")
+    assert search_name("Cheesecake Factory Express, The") == "Cheesecake Factory Express"

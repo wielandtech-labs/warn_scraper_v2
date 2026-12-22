@@ -1008,6 +1008,71 @@ def test_sibling_prepass_requires_faithful_match(db) -> None:
     assert donor.unique_id == "777777777"
 
 
+@pytest.mark.parametrize(
+    ("known", "filed"),
+    [
+        ("Talk America Inc.", "TalkAmerica"),  # spacing only
+        ("Cisco Systems, Inc.", "CISCO SYTEMS, INC"),  # reviewed spelling fix
+        ("Kmart Corporation", "Kmart -- Store # 3608 -- Lakeland"),  # cleaner gap
+    ],
+)
+def test_sibling_prepass_matches_other_spellings(db, known, filed) -> None:
+    _provider_enriched(db, known, "555555555")
+    twin = _company(db, name=filed)
+    db.commit()
+    provider = _MissProviderCounting()
+    enrich_batch(db, _StubClient(), provider=provider, inter_delay_s=0, tiers={"provider"})
+    db.refresh(twin)
+    assert twin.unique_id == "555555555"
+    assert provider.calls == []
+
+
+def test_sibling_exact_name_wins_over_other_spacing(db) -> None:
+    """Two spacings with different ids are ambiguous only for a third spelling."""
+    _provider_enriched(db, "Delta Air Lines, Inc.", "111111111")
+    _provider_enriched(db, "Delta Airlines LLC", "222222222")
+    exact = _company(db, name="Delta Air Lines -- Miami")
+    third = _company(db, name="DeltaAirlines")
+    db.commit()
+    enrich_batch(
+        db, _StubClient(), provider=_MissProviderCounting(), inter_delay_s=0, tiers={"provider"}
+    )
+    db.refresh(exact)
+    db.refresh(third)
+    assert exact.unique_id == "111111111"
+    assert third.unique_id is None
+
+
+@pytest.mark.parametrize(
+    ("known", "filed"),
+    [
+        ("Quicksilver Inc", "Quiksilver, Inc."),  # one letter apart, two companies
+        ("Global Healthcare LLC", "Global Health Care"),  # generic words only
+        ("Eastern Airlines, LLC", "EASTERN AIR LINES, INC."),  # reused name
+        ("EASTERN AIR LINES, INC.", "Eastern Airlines, LLC"),  # and the other way
+    ],
+)
+def test_sibling_prepass_rejects_lookalikes(db, known, filed) -> None:
+    _provider_enriched(db, known, "555555555")
+    twin = _company(db, name=filed)
+    db.commit()
+    enrich_batch(
+        db, _StubClient(), provider=_MissProviderCounting(), inter_delay_s=0, tiers={"provider"}
+    )
+    db.refresh(twin)
+    assert twin.unique_id is None
+
+
+def test_spelling_fixes_are_in_key_form() -> None:
+    from warn_v2.companies.normalize import cleaned_key
+    from warn_v2.enrichment.worker import _spelling_fixes
+
+    fixes = _spelling_fixes()
+    assert len(fixes) > 400
+    assert not set(fixes) & set(fixes.values())  # no chains
+    assert all(cleaned_key(k) == k for k in fixes)
+
+
 def test_sibling_prepass_dry_run_writes_nothing(db) -> None:
     from datetime import UTC, datetime
 
