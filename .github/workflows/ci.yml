@@ -91,8 +91,8 @@ jobs:
         run: .github/scripts/check_chart_version.sh HEAD^1
 
   # Renders the chart and checks it for the mistakes that have broken prod
-  # (tests/test_chart.py). GitHub-hosted runners ship helm; the self-hosted
-  # ones don't, so the `test` job skips this file.
+  # (tests/test_chart.py). Runs GitHub-hosted because those runners ship helm;
+  # where it is missing, the file skips itself.
   chart:
     runs-on: ubuntu-latest
     steps:

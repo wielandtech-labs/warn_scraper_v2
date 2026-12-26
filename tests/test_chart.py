@@ -1,6 +1,7 @@
 """Rendered-manifest checks for charts/warn-v2, one per way the chart broke prod.
 
 Needs the ``helm`` binary, so it is skipped without one; CI's `chart` job runs it.
+Sees chart defaults only: prod's overrides live in w_homelab's HelmRelease.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ _VALUES = {
     },
     "api": {"ingress": {"enabled": True}},
     "enricher": {"providerImage": "example.test/provider:test"},
-    "bqExport": {"project": "test"},
+    "bqExport": {"enabled": True, "project": "test"},
 } | {
     key: {"enabled": True}
     for key in (
@@ -35,7 +36,6 @@ _VALUES = {
         "signup", "stripe",
     )
 }
-_VALUES["bqExport"]["enabled"] = True
 
 
 @pytest.fixture(scope="module")
