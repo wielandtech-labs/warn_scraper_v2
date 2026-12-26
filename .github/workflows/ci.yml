@@ -90,11 +90,36 @@ jobs:
       - name: Chart version moved if the chart changed
         run: .github/scripts/check_chart_version.sh HEAD^1
 
+  # Renders the chart and checks it for the mistakes that have broken prod
+  # (tests/test_chart.py). Runs GitHub-hosted because those runners ship helm;
+  # where it is missing, the file skips itself.
+  chart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v8.1.0
+        with:
+          enable-cache: true
+      - name: Set up Python 3.13
+        run: uv python install 3.13
+      - name: Sync deps
+        run: uv sync --extra dev
+      - name: Test (chart)
+        # The tests skip themselves without helm; fail if any did.
+        shell: bash
+        run: |
+          uv run python -m pytest tests/test_chart.py -v -rs | tee pytest.log
+          if grep -q SKIPPED pytest.log; then
+            echo "::error::Chart tests were skipped"
+            exit 1
+          fi
+
   test-postgres:
-    # The ON CONFLICT branch of upsert_notices (tests/test_upsert_postgres.py)
-    # needs a real Postgres, and the self-hosted runners have no Docker daemon
-    # for a service container. So this one file runs on a GitHub-hosted runner
-    # (free for this public repo) against the major version prod runs.
+    # What SQLite can't stand in for: the ON CONFLICT branch of upsert_notices,
+    # and the migrations. The self-hosted runners have no Docker daemon for a
+    # service container, so these files run on a GitHub-hosted runner (free for
+    # this public repo) against the major version prod runs. It picks up
+    # every test file that reads TEST_POSTGRES_URL.
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -122,7 +147,8 @@ jobs:
         # so this job can't go green while testing nothing.
         shell: bash
         run: |
-          uv run python -m pytest tests/test_upsert_postgres.py -v -rs | tee pytest.log
+          files="$(grep -l TEST_POSTGRES_URL tests/test_*.py)"
+          uv run python -m pytest $files -v -rs | tee pytest.log
           if grep -q SKIPPED pytest.log; then
             echo "::error::Postgres tests were skipped"
             exit 1

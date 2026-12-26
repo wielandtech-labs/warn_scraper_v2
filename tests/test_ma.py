@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import sys
+from contextlib import contextmanager
 from pathlib import Path
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -119,3 +122,42 @@ def test_ma_discover_returns_empty_after_exhausting_attempts() -> None:
     urls = _discover_csv_links(page, attempts=3)
     assert urls == []
     assert page.goto_calls == 3  # tried every attempt, then gave up
+
+
+def test_ma_fetch_captures_the_csv_as_a_browser_download(monkeypatch, tmp_path) -> None:
+    """Regression (1cc58af, 0acb306, da0f1c9): Akamai 403s the CSV for httpx and
+    ctx.request; only a page navigation gets it, and that navigation *raises*
+    "Download is starting" while the file arrives as a download."""
+    csv_file = tmp_path / "warn.csv"
+    csv_file.write_bytes(
+        b"RECEIVED,EMPLOYER,CITY/TOWN,REGION,DATE(S) OF LAYOFFS,# EMPLOYEES IMPACTED\r\n"
+        b"7/1/2026,Acme,Milton,Southeast,8/30/2026,65\r\n"
+    )
+
+    class Page(_FakePage):
+        def goto(self, url: str, **kwargs: object) -> None:
+            super().goto(url, **kwargs)
+            if ".csv" in url:
+                raise RuntimeError("Page.goto: Download is starting")
+
+        @contextmanager
+        def expect_download(self, **_: object):
+            yield SimpleNamespace(value=SimpleNamespace(path=lambda: csv_file))
+
+    # No ``request`` on the context: going back to ctx.request fails here.
+    context = SimpleNamespace(new_page=lambda: Page(empty_loads=0))
+    browser = SimpleNamespace(new_context=lambda **_: context, close=lambda: None)
+
+    @contextmanager
+    def sync_playwright():
+        yield SimpleNamespace(chromium=SimpleNamespace(launch=lambda **_: browser))
+
+    # CI installs no Playwright, so stand in for the module.
+    api = ModuleType("playwright.sync_api")
+    api.sync_playwright = sync_playwright  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "playwright", ModuleType("playwright"))
+    monkeypatch.setitem(sys.modules, "playwright.sync_api", api)
+
+    scraper = get_scraper("MA")
+    rows = scraper.parse(scraper.fetch())
+    assert [(r.employer, r.layoff_count) for r in rows] == [("Acme", 65)]

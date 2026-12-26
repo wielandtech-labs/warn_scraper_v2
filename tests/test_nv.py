@@ -287,3 +287,42 @@ def test_nv_archive_2021_ocr(nv_archive_2021: bytes) -> None:
     # (which keeps the row but silently nulls its count, invisible to a row count).
     assert all(r.layoff_count is not None for r in rows)
     assert sum(r.layoff_count for r in rows) == 1198
+
+
+def test_nv_rows_from_words_bridging_tops() -> None:
+    """Regression (#219): words at in-between tops must not chain two rows into one.
+
+    Grouping by the gap to the previous word merged adjacent rows whenever the
+    city/county words sat between them, and one of the two notices vanished.
+    The OCR test below shows it on the real scan, but is skipped without
+    tesseract, so CI needs this one.
+    """
+    from warn_v2.scrapers.states.nv import _ARCHIVE_XBOUNDS, _rows_from_words
+
+    def w(text: str, x0: float, top: float) -> dict:
+        return {"text": text, "x0": x0, "top": top}
+
+    words = [
+        w("1/14/2021", 74, 100.0), w("4", 238.8, 101.5), w("Wyndham", 293, 101.5),
+        w("Reno", 456, 103.0), w("Washoe", 528, 104.0),
+        w("Elko", 456, 106.0), w("Elko", 528, 107.0),
+        w("1/26/2021", 74, 109.5), w("13", 238.8, 109.0), w("Sykes", 293, 108.5),
+        w("Footnote", 293, 140.0),  # far from every row: dropped
+    ]
+    rows = _rows_from_words(words, _ARCHIVE_XBOUNDS[2021])
+    assert [(r["rcv_date"], r["count"], r["employer"], r["city"], r["county"]) for r in rows] == [
+        ("1/14/2021", "4", "Wyndham", "Reno", "Washoe"),
+        ("1/26/2021", "13", "Sykes", "Elko", "Elko"),
+    ]
+
+
+def test_nv_does_not_read_the_frozen_look_alike(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression (#446): ..._w_Logo_.pdf still answers 200 but froze on 2026-07-01,
+    so reading it looked healthy while NV went stale for four months."""
+    from warn_v2.scrapers.states import nv
+
+    fetched: list[str] = []
+    monkeypatch.setattr(nv, "conditional_get", lambda url, **_: fetched.append(url) or b"pdf")
+    get_scraper("NV").fetch()
+    assert fetched
+    assert not any(u.endswith("_Logo_.pdf") for u in fetched)

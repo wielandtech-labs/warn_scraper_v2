@@ -9,6 +9,7 @@ from decimal import Decimal
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import event
 
 from warn_v2 import auth
 from warn_v2.api.routes import exports
@@ -285,3 +286,25 @@ def test_event_columns_come_after_paid_tier_columns(api_client, db):
         "parent_company_name", "global_ultimate_name", "employee_count",
         "is_amendment", "event_id", "counted_layoffs",
     ]
+
+
+def test_exports_use_a_server_side_cursor(api_client, db):
+    """Regression (#190): exports loaded every row before sending the first byte
+    and OOMKilled the API pod."""
+    _notice(db)
+    db.commit()
+    seen = []
+
+    def record(state):
+        if state.is_select:
+            seen.append((str(state.statement), state.execution_options.get("yield_per")))
+
+    event.listen(db, "do_orm_execute", record)
+    try:
+        for path in ("notices", "companies"):
+            seen.clear()
+            assert api_client.get(f"/api/{path}/export").status_code == 200
+            table = [y for sql, y in seen if f"FROM {path}" in sql]
+            assert table and all(table), f"{path} export is not streamed: {seen}"
+    finally:
+        event.remove(db, "do_orm_execute", record)

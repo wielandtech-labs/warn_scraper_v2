@@ -88,3 +88,22 @@ def test_hi_raises_on_bad_html() -> None:
     with pytest.raises(ParseFailed):
         # No <p> elements at all — should raise ParseFailed
         scraper.parse(b"<html><body><div>no paragraphs</div></body></html>")
+
+
+def test_hi_parses_current_year_wdd_list() -> None:
+    """Regression (#300): in Aug 2026 the current year moved to /wdd/warn-notices/,
+    an "Employer, then date" list with no dated <p> paragraphs, and HI parsed 0 rows."""
+    html = """<div class="elementor-widget-text-editor"><p>Most recent notices</p></div>
+    <ul class="wp-block-list">
+      <li><a href="/wdd/acme/">Acme &#8211; Maui &#8211; August 3, 2026</a></li>
+      <li><a href="https://labor.hawaii.gov/wdd/beta/">Beta Resorts &#8211; July 15, 2026</a></li>
+      <li><a href="https://labor.hawaii.gov/wdd/about/">About WARN &#8211; read more</a></li>
+    </ul>"""
+    scraper = get_scraper("HI")
+    rows = scraper.parse(html.encode())
+    assert [(r.employer, r.notice_date) for r in rows] == [
+        ("Acme \N{EN DASH} Maui", date(2026, 8, 3)),
+        ("Beta Resorts", date(2026, 7, 15)),
+    ]
+    assert rows[0].raw_notice_url == "/wdd/acme/"
+    assert validate(scraper, rows).ok

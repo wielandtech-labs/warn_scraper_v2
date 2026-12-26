@@ -1,15 +1,17 @@
 """NY scraper tests against a fixture CSV from the Tableau Public dashboard."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from warn_v2.pipeline.validate import validate
-from warn_v2.scrapers.base import ParseFailed
+from warn_v2.scrapers.base import ParseFailed, ScrapeFailed
 from warn_v2.scrapers.registry import get_scraper
-from warn_v2.scrapers.states.ny import _parse_address
+from warn_v2.scrapers.states.ny import _crosstab_download, _parse_address
 
 FIXTURE = (
     Path(__file__).resolve().parent.parent
@@ -148,3 +150,66 @@ def test_ny_parses_utf16_crosstab_export() -> None:
     assert first.zip == "10022"
     assert first.county == "New York"
     assert first.extra.get("layoff_type") == "Permanent"
+
+
+# --- Tableau crosstab export (#492, #511): the .csv endpoint is gone, and the
+# --- dialog preselects a pivoted sheet and defaults to Excel.
+
+
+class _Thumb:
+    def __init__(self, name: str, selected: bool) -> None:
+        self.name, self.selected = name, selected
+
+    def inner_text(self) -> str:
+        return f" {self.name}\n"
+
+    def get_attribute(self, _name: str) -> str:
+        return "true" if self.selected else "false"
+
+    def click(self) -> None:  # clicking toggles
+        self.selected = not self.selected
+
+    def wait_for(self, **_: object) -> None: ...
+
+
+class _TableauPage:
+    def __init__(self, sheets: dict[str, bool], path: Path) -> None:
+        self.thumbs = [_Thumb(n, s) for n, s in sheets.items()]
+        self.path = path
+        self.format = "excel"
+        self.exported: tuple[list[str], str] | None = None
+
+    def click(self, selector: str, **_: object) -> None:
+        if "export-crosstab" in selector:
+            self.exported = ([t.name for t in self.thumbs if t.selected], self.format)
+
+    def check(self, selector: str) -> None:
+        assert "csv" in selector
+        self.format = "csv"
+
+    def locator(self, _selector: str):
+        return SimpleNamespace(
+            first=self.thumbs[0], count=lambda: len(self.thumbs), nth=self.thumbs.__getitem__
+        )
+
+    @contextmanager
+    def expect_download(self, **_: object):
+        yield SimpleNamespace(value=SimpleNamespace(path=lambda: self.path))
+
+
+@pytest.mark.parametrize("target_selected", [False, True])
+def test_ny_exports_only_the_flat_sheet_as_csv(target_selected: bool) -> None:
+    export = FIXTURE.with_name("crosstab_utf16.csv")
+    page = _TableauPage(
+        {"Dash_Table": True, "A_Excel_Table": target_selected, "Map": False}, export
+    )
+    raw = _crosstab_download(page)
+    assert page.exported == (["A_Excel_Table"], "csv")
+    assert get_scraper("NY").parse(raw)
+
+
+def test_ny_export_names_the_sheets_when_the_target_is_gone() -> None:
+    page = _TableauPage({"Dash_Table": True, "Map": False}, FIXTURE)
+    with pytest.raises(ScrapeFailed, match="Dash_Table"):
+        _crosstab_download(page)
+    assert page.exported is None

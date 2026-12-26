@@ -1,14 +1,18 @@
 """Tests for backfill_geo — streaming (yield_per) and basic correctness."""
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from click.testing import CliRunner
 
+from warn_v2.cli import main
 from warn_v2.db.models import Location, Notice
 from warn_v2.geo.geocoder import GeoResult
+from warn_v2.scripts import backfill_geo
 from warn_v2.scripts.backfill_geo import backfill
 
 _ZIP_RESULT = GeoResult(Decimal("29.76"), Decimal("-95.36"), "zip")
@@ -240,3 +244,46 @@ def test_rerun_address_keeps_coords_on_out_of_state_census(db) -> None:
     db.expire_all()
     refreshed = db.get(Location, loc.id)
     assert float(refreshed.lat) == pytest.approx(33.749)  # unchanged
+
+
+def test_backfill_does_not_accumulate_objects(db) -> None:
+    """Regression (ec75e16, 8a82750): the job loaded every location at once and was
+    OOMKilled. Checks how many rows the session holds, not how it lets them go."""
+    for i in range(40):
+        _notice(db, loc=_location(db, city=f"City{i}", zip=f"{77000 + i:05d}"))
+    db.commit()
+    db.expunge_all()
+
+    held: list[int] = []
+
+    def fake_geocode(*_a: object, **_k: object) -> GeoResult:
+        held.append(len(sessions[0].identity_map))
+        return _ZIP_RESULT
+
+    sessions: list = []
+    real_scope = backfill_geo.session_scope
+
+    @contextmanager
+    def scope():
+        with real_scope() as session:
+            sessions.append(session)
+            yield session
+
+    with (
+        patch.object(backfill_geo, "session_scope", scope),
+        patch.object(backfill_geo, "geocode", fake_geocode),
+    ):
+        backfill(batch_size=5)
+
+    assert len(held) == 40
+    # One batch of locations plus the notice in hand, however many rows there are.
+    assert max(held) <= 6
+
+
+@pytest.mark.parametrize("flags", [[], ["--rerun-address"], ["--fix-out-of-state"]])
+def test_cli_reports_every_mode(db, flags: list[str]) -> None:
+    """Regression (d768fe9): the command did its work, then died with a KeyError
+    printing a stats key the geocoder refactor had renamed."""
+    result = CliRunner().invoke(main, ["backfill-geo", *flags])
+    assert result.exit_code == 0, result.output
+    assert "considered=0" in result.output

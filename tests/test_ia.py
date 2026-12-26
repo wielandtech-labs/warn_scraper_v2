@@ -271,3 +271,24 @@ def test_dedup_different_dates_not_collapsed() -> None:
     ]
     result = _dedup_zip_variance(rows)
     assert len(result) == 2
+
+
+def test_ia_banner_and_relabelled_header() -> None:
+    """Regression (#85): in June 2026 Iowa put a title banner above the table and
+    renamed columns, so a header fixed at row 0 with the old labels found nothing."""
+    renamed = {"Address Line 1": "Street Address", "St": "State",
+               "Emp #": "Number of Employees Affected"}
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.append(["WARN Event Log"])
+    ws.append(["Source: Iowa Workforce Development"])
+    ws.append([])
+    ws.append([renamed.get(c, c) for c in _COLS])
+    for r in _ROWS:
+        ws.append(list(r))
+    buf = io.BytesIO()
+    wb.save(buf)
+
+    scraper = get_scraper("IA")
+    # Same rows, every field included, as from the old layout.
+    assert scraper.parse(buf.getvalue()) == scraper.parse(_build_xlsx())
