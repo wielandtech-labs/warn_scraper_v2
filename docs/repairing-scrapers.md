@@ -33,11 +33,11 @@ human reviewing the PR.)
 /loop 6h /heal-scraper    # re-check on an interval
 ```
 
-For unattended runs, a local Windows Task Scheduler entry (or WSL cron) launches
-Claude Code headless shortly after the nightly scrape — see
+It also runs unattended every day, as the `daily-heal-scraper` CronJob in the
+homelab cluster. See
 [`.claude/commands/heal-scraper.md`](../.claude/commands/heal-scraper.md) for the
-scheduled-task recipe. The op needs only `git`/`gh` and the local venv; no
-cluster access (reproduction is live), so it runs fine off the dev machine.
+schedule, where its config lives and how to read its reports. The op needs only
+`git`/`gh` and the repo's venv; no cluster access (reproduction is live).
 
 **Environment:**
 

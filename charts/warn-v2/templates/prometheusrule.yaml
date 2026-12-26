@@ -91,13 +91,18 @@ spec:
         # for weeks while reporting ok). The heal task targets p < 0.01; the
         # page is deliberately stricter (0.001) so it stays rare: with ~48
         # states checked continuously, 0.01 would page on chance quiet
-        # spells. Low-volume states can't trip it at all; their stale
+        # spells. The rate is capped at two postings a week, so no state pages
+        # before ~24 quiet days. `for: 26h` spans a full day so the daily heal
+        # task always gets a run at the state before this pages. min by (state):
+        # the gauge carries the API pod's labels, and every deploy starts a new
+        # series, which would restart the 26h wait.
+        # Low-volume states can't trip it at all; their stale
         # sources show up as warn_source_drift, which is NOT alerted on —
         # landing-page link sets change legitimately (a new monthly file),
         # so drift is only an input for the heal agent (/api/freshness).
         - alert: WarnStateSilent
-          expr: warn_state_silence_probability < 0.001
-          for: 6h
+          expr: min by (state) (warn_state_silence_probability) < 0.001
+          for: 26h
           labels:
             severity: warning
           annotations:
@@ -105,7 +110,9 @@ spec:
             description: >-
               No new notice for {{ "{{ $labels.state }}" }} in long enough that
               chance is under 0.1% at its usual rate (p={{ "{{ $value }}" }}).
-              The scraper is probably reading a stale source. See
+              The scraper may be reading a stale source. The daily heal task
+              should have checked this state by now: read its latest report.
+              If it is missing or unresolved, see
               https://warnindex.com/api/freshness and run
               /heal-scraper {{ "{{ $labels.state }}" }}.
 
