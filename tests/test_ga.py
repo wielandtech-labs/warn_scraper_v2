@@ -150,3 +150,16 @@ def test_ga_navigate_pages_past_the_200_row_cap() -> None:
     rows = scraper.parse(html)
     assert len(rows) == 286
     assert len({r.raw_notice_url for r in rows}) == 286
+
+
+def test_ga_navigate_does_not_wait_for_network_idle() -> None:
+    """Regression (fc245ec): the page's background XHRs never settle, so waiting
+    for "networkidle" timed out every run in production."""
+    waits: list[object] = []
+
+    class Page(_FakeDataTablesPage):
+        def goto(self, *a, **k) -> None:
+            waits.append(k.get("wait_until"))
+
+    get_scraper("GA")._navigate(Page(total=30))
+    assert waits == ["load"]

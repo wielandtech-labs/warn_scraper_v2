@@ -190,3 +190,12 @@ def test_company_name_in_brief():
     assert "Widget Corp" in brief
     assert "TX" in brief
     assert "100" in brief
+
+
+def test_web_search_tool_has_no_unsupported_fields():
+    """Regression (903964f): the API rejects max_results on the built-in web
+    search tool, so every enrichment call failed with a 400."""
+    from warn_v2.enrichment.tools import TOOL_DEFS
+
+    (search,) = [t for t in TOOL_DEFS if t["name"] == "web_search"]
+    assert "max_results" not in search

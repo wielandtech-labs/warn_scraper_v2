@@ -15,6 +15,7 @@ import respx
 
 from warn_v2.db.models import Notice
 from warn_v2.scrapers.base import NoticeRow
+from warn_v2.scrapers.registry import get_scraper
 from warn_v2.scripts.backfill_historical import backfill_historical
 
 # ---------------------------------------------------------------------------
@@ -2300,3 +2301,44 @@ def test_wayback_helpers(monkeypatch) -> None:
         )
         rows = wayback.cdx_query({"url": "x.test/", "matchType": "prefix"})
     assert rows == [["20100101000000", "http://x.test/1.pdf"]]
+
+
+# --- file downloads: Wayback refuses bursts (#194), live hosts refuse bots (#122)
+
+
+def _url_list_run(monkeypatch, url: str, statuses: list[int]):
+    """Run _backfill_url_list on one URL; returns (requests, sleeps, ingested)."""
+    from warn_v2.scripts import backfill_historical as bh
+
+    requests: list[dict] = []
+    sleeps: list[float] = []
+    ingested: list[bytes] = []
+
+    def get(u, headers=None, **_):
+        requests.append(headers or {})
+        return httpx.Response(
+            statuses[len(requests) - 1], content=b"file", request=httpx.Request("GET", u)
+        )
+
+    monkeypatch.setattr(bh.httpx, "get", get)
+    monkeypatch.setattr(bh.time, "sleep", sleeps.append)
+    monkeypatch.setattr(bh, "_record_run", lambda *a, **k: None)
+    monkeypatch.setattr(bh, "_ingest_raw", lambda _s, raw, **_: ingested.append(raw))
+    spec = bh.BackfillSpec(discover_urls=lambda: [url])
+    bh._backfill_url_list(get_scraper("NM"), spec, {"years_attempted": 0}, dry_run=True)
+    return requests, sleeps, ingested
+
+
+def test_url_list_backfill_outlasts_two_wayback_refusals(monkeypatch):
+    url = "https://web.archive.org/web/2020id_/https://x.test/a.pdf"
+    requests, sleeps, ingested = _url_list_run(monkeypatch, url, [503, 429, 200])
+    assert ingested == [b"file"]
+    assert len(requests) == 3
+    backoffs = [s for s in sleeps if s >= 30]
+    assert len(backoffs) == 2 and backoffs[0] < backoffs[1]
+
+
+def test_url_list_backfill_sends_a_browser_user_agent(monkeypatch):
+    requests, _, ingested = _url_list_run(monkeypatch, "https://x.test/a.pdf", [200])
+    assert ingested == [b"file"]
+    assert "Chrome/" in requests[0].get("User-Agent", "")

@@ -197,3 +197,24 @@ def test_nm_backfill_stamps_each_pdf_url() -> None:
     parse = _BACKFILL["NM"].parse_for_url(url)
     rows = parse(NEW_FIXTURE.read_bytes())
     assert rows and all(r.source_url == url for r in rows)
+
+
+def test_nm_requests_look_like_a_browser(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Regression (#86): the state's WAF answers a scraper-looking User-Agent with
+    a 200 "The requested URL was rejected" page instead of the PDF."""
+    from warn_v2.scrapers.states import nm
+
+    _freeze_year(monkeypatch, nm, 2026)
+    pdf = NEW_FIXTURE.read_bytes()
+    agents: list[str] = []
+
+    def waf_get(url: str, headers: dict[str, str] | None = None, **_: object):
+        agent = (headers or {}).get("User-Agent", "python-httpx")
+        agents.append(agent)
+        if "Chrome/" not in agent or "warn" in agent.lower():
+            return _Resp(url, b"<html>The requested URL was rejected.</html>")
+        return _Resp(url, pdf if url.endswith(".pdf") else _PAGE_HTML)
+
+    monkeypatch.setattr(nm.httpx, "get", waf_get)
+    assert get_scraper("NM").fetch() == pdf
+    assert len(agents) == 2  # landing page and PDF both got through
