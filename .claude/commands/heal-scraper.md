@@ -70,10 +70,11 @@ PY
 - **silent**: the state's last *new* notice (first-seen time: the newest
   `scraped_at` among notices dated within the past year) is so old that, at
   the state's usual rate (its notices in the year before its newest
-  notice_date), the Poisson chance of that much quiet is under 1%. It uses
+  notice_date, capped at two postings a week because notices arrive in
+  batches), the Poisson chance of that much quiet is under 1%. It uses
   first-seen time, not notice_date, because some states publish weeks late
   (NY's median lag is ~60 days), and so a backfill of old years can't make a
-  state look alive. It catches high-volume states within weeks; a ~5/yr state
+  state look alive. It catches high-volume states after ~16 quiet days; a ~5/yr state
   essentially never trips it.
 - **drift**: after each nightly scrape, prod fetches every state's human
   landing page and records its final URL (after redirects) and its set of
@@ -200,19 +201,27 @@ a short roll-up.
 - **Sweep all states, self-paced:** `/loop /heal-scraper`
 - **Re-check on an interval:** `/loop 6h /heal-scraper`
 
-### Unattended local scheduled task
+### Unattended daily run
 
-The op needs only the local venv, `git`, and `gh` — no cluster access (it
-reproduces live). On the Ubuntu admin workstation it runs headless as the
-`daily-heal-scraper` scheduled task, shortly after the nightly prod scrape
-(`17 7 * * *`): a user systemd timer runs `claude-task daily-heal-scraper`
-(`claude -p` with that task's own `ALLOWED_TOOLS` allowlist, never
-`--dangerously-skip-permissions`) as the unprivileged `claude-agent` user, from
-its own clone, with a write token for this repo in `GH_TOKEN`. The runner and its
-config are described in the workstation's global CLAUDE.md.
+The op needs only the repo's venv, `git`, and `gh`: no cluster access (it
+reproduces live). It runs headless every day at 06:30 America/Detroit as the
+`daily-heal-scraper` CronJob in the homelab cluster (namespace `claude-tasks`),
+about four hours after the nightly prod scrape (07:17 UTC). Its prompt,
+schedule and `ALLOWED_TOOLS` allowlist live in `wielandtech-labs/w_homelab`
+under `clusters/prod/apps/claude-tasks/tasks/daily-heal-scraper/`. It replaced
+the workstation timer on 2026-11-30; keep any workstation copy off, or two runs
+can open duplicate PRs.
+
+Every run pushes its roll-up to the `claude-tasks` ntfy topic with the full
+report attached, including states it checked and found quiet. The same report is
+the pod log:
+
+```bash
+kubectl get jobs -n claude-tasks --sort-by=.metadata.creationTimestamp | grep heal
+kubectl logs -n claude-tasks job/<job>
+```
 
 In headless `-p` mode the first un-allowlisted tool call is denied, not prompted,
-so a new step that needs another command shows up as a permission denial in the
-run's result: widen that task's allowlist narrowly rather than bypassing
-permissions. Output is draft PRs for human review — nothing deploys until you
-merge.
+so a new step that needs another command shows up as a `denied:` line in the pod
+log: widen that task's allowlist narrowly rather than bypassing permissions.
+Output is draft PRs for human review. Nothing deploys until you merge.

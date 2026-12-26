@@ -65,13 +65,29 @@ def test_silence_probability_formula() -> None:
 
 @pytest.mark.parametrize(
     ("n", "age", "expect"),
-    [(40, 44, 0.00805), (127, 36, 3.6e-6), (73, 37, 6.1e-4), (61, 36, 0.00244)],
+    [(40, 44, 0.00805), (127, 36, 3.5e-5), (73, 37, 6.1e-4), (61, 36, 0.00244)],
 )
 def test_backtest_2026_12_12_states_flag(n: int, age: int, expect: float) -> None:
     # KY, IL, MI, WI as they stood before the 2026-12-12 fixes.
     p = silence_probability(n, age)
     assert p == pytest.approx(expect, rel=0.02)
     assert p < fr.SILENCE_THRESHOLD
+
+
+def test_batched_postings_do_not_flag() -> None:
+    # CA, 2026-12: ~1,480 notices a year, posted in batches 1-5 days apart, and
+    # 13 days apart over Thanksgiving. It paged after a 4-day Christmas gap.
+    assert silence_probability(1481, 4) > 0.1
+    assert silence_probability(1481, 13) > fr.SILENCE_THRESHOLD
+    # Still caught within weeks (CA's 2026 freeze ran three months).
+    assert silence_probability(1481, 17) < fr.SILENCE_THRESHOLD
+    assert silence_probability(1481, 25) < 0.001
+
+
+def test_posting_cap_leaves_lower_volume_states_alone() -> None:
+    cap = fr.MAX_POSTINGS_PER_YEAR
+    assert silence_probability(cap, 10) == pytest.approx(math.exp(-cap / 365 * 10))
+    assert silence_probability(cap + 1, 10) == silence_probability(cap, 10)
 
 
 def test_low_volume_state_does_not_flag() -> None:

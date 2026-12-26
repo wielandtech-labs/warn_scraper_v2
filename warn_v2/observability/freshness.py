@@ -10,10 +10,12 @@ set on insert only (``warn_v2.pipeline.storage`` never updates it on conflict),
 so it is first-seen time: NY's posting lag doesn't matter, and a backfill of
 old years can't reset it. The baseline ``n`` counts notices dated in the 365
 days *before the state's newest notice_date*, so a frozen stretch doesn't
-shrink its own baseline. Treating arrivals as Poisson with rate ``n/365`` per
-day, ``p_silence = exp(-rate * age_days)`` is the probability of seeing no new
-notice for that long by chance; ``silent`` is ``p_silence < 0.01``. Low-volume
-states (n < ~10) essentially never trip it.
+shrink its own baseline. Treating arrivals as Poisson with rate
+``min(n, 104)/365`` per day, ``p_silence = exp(-rate * age_days)`` is the
+probability of seeing no new notice for that long by chance; ``silent`` is
+``p_silence < 0.01``. Low-volume states (n < ~10) essentially never trip it.
+The cap is there because notices arrive in batches: see
+``MAX_POSTINGS_PER_YEAR``.
 
 **Drift** (any state, including low-volume ones). ``check_sources`` fetches each
 state's human landing page after the nightly scrape and stores its final URL
@@ -50,6 +52,15 @@ log = logging.getLogger(__name__)
 BASELINE_DAYS = 365
 # Heal-targeting threshold. The WarnStateSilent alert uses a stricter 0.001.
 SILENCE_THRESHOLD = 0.01
+# Notices are not independent arrivals: a state posts them in batches. CA files
+# ~1,480 a year but posts about twice a week, so at the raw rate (4 a day) two
+# quiet days looked impossible and it paged between ordinary postings
+# (2026-12-26). No state is assumed to post more than twice a week, which puts
+# the 0.01 threshold at no less than 16 quiet days and the alert's 0.001 at 24.
+# A fixed cap, not a per-state count of distinct scraped_at days: bulk loads and
+# past freezes collapse that history (KY had 2 such days in the 111 before it
+# froze), so the measured rate would have missed the freezes this is here for.
+MAX_POSTINGS_PER_YEAR = 104
 # A page change counts as drift once a nightly scrape has had a chance at it.
 DRIFT_SETTLE = timedelta(hours=36)
 # check-sources runs right after scrape-all, so a new file ingested the same
@@ -131,8 +142,10 @@ def _utc(ts: datetime | None) -> datetime | None:
 
 
 def silence_probability(baseline_n: int, age_days: float) -> float:
-    """Poisson P(no arrival in ``age_days``) at ``baseline_n`` notices per year."""
-    return math.exp(-(baseline_n / BASELINE_DAYS) * max(age_days, 0.0))
+    """Poisson P(no posting in ``age_days``) for a state with ``baseline_n``
+    notices per year, assuming at most ``MAX_POSTINGS_PER_YEAR`` postings."""
+    postings = min(baseline_n, MAX_POSTINGS_PER_YEAR)
+    return math.exp(-(postings / BASELINE_DAYS) * max(age_days, 0.0))
 
 
 def _past_gap_floor(baseline_n: int, age_days: float | None) -> bool:
