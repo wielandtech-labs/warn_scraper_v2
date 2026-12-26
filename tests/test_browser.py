@@ -1,0 +1,318 @@
+"""The website in a real browser: the built SPA, served by the real API.
+
+Needs the `browser` extra, a Chromium and a frontend build; without the package
+or the build the file skips itself. CI's `browser` job has all three. Locally:
+
+    (cd frontend && npm ci && npm run build)
+    uv sync --extra dev --extra browser && uv run playwright install chromium
+    uv run python -m pytest tests/test_browser.py
+
+It tests whatever is in frontend/dist, so rebuild after changing the frontend.
+Nothing leaves the machine: map tiles and fonts are answered by the test.
+"""
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import date, timedelta
+from decimal import Decimal
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import pytest
+import uvicorn
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+
+from warn_v2.api import create_app
+from warn_v2.api.routes import reports, stats
+from warn_v2.auth import hash_password
+from warn_v2.db.models import Base, Company, Location, Notice, User
+from warn_v2.outlook.build import OUTLOOK_JSON, build_outlook
+
+pytest.importorskip("playwright", reason="needs the browser extra")
+from playwright.sync_api import Browser, Page, Route, expect, sync_playwright
+
+_FRONTEND = Path(__file__).resolve().parents[1] / "frontend"
+_DIST = _FRONTEND / "dist"
+if not (_DIST / "index.html").exists():
+    pytest.skip("needs a frontend build (npm run build)", allow_module_level=True)
+
+_PASSWORD = "correct horse battery staple"
+# These answer 404 for "nothing computed or stored for this one yet".
+_NO_DATA = re.compile(r"/api/(logos/\d+|companies/\d+/repeat-risk|reports/forecasts/\w\w)$")
+_PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c489"
+    "0000000d49444154789c6360606060000000050001a5f645400000000049454e44ae426082"
+)
+
+# Mid-month, so the current month always gets a projection (stats._pace_projection
+# gives none in the first tenth of a period or on its last day).
+_TODAY = date.today().replace(day=15)
+_THIS_MONTH = _TODAY.replace(day=1)
+_LAST_MONTH = (_THIS_MONTH - timedelta(days=1)).replace(day=1)
+
+
+@pytest.fixture
+def db_engine(tmp_path: Path):
+    """Replaces conftest's in-memory engine: its single shared connection can't
+    serve the parallel requests a browser makes."""
+    engine = create_engine(
+        f"sqlite:///{tmp_path / 'ui.sqlite'}", connect_args={"check_same_thread": False}
+    )
+    Base.metadata.create_all(engine)
+    yield engine
+    engine.dispose()
+
+
+@pytest.fixture
+def seeded(db: Session) -> Session:
+    """Two states, one place each, over the last two months."""
+    db.add_all([
+        User(email="admin@example.com", password_hash=hash_password(_PASSWORD), role="admin"),
+        Company(id=1, name="Kmart Corporation", name_normalized="kmart"),
+        Company(id=2, name="K-Mart Store 7", name_normalized="k mart store 7"),
+        Location(id=1, city="Dallas", state="TX", lat=Decimal("32.7767"), lon=Decimal("-96.7970")),
+        Location(id=2, city="Fresno", state="CA", lat=Decimal("36.7378"), lon=Decimal("-119.7871")),
+    ])
+    db.flush()
+    db.add_all([
+        Notice(notice_id="tx-1", state="TX", employer="Kmart Corporation", company_id=1,
+               location_id=1, notice_date=_LAST_MONTH, layoff_count=300, counted_layoffs=300),
+        Notice(notice_id="ca-1", state="CA", employer="K-Mart Store 7", company_id=2,
+               location_id=2, notice_date=_THIS_MONTH, layoff_count=100, counted_layoffs=100),
+    ])
+    db.commit()
+    return db
+
+
+@pytest.fixture
+def site(
+    seeded: Session, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[str]:
+    """Base URL of the running site."""
+    monkeypatch.setenv("AUTH_COOKIE_SECURE", "0")
+    monkeypatch.setattr(stats, "_today", lambda: _TODAY)
+    monkeypatch.setattr(reports, "_REPORTS_DIR", tmp_path)
+    (tmp_path / OUTLOOK_JSON).write_text(json.dumps(build_outlook(seeded)), encoding="utf-8")
+    server = uvicorn.Server(
+        uvicorn.Config(create_app(static_dir=_DIST), host="127.0.0.1", port=0, log_level="error")
+    )
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 15
+    while not server.started:
+        assert thread.is_alive() and time.monotonic() < deadline, "the API did not start"
+        time.sleep(0.02)
+    yield f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
+    server.should_exit = True
+    thread.join(timeout=15)
+
+
+@pytest.fixture(scope="module")
+def browser() -> Iterator[Browser]:
+    with sync_playwright() as p:
+        b = p.chromium.launch()
+        yield b
+        b.close()
+
+
+@dataclass
+class Ui:
+    page: Page
+    errors: list[str] = field(default_factory=list)  # exceptions and failed requests
+    external: list[str] = field(default_factory=list)  # URLs asked of other hosts
+
+    def log_in(self) -> None:
+        r = self.page.request.post(
+            "/api/auth/login", data={"email": "admin@example.com", "password": _PASSWORD}
+        )
+        assert r.ok, r.text()
+
+
+@pytest.fixture
+def ui(browser: Browser, site: str) -> Iterator[Ui]:
+    context = browser.new_context(
+        base_url=site,
+        viewport={"width": 1280, "height": 900},
+        color_scheme="light",
+        reduced_motion="reduce",  # no chart animation to wait out
+        service_workers="block",  # its requests would bypass the routing below
+    )
+    ui = Ui(context.new_page())
+
+    def outside(route: Route) -> None:
+        url = route.request.url
+        ui.external.append(url)
+        if ".png" in url:
+            route.fulfill(body=_PNG, content_type="image/png")
+        else:
+            route.fulfill(body=b"", content_type="application/x-protobuf")
+
+    context.route(lambda url: url.startswith("http") and not url.startswith(site), outside)
+    ui.page.on("pageerror", lambda e: ui.errors.append(f"uncaught: {e}"))
+    ui.page.on(
+        "response",
+        # 401 is how the API says "not logged in" to every anonymous visitor.
+        lambda r: ui.errors.append(f"{r.status} {r.url}")
+        if r.status >= 400 and r.status != 401 and not (r.status == 404 and _NO_DATA.search(r.url))
+        else None,
+    )
+    yield ui
+    context.close()
+
+
+# ----- Every page -----
+
+_PARAMS = {"$noticeId": "tx-1", "$companyId": "1", "$state": "TX", "$sector": "44-45"}
+_ROUTES = re.findall(
+    r'^  path: "(/[^"]*)"', (_FRONTEND / "src/router.tsx").read_text(encoding="utf-8"), re.M
+)
+
+
+def test_route_list_was_found() -> None:
+    assert {"/", "/map", "/notices/$noticeId"} <= set(_ROUTES)
+
+
+@pytest.mark.parametrize("route", _ROUTES)
+def test_page_renders(ui: Ui, route: str) -> None:
+    """Every route in router.tsx shows its heading with no exception and no
+    failed request. A new route with a new parameter needs a value in _PARAMS."""
+    ui.log_in()
+    path = "/".join(_PARAMS[p] if p.startswith("$") else p for p in route.split("/"))
+    ui.page.goto(path)
+    expect(ui.page.locator("h1").first).to_be_visible()
+    ui.page.wait_for_load_state("networkidle")
+    assert ui.errors == []
+
+
+# ----- Maps -----
+
+
+def _hover_state(page: Page, code: str) -> None:
+    box = page.locator(f'svg path[data-code="{code}"]').bounding_box()
+    assert box
+    page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+
+
+def test_choropleth_tooltip_follows_the_pointer(ui: Ui) -> None:
+    """Regression (#149): the tooltip stuck on the first state hovered."""
+    ui.page.goto("/states")
+    tooltip = ui.page.locator("div.pointer-events-none.absolute", has_text="workers")
+    ui.page.locator('svg path[data-code="TX"]').scroll_into_view_if_needed()
+    _hover_state(ui.page, "TX")
+    expect(tooltip).to_contain_text("Texas")
+    expect(tooltip).to_contain_text("300 workers")
+    # One jump, with no stop outside the map that would reset the tooltip.
+    _hover_state(ui.page, "CO")
+    expect(tooltip).to_contain_text("Colorado")
+    expect(tooltip).not_to_contain_text("Texas")
+
+
+def test_map_place_opens_its_notices(ui: Ui) -> None:
+    """The pins are drawn by a worker from its own bundle, on a canvas: only a
+    click that lands on one shows that all of it works."""
+    ui.page.goto(f"/map?lat=32.7767&lon=-96.797&zoom=12&since=all&after={_LAST_MONTH}&mode=bubbles")
+    panel = ui.page.get_by_role("region", name="Notices on the map")
+    canvas = ui.page.locator("canvas.maplibregl-canvas")
+    expect(canvas).to_be_visible()
+    expect(panel.get_by_role("heading", name="Dallas")).to_have_count(0)
+
+    def select() -> None:
+        canvas.click()  # its centre, where the URL put Dallas
+        expect(panel.get_by_role("heading", name="Dallas")).to_be_visible(timeout=1000)
+
+    _retry(select)
+    expect(panel.get_by_role("link", name="Kmart Corporation")).to_be_visible()
+
+
+def _retry(action, attempts: int = 15) -> None:
+    """The canvas gives no sign of when its pins are drawn, so try again."""
+    for n in range(attempts):
+        try:
+            return action()
+        except AssertionError:
+            if n == attempts - 1:
+                raise
+
+
+@pytest.mark.parametrize("path", ["/map", "/notices/tx-1"])
+def test_dark_basemap_tiles_carry_the_key(ui: Ui, path: str) -> None:
+    """Regression (#304): CARTO refuses tiles without a key, which left the
+    dark map blank. The two paths build their tile URLs separately."""
+    ui.page.emulate_media(color_scheme="dark")
+    with ui.page.expect_request(lambda r: "cartocdn.com" in r.url):
+        ui.page.goto(path)
+    ui.page.wait_for_load_state("networkidle")
+    tiles = [u for u in ui.external if ".png" in u]
+    for url in tiles:
+        assert (urlsplit(url).hostname or "").endswith("basemaps.cartocdn.com"), url
+        assert re.search(r"/dark_all/\d+/\d+/\d+\.png\?key=\w+$", url), url
+
+
+# ----- Charts -----
+
+
+def test_projection_tooltip(ui: Ui) -> None:
+    """Regression (#167): the last complete month, where the dashed line
+    starts, listed its own total a second time as "(projected)"."""
+    ui.page.goto("/stats")
+    chart = ui.page.get_by_role("img", name="Line chart of workers affected")
+    surface = chart.locator(".recharts-cartesian-grid")
+    surface.scroll_into_view_if_needed()
+    box = surface.bounding_box()
+    assert box
+    tooltip = chart.locator(".recharts-tooltip-wrapper")
+    y = box["y"] + box["height"] / 2
+
+    ui.page.mouse.move(box["x"] + 5, y)
+    expect(tooltip.locator("li")).to_have_text(["Workers affected : 300"])
+    ui.page.mouse.move(box["x"] + box["width"] - 5, y)
+    expect(tooltip.locator("li")).to_have_text([
+        re.compile(r"^Workers affected \(projected\) : \d+ projected \(100 to date\)$")
+    ])
+
+
+def test_by_state_chart_hides_under_a_state_filter(ui: Ui) -> None:
+    """Regression (#320): that chart can't honour the filter, so it showed every
+    state's totals on a page filtered to one."""
+    ui.page.goto("/stats")
+    heading = ui.page.get_by_role("heading", name="By state", exact=True)
+    expect(heading).to_be_visible()
+    # Regression (#104): the options were bare state codes.
+    ui.page.get_by_label("State", exact=True).select_option(label="Texas")
+    expect(ui.page.get_by_role("heading", name="Layoff trends in Texas")).to_be_visible()
+    expect(heading).to_have_count(0)
+
+
+# ----- Lists and admin -----
+
+
+def test_notices_link_employers_to_their_company(ui: Ui) -> None:
+    """Regression (#164)."""
+    ui.page.goto("/notices")
+    ui.page.get_by_role("link", name="Kmart Corporation").first.click()
+    expect(ui.page).to_have_url(re.compile(r"/companies/1(\?|$)"))
+    expect(ui.page.get_by_role("heading", level=1)).to_contain_text("Kmart Corporation")
+
+
+def test_merge_selection_survives_a_new_search(ui: Ui) -> None:
+    """Regression (#319): the second search dropped the first one's ticks."""
+    ui.log_in()
+    ui.page.goto("/admin/companies")
+    search = ui.page.get_by_placeholder("Company name contains…")
+
+    search.fill("k-mart")
+    search.press("Enter")
+    ui.page.get_by_label("Merge K-Mart Store 7").check()
+    search.fill("kmart")
+    search.press("Enter")
+    ui.page.get_by_label("Use Kmart Corporation as label").check()
+
+    ui.page.on("dialog", lambda d: d.accept())
+    ui.page.get_by_role("button", name="Merge 1 into “Kmart Corporation”").click()
+    expect(ui.page.get_by_text("Merged — ")).to_be_visible()
