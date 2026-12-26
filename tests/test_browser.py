@@ -216,7 +216,7 @@ def test_choropleth_tooltip_follows_the_pointer(ui: Ui) -> None:
 def test_map_place_opens_its_notices(ui: Ui) -> None:
     """The pins are drawn by a worker from its own bundle, on a canvas: only a
     click that lands on one shows that all of it works."""
-    ui.page.goto(f"/map?lat=32.7767&lon=-96.797&zoom=12&since=all&after={_LAST_MONTH}&mode=bubbles")
+    ui.page.goto(f"/map?lat=32.7767&lon=-96.797&zoom=12&after={_LAST_MONTH}&mode=bubbles")
     panel = ui.page.get_by_role("region", name="Notices on the map")
     canvas = ui.page.locator("canvas.maplibregl-canvas")
     expect(canvas).to_be_visible()
@@ -249,6 +249,7 @@ def test_dark_basemap_tiles_carry_the_key(ui: Ui, path: str) -> None:
         ui.page.goto(path)
     ui.page.wait_for_load_state("networkidle")
     tiles = [u for u in ui.external if ".png" in u]
+    assert tiles
     for url in tiles:
         assert (urlsplit(url).hostname or "").endswith("basemaps.cartocdn.com"), url
         assert re.search(r"/dark_all/\d+/\d+/\d+\.png\?key=\w+$", url), url
