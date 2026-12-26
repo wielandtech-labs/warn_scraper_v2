@@ -101,13 +101,15 @@ also a k3s node) stalled at ~92% for 30 minutes. The same suite with
 52 s. If a run hangs, killing pytest orphans its xdist workers, so check for
 leftover `python -u -c import sys;exec(...)` processes.
 
-**Every production fix outside `frontend/` (which has no test runner) ships with
-a test that fails without it.** Check it:
+**Every production fix ships with a test that fails without it.** Check it:
 undo the source change, run the test, see it fail. Name the PR or commit in the
 test's docstring. `tests/test_chart.py` (needs `helm`) covers rendered
 manifests, `tests/test_migrations_postgres.py` (needs `TEST_POSTGRES_URL`)
-covers model/migration drift; both skip locally without those, and CI fails if
-they skip there.
+covers model/migration drift, and `tests/test_browser.py` (setup in its
+docstring) covers the website in Chromium; they skip locally without those, and
+CI fails if they skip there. The browser tests read `frontend/dist`: rebuild it
+after every frontend change, or they test the old site. Purely visual changes
+(spacing, wording) need no test.
 
 From a git worktree (which has no `.venv` of its own): run
 `~/workspace/warn_scraper_v2/.venv/bin/python -m pytest`

@@ -177,3 +177,37 @@ jobs:
         run: npm run lint
       - name: Type-check + build
         run: npm run build
+
+  # The built site in Chromium, against the real API on a seeded database
+  # (tests/test_browser.py). GitHub-hosted for the browser's system libraries,
+  # which need root to install.
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build the frontend
+        working-directory: frontend
+        run: npm ci && npm run build
+      - uses: astral-sh/setup-uv@v8.1.0
+        with:
+          enable-cache: true
+      - name: Set up Python 3.13
+        run: uv python install 3.13
+      - name: Sync deps
+        run: uv sync --extra dev --extra browser
+      - name: Install Chromium
+        run: uv run playwright install --with-deps --only-shell chromium
+      - name: Test (browser)
+        # The file skips itself without a build or Playwright; fail if it did.
+        shell: bash
+        run: |
+          uv run python -m pytest tests/test_browser.py -n 4 -v -rs | tee pytest.log
+          if grep -q SKIPPED pytest.log; then
+            echo "::error::Browser tests were skipped"
+            exit 1
+          fi
