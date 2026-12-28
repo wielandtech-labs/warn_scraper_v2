@@ -72,59 +72,59 @@ enrichment.
 > it from a trusted run._
 
 <!-- BEGIN GENERATED TABLE -->
-_Generated 2026-12-21 from prod via `warn-v2 audit --markdown`
-(image `20261221-045922-50745de`)._
+_Generated 2026-12-28 from prod via `warn-v2 audit --markdown`
+(image `20261226-224040-9d0a88d`)._
 
 | State | Active | Superseded | Years | Eff% | Count% | PDF% | Geo% | Geo src | Enrich% | Scraper | Status | Next action |
 |-------|-------:|-----------:|-------|-----:|-------:|-----:|-----:|---------|--------:|---------|--------|-------------|
 | AK | 65 | 0 | 2006-2026 | 100% | 97% | 100% | 78% | census 4% / zip 16% / ? 80% | 85% | ok | gaps | backfill-historical --state AK; backfill-geo; inspect parser date handling |
-| AL | 1052 | 0 | 1998-2026 | 100% | 100% | - | 96% | city 0% / ? 100% | 62% | ok | gaps | inspect parser date handling |
-| AZ | 1011 | 1 | 2003-2026 | 100% | 97% | n/a | 79% | census 12% / zip 7% / city 31% / ? 51% | 72% | ok | gaps | backfill-historical --state AZ; source detail/PDF for real dates; backfill-geo; mark-superseded --state AZ; inspect parser date handling; inspect parser count handling |
-| CA | 26996 | 0 | 1997-2026 | 100% | 100% | - | 100% | census 34% / zip 17% / city 3% / county 0% / ? 45% | 75% | not_modified | gaps | backfill-historical --state CA; inspect parser date handling |
-| CO | 841 | 0 | 2015-2026 | 100% | 95% | - | 1% | ? 100% | 73% | ok | gaps | backfill-geo; inspect parser date handling; inspect parser count handling |
-| CT | 1505 | 0 | 1998-2026 | 100% | 84% | 100% | 72% | census 1% / zip 15% / city 18% / ? 65% | 66% | ok | gaps | backfill-historical --state CT; backfill-geo; inspect parser date handling; inspect parser count handling |
-| DC | 315 | 0 | 2002-2026 | 100% | 96% | - | 100% | city 100% | 65% | ok | gaps | backfill-historical --state DC; inspect parser date handling |
+| AL | 1052 | 0 | 1998-2026 | 100% | 100% | - | 96% | city 0% / ? 100% | 63% | ok | gaps | inspect parser date handling |
+| AZ | 1011 | 1 | 2003-2026 | 100% | 97% | n/a | 79% | census 12% / zip 7% / city 31% / ? 51% | 74% | ok | gaps | backfill-historical --state AZ; source detail/PDF for real dates; backfill-geo; mark-superseded --state AZ; inspect parser date handling; inspect parser count handling |
+| CA | 27000 | 0 | 1997-2026 | 100% | 100% | - | 100% | census 34% / zip 17% / city 3% / county 0% / ? 45% | 76% | not_modified | gaps | backfill-historical --state CA; inspect parser date handling |
+| CO | 841 | 0 | 2015-2026 | 100% | 95% | - | 1% | ? 100% | 74% | ok | gaps | backfill-geo; inspect parser date handling; inspect parser count handling |
+| CT | 1505 | 0 | 1998-2026 | 100% | 84% | 100% | 72% | census 1% / zip 15% / city 18% / ? 65% | 67% | ok | gaps | backfill-historical --state CT; backfill-geo; inspect parser date handling; inspect parser count handling |
+| DC | 315 | 0 | 2002-2026 | 100% | 96% | - | 100% | city 100% | 68% | ok | gaps | backfill-historical --state DC; inspect parser date handling |
 | DE | 82 | 0 | 2007-2026 | 100% | 100% | n/a | 13% | census 9% / zip 9% / ? 82% | 77% | ok | gaps | backfill-historical --state DE; source detail/PDF for real dates; backfill-geo; inspect parser count handling |
-| FL | 5544 | 0 | 1998-2026 | 100% | 100% | 44% | 98% | census 54% / zip 25% / city 0% / ? 21% | 70% | ok | gaps | download-pdfs --state FL; inspect parser date handling; inspect parser count handling |
-| GA | 2731 | 0 | 1989-2026 | 100% | 100% | n/a | 96% | census 1% / zip 0% / city 84% / county 8% / ? 6% | 40% | ok | gaps | backfill-historical --state GA; enrich --state GA; inspect parser date handling; inspect parser count handling |
-| HI | 440 | 0 | 2019-2026 | 100% | 57% | 100% | 55% | census 35% / zip 62% / ? 3% | 52% | ok | gaps | source detail/PDF for real dates; backfill-geo; inspect parser date handling |
-| IA | 1337 | 481 | 2005-2026 | 100% | 99% | - | 100% | census 13% / zip 2% / city 1% / ? 84% | 77% | ok | gaps | mark-superseded --state IA; inspect parser date handling; inspect parser count handling |
-| ID | 214 | 0 | 2008-2026 | 100% | 99% | - | 93% | census 2% / zip 2% / ? 96% | 79% | ok | gaps | backfill-geo; inspect parser date handling |
-| IL | 3898 | 110 | 1999-2026 | 100% | 97% | - | 99% | census 66% / zip 22% / city 5% / county 1% / ? 5% | 67% | not_modified | gaps | mark-superseded --state IL; inspect parser date handling |
-| IN | 1518 | 0 | 2000-2026 | 100% | 99% | 99% | 85% | census 0% / zip 0% / city 7% / ? 92% | 71% | ok | gaps | backfill-geo; inspect parser date handling; inspect parser count handling |
-| KS | 882 | 0 | 1998-2026 | 100% | 100% | n/a | 9% | census 63% / zip 15% / city 10% / ? 12% | 80% | ok | gaps | source detail/PDF for real dates; backfill-geo; inspect parser count handling |
-| KY | 1197 | 0 | 1998-2026 | 100% | 89% | 0% | 63% | county 75% / ? 25% | 63% | ok | gaps | download-pdfs --state KY; backfill-geo; inspect parser date handling; inspect parser count handling |
-| LA | 617 | 0 | 2007-2026 | 100% | 99% | - | 89% | census 54% / zip 32% / city 1% / ? 13% | 75% | ok | gaps | backfill-geo; inspect parser date handling |
-| MA | 607 | 0 | 2019-2026 | 100% | 96% | - | 67% | city 29% / ? 71% | 81% | ok | gaps | backfill-geo; inspect parser date handling |
-| MD | 1935 | 0 | 2000-2026 | 100% | 97% | - | 91% | census 49% / zip 6% / city 28% / county 0% / ? 17% | 76% | ok | gaps | backfill-geo; inspect parser date handling; inspect parser count handling |
+| FL | 5545 | 0 | 1998-2026 | 100% | 100% | 44% | 98% | census 54% / zip 25% / city 0% / ? 21% | 72% | ok | gaps | download-pdfs --state FL; inspect parser date handling; inspect parser count handling |
+| GA | 2731 | 0 | 1989-2026 | 100% | 100% | n/a | 96% | census 1% / zip 0% / city 84% / county 8% / ? 6% | 41% | ok | gaps | backfill-historical --state GA; enrich --state GA; inspect parser date handling; inspect parser count handling |
+| HI | 440 | 0 | 2019-2026 | 100% | 57% | 100% | 55% | census 35% / zip 62% / ? 3% | 57% | ok | gaps | source detail/PDF for real dates; backfill-geo; inspect parser date handling |
+| IA | 1337 | 481 | 2005-2026 | 100% | 99% | - | 100% | census 13% / zip 2% / city 1% / ? 84% | 80% | ok | gaps | mark-superseded --state IA; inspect parser date handling; inspect parser count handling |
+| ID | 214 | 0 | 2008-2026 | 100% | 99% | - | 93% | census 2% / zip 2% / ? 96% | 80% | ok | gaps | backfill-geo; inspect parser date handling |
+| IL | 3898 | 110 | 1999-2026 | 100% | 97% | - | 99% | census 66% / zip 22% / city 5% / county 1% / ? 5% | 68% | not_modified | gaps | mark-superseded --state IL; inspect parser date handling |
+| IN | 1518 | 0 | 2000-2026 | 100% | 99% | 99% | 85% | census 0% / zip 0% / city 7% / ? 92% | 72% | ok | gaps | backfill-geo; inspect parser date handling; inspect parser count handling |
+| KS | 882 | 0 | 1998-2026 | 100% | 100% | n/a | 9% | census 63% / zip 15% / city 10% / ? 12% | 81% | ok | gaps | source detail/PDF for real dates; backfill-geo; inspect parser count handling |
+| KY | 1198 | 0 | 1998-2026 | 100% | 89% | 0% | 63% | county 75% / ? 25% | 66% | ok | gaps | download-pdfs --state KY; backfill-geo; inspect parser date handling; inspect parser count handling |
+| LA | 617 | 0 | 2007-2026 | 100% | 99% | - | 89% | census 54% / zip 32% / city 1% / ? 13% | 76% | ok | gaps | backfill-geo; inspect parser date handling |
+| MA | 607 | 0 | 2019-2026 | 100% | 96% | - | 67% | city 29% / ? 71% | 82% | ok | gaps | backfill-geo; inspect parser date handling |
+| MD | 1936 | 0 | 2000-2026 | 100% | 97% | - | 91% | census 49% / zip 6% / city 28% / county 0% / ? 17% | 78% | ok | gaps | backfill-geo; inspect parser date handling; inspect parser count handling |
 | ME | 92 | 0 | 2012-2026 | 100% | 100% | n/a | 49% | census 80% / zip 18% / ? 2% | 77% | ok | gaps | source detail/PDF for real dates; backfill-geo; inspect parser count handling |
-| MI | 2207 | 0 | 2000-2026 | 100% | 98% | - | 90% | city 41% / county 1% / ? 59% | 66% | ok | gaps | source detail/PDF for real dates; backfill-geo; inspect parser count handling |
+| MI | 2207 | 0 | 2000-2026 | 100% | 98% | - | 90% | city 41% / county 1% / ? 59% | 67% | ok | gaps | source detail/PDF for real dates; backfill-geo; inspect parser count handling |
 | MN | 566 | 3 | 2012-2026 | 100% | 96% | 100% | 81% | census 2% / zip 3% / city 84% / ? 11% | 63% | ok | gaps | backfill-historical --state MN; backfill-geo; mark-superseded --state MN; inspect parser date handling; inspect parser count handling |
-| MO | 1204 | 0 | 2001-2026 | 100% | 97% | - | 90% | city 33% / county 4% / ? 62% | 75% | ok | gaps | backfill-geo; inspect parser date handling |
-| MS | 977 | 0 | 2003-2026 | 100% | 98% | - | 94% | zip 61% / city 31% / county 5% / ? 3% | 64% | fetch_failed | broken | /heal-scraper MS; backfill-historical --state MS; backfill-geo; inspect parser date handling; inspect parser count handling |
-| MT | 46 | 0 | 2015-2026 | 100% | 91% | - | 63% | ? 100% | 78% | not_modified | gaps | backfill-historical --state MT; backfill-geo; inspect parser date handling |
-| NC | 1176 | 4 | 2009-2026 | 100% | 100% | - | 94% | census 36% / zip 4% / city 32% / county 15% / ? 13% | 75% | ok | gaps | backfill-geo; mark-superseded --state NC; inspect parser date handling |
-| ND | 54 | 0 | 2015-2026 | 100% | 100% | - | 80% | ? 100% | 74% | ok | gaps | backfill-historical --state ND; backfill-geo; inspect parser date handling |
-| NE | 1302 | 0 | 2008-2026 | 100% | 89% | 100% | 98% | census 0% / zip 0% / city 70% / ? 29% | 66% | ok | gaps | backfill-historical --state NE; inspect parser date handling; inspect parser count handling |
-| NJ | 2339 | 0 | 2004-2026 | 100% | 99% | - | 63% | city 73% / ? 27% | 78% | ok | gaps | backfill-geo; inspect parser date handling; inspect parser count handling |
-| NM | 118 | 0 | 2016-2026 | 100% | 97% | - | 96% | city 38% / county 6% / ? 56% | 83% | ok | gaps | inspect parser date handling |
-| NV | 637 | 0 | 2017-2026 | 100% | 98% | - | 96% | city 15% / county 7% / ? 78% | 73% | not_modified | gaps | inspect parser date handling; inspect parser count handling |
-| NY | 8795 | 0 | 2006-2026 | 100% | 98% | 100% | 100% | census 52% / zip 14% / city 1% / county 1% / ? 32% | 73% | ok | gaps | inspect parser date handling; inspect parser count handling |
-| OH | 3298 | 0 | 1996-2026 | 100% | 92% | 98% | 74% | census 1% / zip 0% / city 84% / county 12% / ? 3% | 60% | ok | gaps | backfill-geo; inspect parser date handling; inspect parser count handling |
-| OK | 205 | 0 | 2001-2026 | 100% | 0% | n/a | 43% | zip 99% / city 1% | 88% | ok | gaps | source detail/PDF for real dates; backfill-geo |
-| OR | 909 | 73 | 1989-2026 | 100% | 98% | 0% | 68% | city 20% / ? 80% | 71% | ok | gaps | backfill-historical --state OR; source detail/PDF for real dates; download-pdfs --state OR; backfill-geo; mark-superseded --state OR; inspect parser date handling |
-| PA | 4184 | 459 | 1998-2026 | 100% | 89% | - | 98% | census 38% / zip 16% / city 7% / county 2% / ? 38% | 66% | ok | gaps | mark-superseded --state PA; inspect parser date handling |
-| RI | 128 | 0 | 2009-2026 | 100% | 98% | - | 54% | ? 100% | 80% | not_modified | gaps | backfill-geo; inspect parser date handling |
-| SC | 1193 | 0 | 2009-2026 | 100% | 99% | - | 95% | census 8% / zip 3% / city 80% / county 5% / ? 4% | 79% | ok | gaps | inspect parser date handling |
-| SD | 140 | 0 | 1997-2026 | 100% | 99% | 92% | 99% | census 1% / zip 2% / city 27% / ? 70% | 65% | ok | gaps | backfill-historical --state SD; source detail/PDF for real dates; inspect parser date handling |
-| TN | 1007 | 0 | 2012-2026 | 100% | 100% | 28% | 97% | census 0% / zip 1% / county 99% | 76% | ok | gaps | download-pdfs --state TN; inspect parser date handling |
-| TX | 5804 | 0 | 2003-2026 | 100% | 99% | - | 100% | city 37% / county 4% / ? 59% | 70% | not_modified | gaps | inspect parser date handling; inspect parser count handling |
+| MO | 1204 | 0 | 2001-2026 | 100% | 97% | - | 90% | city 33% / county 4% / ? 62% | 77% | ok | gaps | backfill-geo; inspect parser date handling |
+| MS | 977 | 0 | 2003-2026 | 100% | 98% | - | 94% | zip 61% / city 31% / county 5% / ? 3% | 65% | fetch_failed | broken | /heal-scraper MS; backfill-historical --state MS; backfill-geo; inspect parser date handling; inspect parser count handling |
+| MT | 46 | 0 | 2015-2026 | 100% | 91% | - | 63% | ? 100% | 80% | not_modified | gaps | backfill-historical --state MT; backfill-geo; inspect parser date handling |
+| NC | 1179 | 4 | 2009-2026 | 100% | 100% | - | 94% | census 36% / zip 4% / city 32% / county 15% / ? 13% | 78% | ok | gaps | backfill-geo; mark-superseded --state NC; inspect parser date handling |
+| ND | 54 | 0 | 2015-2026 | 100% | 100% | - | 80% | ? 100% | 76% | ok | gaps | backfill-historical --state ND; backfill-geo; inspect parser date handling |
+| NE | 1302 | 0 | 2008-2026 | 100% | 89% | 100% | 98% | census 0% / zip 0% / city 70% / ? 29% | 67% | ok | gaps | backfill-historical --state NE; inspect parser date handling; inspect parser count handling |
+| NJ | 2339 | 0 | 2004-2026 | 100% | 99% | - | 63% | city 73% / ? 27% | 79% | ok | gaps | backfill-geo; inspect parser date handling; inspect parser count handling |
+| NM | 118 | 0 | 2016-2026 | 100% | 97% | - | 96% | city 38% / county 6% / ? 56% | 84% | ok | gaps | inspect parser date handling |
+| NV | 637 | 0 | 2017-2026 | 100% | 98% | - | 96% | city 15% / county 7% / ? 78% | 74% | not_modified | gaps | inspect parser date handling; inspect parser count handling |
+| NY | 8800 | 0 | 2006-2026 | 100% | 98% | 100% | 100% | census 52% / zip 14% / city 1% / county 1% / ? 32% | 73% | ok | gaps | inspect parser date handling; inspect parser count handling |
+| OH | 3299 | 0 | 1996-2026 | 100% | 92% | 98% | 74% | census 1% / zip 0% / city 84% / county 12% / ? 3% | 61% | ok | gaps | backfill-geo; inspect parser date handling; inspect parser count handling |
+| OK | 205 | 0 | 2001-2026 | 100% | 0% | n/a | 43% | zip 99% / city 1% | 89% | ok | gaps | source detail/PDF for real dates; backfill-geo |
+| OR | 835 | 147 | 1989-2026 | 100% | 97% | 0% | 72% | city 20% / ? 80% | 75% | ok | gaps | backfill-historical --state OR; source detail/PDF for real dates; download-pdfs --state OR; backfill-geo; mark-superseded --state OR; inspect parser date handling |
+| PA | 4184 | 459 | 1998-2026 | 100% | 89% | - | 98% | census 38% / zip 16% / city 7% / county 2% / ? 38% | 67% | ok | gaps | mark-superseded --state PA; inspect parser date handling |
+| RI | 128 | 0 | 2009-2026 | 100% | 98% | - | 54% | ? 100% | 82% | not_modified | gaps | backfill-geo; inspect parser date handling |
+| SC | 1193 | 0 | 2009-2026 | 100% | 99% | - | 95% | census 8% / zip 3% / city 80% / county 5% / ? 4% | 80% | ok | gaps | inspect parser date handling |
+| SD | 140 | 0 | 1997-2026 | 100% | 99% | 92% | 99% | census 1% / zip 2% / city 27% / ? 70% | 67% | ok | gaps | backfill-historical --state SD; source detail/PDF for real dates; inspect parser date handling |
+| TN | 1007 | 0 | 2012-2026 | 100% | 100% | 28% | 97% | census 0% / zip 1% / county 99% | 78% | ok | gaps | download-pdfs --state TN; inspect parser date handling |
+| TX | 5804 | 0 | 2003-2026 | 100% | 99% | - | 100% | city 37% / county 4% / ? 59% | 71% | not_modified | gaps | inspect parser date handling; inspect parser count handling |
 | UT | 283 | 0 | 2009-2026 | 100% | 100% | - | 78% | city 56% / ? 44% | 87% | ok | gaps | source detail/PDF for real dates; backfill-geo |
-| VA | 1590 | 0 | 1999-2026 | 100% | 98% | 100% | 89% | census 10% / zip 1% / city 6% / ? 83% | 69% | ok | gaps | backfill-historical --state VA; backfill-geo; inspect parser date handling; inspect parser count handling |
-| VT | 99 | 0 | 2003-2026 | 100% | 100% | n/a | 31% | census 45% / zip 29% / ? 26% | 79% | ok | gaps | backfill-historical --state VT; source detail/PDF for real dates; backfill-geo |
-| WA | 1539 | 0 | 2004-2026 | 100% | 100% | - | 77% | city 75% / ? 25% | 82% | ok | gaps | backfill-geo; inspect parser date handling; inspect parser count handling |
-| WI | 3658 | 17 | 1996-2026 | 100% | 98% | 100% | 98% | census 0% / zip 1% / city 54% / county 1% / ? 45% | 62% | ok | gaps | mark-superseded --state WI; inspect parser date handling; inspect parser count handling |
-| WV | 419 | 2 | 2011-2026 | 100% | 92% | 100% | 95% | census 23% / zip 69% / city 2% / county 7% | 46% | ok | gaps | backfill-geo; enrich --state WV; mark-superseded --state WV; inspect parser date handling; inspect parser count handling |
+| VA | 1591 | 0 | 1999-2026 | 100% | 98% | 100% | 89% | census 10% / zip 1% / city 6% / ? 83% | 71% | ok | gaps | backfill-historical --state VA; backfill-geo; inspect parser date handling; inspect parser count handling |
+| VT | 99 | 0 | 2003-2026 | 100% | 100% | n/a | 31% | census 45% / zip 29% / ? 26% | 83% | ok | gaps | backfill-historical --state VT; source detail/PDF for real dates; backfill-geo |
+| WA | 1540 | 0 | 2004-2026 | 100% | 100% | - | 77% | city 75% / ? 25% | 82% | ok | gaps | backfill-geo; inspect parser date handling; inspect parser count handling |
+| WI | 3659 | 17 | 1996-2026 | 100% | 98% | 100% | 98% | census 0% / zip 1% / city 54% / county 1% / ? 45% | 63% | ok | gaps | mark-superseded --state WI; inspect parser date handling; inspect parser count handling |
+| WV | 420 | 2 | 2011-2026 | 100% | 92% | 100% | 95% | census 23% / zip 69% / city 2% / county 7% | 48% | ok | gaps | enrich --state WV; mark-superseded --state WV; inspect parser date handling; inspect parser count handling |
 <!-- END GENERATED TABLE -->
 
 ## Geocoding root cause (investigated 2026-06-11)
@@ -180,6 +180,17 @@ recover only a few messy CO/CT rows — low value.
 ## Source notes (hand-curated)
 
 Findings the DB can't tell us — confirmed against the live sources.
+
+- **Scraper health at the 2026-12-28 run — one `broken`: MS `fetch_failed`
+  (second consecutive week).** The other 47 states are `ok` (41) or
+  `not_modified` (6: CA, IL, MT, NV, RI, TX). MS Active is unchanged at 977, so
+  no rows were lost; run `/heal-scraper MS` to classify (see #558 for the source
+  outage). Audited image `20261226-224040-9d0a88d`. Biggest deltas since
+  2026-12-21: **OR Superseded 73→147 and Active 909→835** (74 rows reclassified
+  as superseded, Active+Superseded flat at 982; OR geo% 68%→72%, Count%
+  98%→97%), NY +5, CA +4, NC +3, then +1 in FL/KY/MD/OH/VA/WA/WI/WV. WV's
+  `backfill-geo` next action cleared (geo% steady at 95%). Enrichment% rose in
+  most states (largest HI +5, DC/IA/KY +3); no year-floor changes.
 
 - **Scraper health at the 2026-12-21 run — one `broken`: MS `fetch_failed`.**
   The other 47 states are `ok` (41) or `not_modified` (6: CA, IL, MT, NV, RI,
