@@ -189,6 +189,17 @@ stale instead of failing silently.
 
 ---
 
+## A notice's county share is a stored copy
+
+`notices.county_employment(_year)` copies the county's jobs for the year before
+the notice (`warn_v2/pipeline/county_impact.py`) so the list can sort on it.
+It is recomputed at the end of `scrape-all` and, for every notice, by the
+weekly `fetch-bls`. After a script changes counties or notice dates, the share is
+stale until then. Look counties up through `geo/county_employment.load(session)`,
+never the bundled file alone: the table holds the newer years.
+
+---
+
 ## PDF streaming endpoint
 
 `GET /api/notices/{id}/pdf` streams the file from the PVC via FastAPI

@@ -82,7 +82,8 @@ def seeded(db: Session) -> Session:
     db.flush()
     db.add_all([
         Notice(notice_id="tx-1", state="TX", employer="Kmart Corporation", company_id=1,
-               location_id=1, notice_date=_LAST_MONTH, layoff_count=300, counted_layoffs=300),
+               location_id=1, notice_date=_LAST_MONTH, layoff_count=300, counted_layoffs=300,
+               county_employment=30_000, county_employment_year=2024),
         Notice(notice_id="ca-1", state="CA", employer="K-Mart Store 7", company_id=2,
                location_id=2, notice_date=_THIS_MONTH, layoff_count=100, counted_layoffs=100),
     ])
@@ -299,6 +300,25 @@ def test_notices_link_employers_to_their_company(ui: Ui) -> None:
     ui.page.get_by_role("link", name="Kmart Corporation").first.click()
     expect(ui.page).to_have_url(re.compile(r"/companies/1(\?|$)"))
     expect(ui.page.get_by_role("heading", level=1)).to_contain_text("Kmart Corporation")
+
+
+def test_notice_shows_its_share_of_county_jobs(ui: Ui) -> None:
+    ui.page.goto("/notices?sort_by=county_impact_pct&sort_dir=desc")
+    expect(ui.page.locator("tbody tr").first).to_contain_text("1.00%")
+    ui.page.goto("/notices/tx-1")
+    expect(ui.page.get_by_text("1.00% of county jobs")).to_be_visible()
+    expect(ui.page.get_by_text("30,000 (2024 average)")).to_be_visible()
+
+
+def test_hardest_hit_counties_show_their_sort(ui: Ui, seeded: Session) -> None:
+    """The table arrives sorted by share, but its phone sort menu said "County"."""
+    seeded.get(Location, 1).county = "Dallas"
+    seeded.commit()
+    ui.page.goto("/stats")
+    header = ui.page.get_by_role("columnheader", name="% of employment")
+    expect(header).to_have_attribute("aria-sort", "descending")
+    ui.page.set_viewport_size({"width": 390, "height": 844})
+    expect(ui.page.locator("select", has_text="% of employment")).to_have_value("impact_pct")
 
 
 def test_merge_selection_survives_a_new_search(ui: Ui) -> None:

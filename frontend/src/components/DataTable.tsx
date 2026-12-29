@@ -49,6 +49,8 @@ interface DataTableProps<T extends RowData> {
   sortBy?: string;
   sortDir?: "asc" | "desc";
   onSortChange?: (colId: string, dir: "asc" | "desc") => void;
+  /** The order `data` already arrives in, shown as the initial client-side sort. */
+  defaultSort?: { id: string; desc: boolean };
 }
 
 export function DataTable<T extends RowData>({
@@ -59,11 +61,14 @@ export function DataTable<T extends RowData>({
   sortBy,
   sortDir,
   onSortChange,
+  defaultSort,
 }: DataTableProps<T>) {
   const isServer = Boolean(onSortChange);
 
   // Client-side sort state — only used when onSortChange is not provided.
-  const [localSorting, setLocalSorting] = useState<SortingState>([]);
+  const [localSorting, setLocalSorting] = useState<SortingState>(
+    defaultSort ? [defaultSort] : [],
+  );
 
   const sorting: SortingState = isServer
     ? sortBy

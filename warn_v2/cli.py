@@ -91,6 +91,7 @@ def scrape_all(states: str | None, skip: str | None, tolerate: str | None) -> No
             (tolerated_failures if run.state in tolerated else failed).append(run.state)
     _check_sources_best_effort(targets)
     _group_events_best_effort(targets)
+    _assign_county_employment_best_effort(targets)
     if tolerated_failures:
         click.echo(
             f"tolerated failures (not failing run): {', '.join(tolerated_failures)}",
@@ -139,6 +140,23 @@ def _group_events_best_effort(states: list[str]) -> None:
         )
     except Exception as e:
         click.echo(f"event grouping failed: {e}", err=True)
+
+
+def _assign_county_employment_best_effort(states: list[str]) -> None:
+    """Give this run's notices their county's employment base
+    (warn_v2.pipeline.county_impact). Never fails the run."""
+    from warn_v2.db.session import session_scope
+    from warn_v2.pipeline.county_impact import assign_county_employment
+
+    try:
+        with session_scope() as session:
+            stats = assign_county_employment(session, states)
+        click.echo(
+            f"county employment: {stats['matched']} of {stats['notices']} notices matched, "
+            f"{stats['updated']} updated"
+        )
+    except Exception as e:
+        click.echo(f"county employment failed: {e}", err=True)
 
 
 @main.command(name="group-events")
@@ -1460,6 +1478,10 @@ def fetch_bls_cmd(start_year: int | None, end_year: int | None) -> None:
     returns an empty result rather than an error, so coverage is the only
     signal that the id layouts still match what BLS publishes.
 
+    Then refreshes county employment (QCEW, the newest two years) and gives
+    every notice its county's base again, so a new annual release reaches the
+    notice pages without a deploy. Fails if a release is overdue.
+
     
     Examples:
       warn-v2 fetch-bls                    # rolling three-year refresh
@@ -1483,6 +1505,17 @@ def fetch_bls_cmd(start_year: int | None, end_year: int | None) -> None:
             f"{', '.join(result.empty_series[:10])}",
             err=True,
         )
+
+    from warn_v2.pipeline.county_impact import assign_county_employment
+    from warn_v2.scripts.fetch_county_employment import refresh
+
+    with session_scope() as session:
+        years = refresh(session)
+        stats = assign_county_employment(session)
+    click.echo(
+        f"county employment {', '.join(map(str, years))}: {stats['matched']} of "
+        f"{stats['notices']} notices matched, {stats['updated']} updated"
+    )
 
 
 @main.command("cross-check")

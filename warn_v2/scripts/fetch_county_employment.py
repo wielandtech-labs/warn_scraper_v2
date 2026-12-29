@@ -1,39 +1,42 @@
-"""Build ``warn_v2/geo/_data/county_employment.json.gz`` — the denominator
-behind every county impact percentage.
+"""County employment from the BLS Quarterly Census of Employment and Wages
+(QCEW): the denominator behind every county impact percentage.
 
-Two interchangeable sources, both keyless:
+QCEW annual averages: near-census coverage of UI-covered jobs, all ownerships,
+all industries, one figure per county and year since 1990 (NAICS basis).
 
-``qcew`` (default)
-    BLS Quarterly Census of Employment and Wages, annual averages. Near-census
-    coverage of UI-covered employment and roughly two years fresher than CBP.
-    Pulled from the "total, all industries" slice
-    (``/cew/data/api/<year>/a/industry/10.csv``, ~3 MB), which carries every
-    area for industry 10 — far cheaper than the ~60 MB annual singlefile that
-    holds every industry as well. County rows are ``agglvl_code == "70"``
-    (county total) with ``own_code == "0"`` (all ownerships).
+Two consumers:
 
-``cbp``
-    Census County Business Patterns, the original source. Kept so the
-    denominator can be swapped back without a code change if QCEW's universe
-    turns out to fit some future use better.
+- ``main()`` builds the bundled history file
+  ``warn_v2/geo/_data/county_employment.json.gz`` (every year since 1990).
+  Rebuilding downloads about 1.2 GB, so it is a by-hand step.
+- ``refresh()`` keeps the newest years current without a deploy: the weekly
+  ``fetch-bls`` job calls it to upsert them into the ``county_employment``
+  table, which overrides the bundled file (see ``geo/county_employment.py``).
 
-The universes differ slightly — QCEW counts UI-covered jobs, CBP counts
-private establishment employment with different exclusions — so switching
-sources moves impact percentages. That is expected, not a bug.
+BLS serves each year from one of two places:
 
-Both paths join county names from the Census Gazetteer (the same file
-``fetch_county_centroids.py`` uses), since both sources identify counties by
-FIPS only. Run once per release and commit the resulting JSON.gz.
+- 2014 on: the "total, all industries" slice of the open-data API
+  (``/cew/data/api/<year>/a/industry/10.csv``, ~3 MB).
+- before 2014: only the zipped annual singlefile (18-77 MB, every industry),
+  which is streamed and filtered.
 
-Output format: ``{"year": <year>, "source": "QCEW"|"CBP", "counties": {key:
-employment}}`` where key is ``"{STATE}|{county_normalized}"`` with legal-type
-suffixes (" county", " parish", " borough", etc.) removed — the same scheme as
-``counties.json.gz`` (centroids), so scraper county strings match.
+County rows are ``agglvl_code == "70"`` (county total) with
+``own_code == "0"`` (all ownerships). QCEW identifies counties by FIPS only, so
+names come from the Census Gazetteer (the file ``fetch_county_centroids.py``
+uses). Connecticut's rows are its nine planning regions from 2024 and its
+eight old counties before; the gazetteer has only the planning regions, which
+is also what our Connecticut notices carry, so Connecticut starts at 2024.
+
+File format: ``{"source": "QCEW", "years": [1990, ...], "counties": {key:
+[employment or null, one per year]}}`` where key is
+``"{STATE}|{county_normalized}"`` with legal-type suffixes (" county",
+" parish", " borough", etc.) removed, the same scheme as ``counties.json.gz``
+(centroids), so scraper county strings match.
 
 Usage::
 
-    python -m warn_v2.scripts.fetch_county_employment
-    python -m warn_v2.scripts.fetch_county_employment --source cbp --year 2023
+    python -m warn_v2.scripts.fetch_county_employment              # 1990 to now
+    python -m warn_v2.scripts.fetch_county_employment --years 2024-2025
 """
 from __future__ import annotations
 
@@ -44,31 +47,46 @@ import io
 import json
 import logging
 import sys
+import tempfile
 import zipfile
+from collections.abc import Iterable, Iterator
+from datetime import UTC, date, datetime
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.orm import Session
+
+from warn_v2.db.models import CountyEmployment
+
 log = logging.getLogger(__name__)
 
-# QCEW annual averages run about nine months behind the reference year; CBP
-# about eighteen. Defaults track the latest release of each.
-DEFAULT_YEAR = {"qcew": 2025, "cbp": 2023}
-QCEW_URL = "https://data.bls.gov/cew/data/api/{year}/a/industry/10.csv"
+FIRST_YEAR = 1990  # QCEW's NAICS-based county series starts here
+_FIRST_API_YEAR = 2014
+QCEW_API_URL = "https://data.bls.gov/cew/data/api/{year}/a/industry/10.csv"
+QCEW_FILE_URL = "https://data.bls.gov/cew/data/files/{year}/csv/{year}_annual_singlefile.zip"
+# A full year has ~3,200 counties. Fewer means the file or its layout changed.
+MIN_COUNTIES = 3_000
+# A year's annual averages come out the following June. Not there by October
+# means the URL moved or the release slipped: fail loudly, don't go stale.
+_OVERDUE_MONTH = 10
 # QCEW row selectors: county total (agglvl 70), all ownerships (own 0),
 # "total, all industries" (industry 10).
 _QCEW_COUNTY_AGGLVL = "70"
 _QCEW_ALL_OWNERSHIPS = "0"
-CBP_URL = (
-    "https://www2.census.gov/programs-surveys/cbp/datasets/"
-    "{year}/cbp{yy}co.zip"
-)
 # County names + USPS state codes come from the gazetteer (GEOID → NAME);
-# the gazetteer year need not match the CBP year — county FIPS are stable.
+# the gazetteer year need not match the QCEW year, bar the recodes below.
 GAZETTEER_URL = (
     "https://www2.census.gov/geo/docs/maps-data/data/gazetteer/"
     "{year}_Gazetteer/{year}_Gaz_counties_national.zip"
 )
 GAZETTEER_YEAR = 2023
+# Same county, renamed and given a new FIPS code in 2015: old -> current.
+_FIPS_RECODES = {
+    "46113": "46102",  # Shannon -> Oglala Lakota, SD
+    "02270": "02158",  # Wade Hampton -> Kusilvak, AK
+}
 OUT_PATH = (
     Path(__file__).resolve().parents[1] / "geo" / "_data" / "county_employment.json.gz"
 )
@@ -85,19 +103,20 @@ _COUNTY_SUFFIXES: tuple[str, ...] = (
     " county",
 )
 
-# CBP county-total rows carry this pseudo-NAICS code.
-_NAICS_TOTAL = "------"
-
 
 def _fetch(url: str) -> bytes:
     log.info("Fetching %s", url)
-    req = Request(url, headers={"User-Agent": "warn_v2-cbp-fetcher/1.0"})
+    req = Request(url, headers={"User-Agent": "warn_v2-county-fetcher/1.0"})
     with urlopen(req, timeout=300) as resp:
         return resp.read()
 
 
-def _fetch_bls(url: str) -> str:
-    """Fetch from bls.gov, which 403s urllib and plain curl.
+class NotPublished(Exception):
+    """BLS has no file for that year (yet)."""
+
+
+def _fetch_bls(url: str, dest: Path) -> None:
+    """Download from bls.gov, which 403s urllib and plain curl.
 
     Akamai fingerprints the TLS handshake, so the request has to come from a
     client that impersonates a real browser — the same reason
@@ -106,13 +125,17 @@ def _fetch_bls(url: str) -> str:
     from curl_cffi import requests as curl_requests
 
     log.info("Fetching %s", url)
-    resp = curl_requests.get(url, impersonate="chrome", timeout=300)
+    with dest.open("wb") as fh:
+        resp = curl_requests.get(
+            url, impersonate="chrome", timeout=600, content_callback=fh.write
+        )
+    if resp.status_code == 404:
+        raise NotPublished(url)
     if resp.status_code != 200:
         raise RuntimeError(f"BLS returned HTTP {resp.status_code} for {url}")
-    return resp.text
 
 
-def _extract_txt(zip_bytes: bytes, encoding: str = "latin-1") -> str:
+def _extract_txt(zip_bytes: bytes, encoding: str = "utf-8") -> str:
     """Extract the first .txt file from a ZIP archive."""
     with zipfile.ZipFile(io.BytesIO(zip_bytes)) as zf:
         names = [n for n in zf.namelist() if n.endswith(".txt")]
@@ -157,16 +180,16 @@ def _parse_gazetteer(tsv: str) -> dict[str, tuple[str, str]]:
     return out
 
 
-def _parse_qcew(csv_text: str, geo: dict[str, tuple[str, str]]) -> dict[str, int]:
-    """Parse a QCEW annual industry slice, keeping county-total employment.
+def _parse_qcew(lines: Iterable[str], geo: dict[str, tuple[str, str]]) -> dict[str, int]:
+    """Parse a QCEW annual CSV, keeping county-total employment.
 
     Keeps ``agglvl_code == "70"`` / ``own_code == "0"`` rows — one per county,
-    all ownerships, all industries — and reads ``annual_avg_emplvl``. The slice
-    also contains national, state and MSA aggregates plus "unknown or
+    all ownerships, all industries — and reads ``annual_avg_emplvl``. The files
+    also contain national, state and MSA aggregates plus "unknown or
     undefined" pseudo-counties (area_fips ending 999); the gazetteer join drops
     everything that isn't a real county.
     """
-    reader = csv.DictReader(io.StringIO(csv_text))
+    reader = csv.DictReader(lines)
     if reader.fieldnames is None:
         raise RuntimeError("Empty QCEW CSV from BLS")
     fields = {f.strip().lower() for f in reader.fieldnames}
@@ -183,7 +206,7 @@ def _parse_qcew(csv_text: str, geo: dict[str, tuple[str, str]]) -> dict[str, int
         if (row.get("own_code") or "").strip() != _QCEW_ALL_OWNERSHIPS:
             continue
         geoid = (row.get("area_fips") or "").strip()
-        entry = geo.get(geoid)
+        entry = geo.get(_FIPS_RECODES.get(geoid, geoid))
         if entry is None:
             unmatched += 1
             continue
@@ -200,102 +223,122 @@ def _parse_qcew(csv_text: str, geo: dict[str, tuple[str, str]]) -> dict[str, int
             out[key] = emp
 
     if unmatched:
-        log.info("%d QCEW area rows had no gazetteer match (aggregates, skipped)", unmatched)
+        log.info("%d QCEW area rows had no gazetteer match (skipped)", unmatched)
     return out
 
 
-def _parse_cbp(csv_text: str, geo: dict[str, tuple[str, str]]) -> dict[str, int]:
-    """Parse the CBP complete-county CSV, keeping county-total employment.
+def _county_total_lines(lines: Iterable[str]) -> Iterator[str]:
+    """The header and the county-total rows of a singlefile (millions of rows)."""
+    for i, line in enumerate(lines):
+        if i == 0 or f'"10","{_QCEW_COUNTY_AGGLVL}"' in line:
+            yield line
 
-    Columns used: fipstate, fipscty, naics, emp. Rows are kept only when
-    ``naics == "------"`` (all-industries total) and ``emp > 0`` (zero means
-    the value was withheld/noise-suppressed).
+
+def fetch_gazetteer() -> dict[str, tuple[str, str]]:
+    return _parse_gazetteer(
+        _extract_txt(_fetch(GAZETTEER_URL.format(year=GAZETTEER_YEAR)))
+    )
+
+
+def fetch_year(year: int, geo: dict[str, tuple[str, str]]) -> dict[str, int]:
+    """One year's county employment, ``{key: jobs}``.
+
+    Raises NotPublished when BLS has no file for the year.
     """
-    reader = csv.DictReader(io.StringIO(csv_text))
-    if reader.fieldnames is None:
-        raise RuntimeError("Empty CBP CSV from Census")
-    fields = {f.strip().lower() for f in reader.fieldnames}
-    missing = {"fipstate", "fipscty", "naics", "emp"} - fields
-    if missing:
-        raise RuntimeError(f"Unexpected CBP CSV columns; missing {sorted(missing)}")
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "qcew"
+        if year >= _FIRST_API_YEAR:
+            _fetch_bls(QCEW_API_URL.format(year=year), path)
+            with path.open(encoding="utf-8", newline="") as fh:
+                counties = _parse_qcew(fh, geo)
+        else:
+            _fetch_bls(QCEW_FILE_URL.format(year=year), path)
+            with zipfile.ZipFile(path) as zf, zf.open(zf.namelist()[0]) as raw:
+                text = io.TextIOWrapper(raw, encoding="utf-8", newline="")
+                counties = _parse_qcew(_county_total_lines(text), geo)
+    if len(counties) < MIN_COUNTIES:
+        raise RuntimeError(f"QCEW {year}: only {len(counties)} counties parsed")
+    log.info("QCEW %d: %d counties", year, len(counties))
+    return counties
 
-    out: dict[str, int] = {}
-    unmatched = 0
 
-    for row in reader:
-        if (row.get("naics") or "").strip() != _NAICS_TOTAL:
-            continue
-        geoid = (row.get("fipstate") or "").strip() + (row.get("fipscty") or "").strip()
-        entry = geo.get(geoid)
-        if entry is None:
-            unmatched += 1
-            continue
+def refresh(session: Session, today: date | None = None) -> list[int]:
+    """Upsert the two newest years into ``county_employment``; return the years.
+
+    Two, because BLS revises a year after its first release. Raises when last
+    year's averages are still missing in ``_OVERDUE_MONTH``.
+    """
+    today = today or datetime.now(UTC).date()
+    geo = fetch_gazetteer()
+    insert = pg_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
+    done: list[int] = []
+    for year in (today.year - 2, today.year - 1):
         try:
-            emp = int(row.get("emp") or "")
-        except ValueError:
+            counties = fetch_year(year, geo)
+        except NotPublished:
+            if year < today.year - 1 or today.month >= _OVERDUE_MONTH:
+                raise
+            log.info("QCEW %d is not published yet", year)
             continue
-        if emp <= 0:
-            continue
+        rows = [
+            {"county_key": k, "year": year, "employment": v} for k, v in counties.items()
+        ]
+        for i in range(0, len(rows), 1_000):
+            stmt = insert(CountyEmployment).values(rows[i : i + 1_000])
+            session.execute(
+                stmt.on_conflict_do_update(
+                    index_elements=["county_key", "year"],
+                    set_={"employment": stmt.excluded.employment},
+                )
+            )
+        done.append(year)
+    return done
 
-        state, name = entry
-        county_norm = _strip_county_suffix(name.lower())
-        key = f"{state}|{county_norm}"
-        # Counties are unique within a state; guard against duplicates anyway.
-        if key not in out:
-            out[key] = emp
 
-    if unmatched:
-        log.warning("%d CBP county rows had no gazetteer match (skipped)", unmatched)
-    return out
+def _year_range(value: str) -> range:
+    first, _, last = value.partition("-")
+    return range(int(first), int(last or first) + 1)
 
 
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--source",
-        choices=("qcew", "cbp"),
-        default="qcew",
-        help="Employment source (default: qcew, the fresher of the two)",
-    )
-    parser.add_argument(
-        "--year", type=int, default=None, help="Reference year (default: per source)"
+        "--years",
+        type=_year_range,
+        default=range(FIRST_YEAR, datetime.now(UTC).year),
+        help="Year or range, e.g. 1990-2025 (default: all; a last year not published "
+        "yet is skipped)",
     )
     parser.add_argument("--output", type=Path, default=OUT_PATH)
     args = parser.parse_args()
 
-    year = args.year if args.year is not None else DEFAULT_YEAR[args.source]
-
-    geo = _parse_gazetteer(
-        _extract_txt(_fetch(GAZETTEER_URL.format(year=GAZETTEER_YEAR)))
-    )
+    geo = fetch_gazetteer()
     log.info("Parsed %d gazetteer counties", len(geo))
 
-    if args.source == "qcew":
-        counties = _parse_qcew(_fetch_bls(QCEW_URL.format(year=year)), geo)
-    else:
-        cbp_url = CBP_URL.format(year=year, yy=year % 100)
-        counties = _parse_cbp(_extract_txt(_fetch(cbp_url)), geo)
+    by_year: dict[int, dict[str, int]] = {}
+    for year in args.years:
+        try:
+            by_year[year] = fetch_year(year, geo)
+        except NotPublished:
+            if year != args.years[-1]:
+                raise
+            log.info("QCEW %d is not published yet", year)
 
-    if not counties:
-        log.error("No county employment rows parsed; aborting.")
-        return 1
-
-    log.info("Parsed %d county employment bases", len(counties))
-
+    years = sorted(by_year)
+    keys = sorted({k for counties in by_year.values() for k in counties})
+    payload = {
+        "source": "QCEW",
+        "years": years,
+        "counties": {k: [by_year[y].get(k) for y in years] for k in keys},
+    }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with gzip.open(args.output, "wt", encoding="utf-8", compresslevel=9) as fh:
-        json.dump(
-            {"year": year, "source": args.source.upper(), "counties": counties},
-            fh,
-            separators=(",", ":"),
-            sort_keys=True,
-        )
+        json.dump(payload, fh, separators=(",", ":"))
     log.info(
-        "Wrote %d county employment bases (%s %d) to %s (%.1f KB)",
-        len(counties),
-        args.source.upper(),
-        year,
+        "Wrote %d counties, %d years to %s (%.1f KB)",
+        len(keys),
+        len(years),
         args.output,
         args.output.stat().st_size / 1024,
     )

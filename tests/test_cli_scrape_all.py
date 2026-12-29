@@ -39,6 +39,7 @@ def grouped(monkeypatch: pytest.MonkeyPatch) -> list[list[str]]:
     """Records the states each run's (stubbed) event regrouping covers."""
     calls: list[list[str]] = []
     monkeypatch.setattr(cli, "_group_events_best_effort", calls.append)
+    monkeypatch.setattr(cli, "_assign_county_employment_best_effort", lambda states: None)
     return calls
 
 

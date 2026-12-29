@@ -56,7 +56,7 @@ class GeoResult(NamedTuple):
     County"``, ``"Baltimore city"``, ``"Capitol Planning Region"``) — or the
     caller-supplied county verbatim — or ``None`` when it couldn't be
     resolved. Full names keep independent cities distinct from same-named
-    counties and match the bundled CBP employment keys; the stats layer
+    counties and match the county employment keys; the stats layer
     normalizes suffixed and bare spellings onto the same key.
     """
 
@@ -97,7 +97,7 @@ def _county_from_geographies(
 
     ``name`` is the full Census NAME ("Sedgwick County", "Baltimore city",
     "Capitol Planning Region"); ``basename`` drops the type suffix. We store
-    NAME: the bundled CBP employment keys derive from the same full names,
+    NAME: the county employment keys derive from the same full names,
     and a bare BASENAME collides with same-named counties — "Baltimore city"'s
     basename is "Baltimore", which normalizes onto Baltimore *County*.
 

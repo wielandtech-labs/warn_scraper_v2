@@ -1,26 +1,19 @@
-"""(state, county) → county employment base lookup.
+"""Jobs per county and year: the base of every county impact percentage.
 
-Backed by a bundled gzipped JSON file of county-total employment, all
-industries, ~3.2 k entries. The file is loaded lazily on first lookup and
-cached for the lifetime of the process. Its source is whichever
-``fetch_county_employment.py`` last built it — BLS QCEW by default, Census CBP
-optionally — so callers surface ``data_source()`` rather than naming one.
+BLS QCEW annual averages (all ownerships, all industries), from two places:
 
-Data file path: ``warn_v2/geo/_data/county_employment.json.gz`` — a JSON
-object ``{"year": <year>, "source": "QCEW"|"CBP", "counties": {...}}`` where
-``counties`` maps
-``"{STATE}|{county_normalized}"`` strings to employment integers, with
-``county_normalized = county.lower().strip()`` minus legal-type suffixes
-(" county", " parish", " borough", etc.) — the same key scheme as
-``county_centroids.py``.
+- the bundled file ``_data/county_employment.json.gz``: every year since 1990,
+  built by ``python -m warn_v2.scripts.fetch_county_employment``;
+- the ``county_employment`` table: the newest years, upserted by the weekly
+  ``fetch-bls`` job, so a new release arrives without a deploy.
 
-If the data file is missing (e.g. in a fresh checkout before the fetch
-script has been run), every lookup returns ``None`` — callers must handle
-that case rather than relying on the file being present.
+``load(session)`` merges them; the table wins. Counties are keyed
+``"{STATE}|{county_normalized}"``, where ``county_normalized`` is the
+lowercased name minus legal-type suffixes (" county", " parish", " borough",
+etc.), the same scheme as ``county_centroids.py``.
 
-Build the data file with::
-
-    python -m warn_v2.scripts.fetch_county_employment
+Layoffs are compared with the jobs of the year *before* (``base_year``), so the
+base isn't already shrunk by the layoff itself (2020 is the extreme case).
 """
 from __future__ import annotations
 
@@ -28,17 +21,20 @@ import gzip
 import json
 import logging
 import re
-import threading
+from collections import defaultdict
+from functools import cache
 from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from warn_v2.db.models import CountyEmployment
 
 log = logging.getLogger(__name__)
 
 _DATA_PATH = Path(__file__).parent / "_data" / "county_employment.json.gz"
 
-_lock = threading.Lock()
-_cache: dict[str, int] | None = None
-_year: int | None = None
-_source: str | None = None
+SOURCE = "QCEW"
 
 # Legal-type suffixes that appear in scraper county names and must be
 # stripped before lookup (same list as in county_centroids.py).
@@ -124,82 +120,57 @@ def normalize_key(state: str | None, county: str | None) -> str | None:
     return f"{state.strip().upper()}|{name.lower()}"
 
 
-def _load() -> dict[str, int]:
-    """Load the employment table into memory once."""
-    global _cache, _year, _source
-    with _lock:
-        if _cache is not None:
-            return _cache
-        if not _DATA_PATH.exists():
-            log.warning(
-                "County employment data file not found at %s; lookups will return None. "
-                "Run: python -m warn_v2.scripts.fetch_county_employment",
-                _DATA_PATH,
-            )
-            _cache = {}
-            return _cache
-        with gzip.open(_DATA_PATH, "rt", encoding="utf-8") as fh:
-            raw = json.load(fh)
-        loaded: dict[str, int] = {}
-        for k, v in raw.get("counties", {}).items():
-            try:
-                emp = int(v)
-            except (TypeError, ValueError):
-                continue
-            if emp > 0:
-                loaded[str(k)] = emp
-        try:
-            _year = int(raw.get("year"))
-        except (TypeError, ValueError):
-            _year = None
-        # Files built before the source was recorded are all CBP.
-        _source = str(raw.get("source") or "CBP")
-        _cache = loaded
-        log.info(
-            "Loaded %d county employment bases (%s %s) from %s",
-            len(loaded),
-            _source,
-            _year,
-            _DATA_PATH,
-        )
-        return _cache
+Series = dict[str, dict[int, int]]  # county key -> {year: jobs}
 
 
-def lookup(state: str | None, county: str | None) -> int | None:
-    """Return the CBP employment base for a US county, or ``None`` if unknown.
-
-    Matching is case-insensitive, strips whitespace, and strips legal-type
-    suffixes (so both "Madison" and "Madison County" match).
-    """
-    key = normalize_key(state, county)
-    if key is None:
-        return None
-    return _load().get(key)
-
-
-def lookup_key(key: str) -> int | None:
-    """Return the employment base for an already-normalized key."""
-    return _load().get(key)
+@cache
+def bundled() -> Series:
+    """The bundled history, or an empty one if the file is missing."""
+    if not _DATA_PATH.exists():
+        log.warning("County employment file not found at %s", _DATA_PATH)
+        return {}
+    with gzip.open(_DATA_PATH, "rt", encoding="utf-8") as fh:
+        raw = json.load(fh)
+    years = raw["years"]
+    return {
+        key: {y: v for y, v in zip(years, values, strict=True) if v}
+        for key, values in raw["counties"].items()
+    }
 
 
-def data_year() -> int | None:
-    """The reference year of the bundled data, or ``None`` if unavailable."""
-    _load()
-    return _year
+def base_year(year: int) -> int:
+    """The year whose jobs a layoff in ``year`` is measured against."""
+    return year - 1
 
 
-def data_source() -> str | None:
-    """Which survey the bundled data came from ("QCEW" or "CBP")."""
-    _load()
-    return _source
+class CountyJobs:
+    """Employment by county and year, the newest years overriding the history."""
+
+    def __init__(self, history: Series, newest: Series) -> None:
+        self._history = history
+        self._newest = newest
+
+    def lookup(self, key: str | None, year: int) -> tuple[int, int] | None:
+        """``(jobs, year)`` for the last published year up to ``year``.
+
+        Falls back to the first year after it (a 1989 notice, or Connecticut
+        before its planning regions existed). Callers show the returned year.
+        """
+        if key is None:
+            return None
+        series = {**self._history.get(key, {}), **self._newest.get(key, {})}
+        if not series:
+            return None
+        best = max((y for y in series if y <= year), default=None)
+        if best is None:
+            best = min(series)
+        return series[best], best
 
 
-def reload_for_testing(
-    data: dict[str, int], year: int | None = None, source: str | None = "QCEW"
-) -> None:
-    """Replace the in-memory cache (tests only). Pass an empty dict to clear."""
-    global _cache, _year, _source
-    with _lock:
-        _cache = dict(data)
-        _year = year
-        _source = source
+def load(session: Session) -> CountyJobs:
+    newest: Series = defaultdict(dict)
+    for key, year, jobs in session.execute(
+        select(CountyEmployment.county_key, CountyEmployment.year, CountyEmployment.employment)
+    ):
+        newest[key][year] = jobs
+    return CountyJobs(bundled(), newest)

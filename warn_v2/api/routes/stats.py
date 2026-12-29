@@ -126,9 +126,7 @@ class CountyImpactStat(BaseModel):
     layoff_total: int
     employment_base: int  # county-total employment, all industries
     impact_pct: float  # layoff_total / employment_base * 100
-    # Vintage and survey behind employment_base. Named for the measure rather
-    # than the survey because the bundled denominator can be rebuilt from
-    # either QCEW or CBP (see warn_v2/scripts/fetch_county_employment.py).
+    # Year and survey behind employment_base (warn_v2/geo/county_employment.py).
     employment_year: int | None
     employment_source: str | None
 
@@ -813,11 +811,11 @@ def county_impact(
 ) -> list[CountyImpactStat]:
     """Counties ranked by layoffs as a share of their employment base.
 
-    The base is Census County Business Patterns county-total employment
-    (bundled reference data, see warn_v2/geo/county_employment.py). Counties
-    with no CBP match, or under ``min_layoffs`` reported layoffs, are
-    omitted — a raw layoff sum that small says more about missing
-    layoff_count data than about local impact.
+    The base is BLS QCEW county employment for the year before the window's end
+    (see warn_v2/geo/county_employment.py), so a past window is measured
+    against the jobs of its own time. Counties with no match, or under
+    ``min_layoffs`` reported layoffs, are omitted — a raw layoff sum that small
+    says more about missing layoff_count data than about local impact.
 
     Unlike the other stats endpoints, ``after`` defaults to 12 months ago:
     layoffs are a flow and the employment base is a point-in-time stock, so
@@ -869,15 +867,16 @@ def county_impact(
         group["notice_count"] += _coerce_int(notices)
         group["layoff_total"] += _coerce_int(layoffs)
 
-    year = county_employment.data_year()
-    source = county_employment.data_source()
+    jobs = county_employment.load(db)
+    base_year = county_employment.base_year((before or _today()).year)
     out: list[CountyImpactStat] = []
     for key, group in merged.items():
         if group["layoff_total"] < min_layoffs:
             continue
-        emp = county_employment.lookup_key(key)
-        if not emp:
+        base = jobs.lookup(key, base_year)
+        if base is None:
             continue
+        emp, year = base
         out.append(
             CountyImpactStat(
                 state=group["state"],
@@ -887,7 +886,7 @@ def county_impact(
                 employment_base=emp,
                 impact_pct=round(group["layoff_total"] / emp * 100, 3),
                 employment_year=year,
-                employment_source=source,
+                employment_source=county_employment.SOURCE,
             )
         )
     out.sort(key=lambda s: (-s.impact_pct, s.state, s.county))

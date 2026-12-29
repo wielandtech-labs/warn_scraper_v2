@@ -7,6 +7,7 @@ from decimal import Decimal
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    ColumnElement,
     Date,
     DateTime,
     Float,
@@ -17,11 +18,13 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    case,
     desc,
     event,
     func,
     text,
 )
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 # SQLite requires INTEGER for autoincrement to work; Postgres is fine with BIGINT.
@@ -236,6 +239,12 @@ class Notice(Base):
     # copies it here (_sync_counted_layoffs) until the next grouping pass.
     event_id: Mapped[str | None] = mapped_column(String(64), index=True)
     counted_layoffs: Mapped[int | None] = mapped_column(Integer)
+    # Jobs in the notice's county, and the year they were counted: the year
+    # before the notice, or the nearest one published. A copy of reference data
+    # (warn_v2.pipeline.county_impact keeps it current) so the notice list can
+    # sort by county_impact_pct without a join.
+    county_employment: Mapped[int | None] = mapped_column(Integer)
+    county_employment_year: Mapped[int | None] = mapped_column(Integer)
     address: Mapped[str | None] = mapped_column(Text)
     source_url: Mapped[str | None] = mapped_column(String(1024))
     raw_notice_url: Mapped[str | None] = mapped_column(String(1024))
@@ -269,6 +278,23 @@ class Notice(Base):
         passive_deletes=True,
         order_by="NoticeOccupation.count.desc()",
     )
+
+    @hybrid_property
+    def county_impact_pct(self) -> float | None:
+        """layoff_count as a percentage of the county's jobs.
+
+        None for the few sources' negative counts (typos), as without a count.
+        """
+        if self.layoff_count is None or self.layoff_count < 0 or not self.county_employment:
+            return None
+        return round(self.layoff_count * 100 / self.county_employment, 4)
+
+    @county_impact_pct.inplace.expression
+    @classmethod
+    def _county_impact_pct_expr(cls) -> ColumnElement[float | None]:
+        return case(
+            (cls.layoff_count >= 0, cls.layoff_count * 100.0 / cls.county_employment)
+        )
 
     __table_args__ = (
         Index("ix_notices_state_notice_date", "state", "notice_date"),
@@ -633,6 +659,21 @@ class CrossCheckRun(Base):
     missing_from_db: Mapped[int | None] = mapped_column(Integer)
     extra_in_db: Mapped[int | None] = mapped_column(Integer)
     sample: Mapped[str | None] = mapped_column(Text)
+
+
+class CountyEmployment(Base):
+    """Jobs per county and year (BLS QCEW annual average), newest years only.
+
+    Upserted weekly by ``fetch-bls``. Overrides the bundled 1990-on history
+    file; warn_v2.geo.county_employment merges the two.
+    """
+
+    __tablename__ = "county_employment"
+
+    # "{STATE}|{county}", see warn_v2.geo.county_employment.normalize_key.
+    county_key: Mapped[str] = mapped_column(String(128), primary_key=True)
+    year: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    employment: Mapped[int] = mapped_column(Integer, nullable=False)
 
 
 class BlsSeries(Base):
