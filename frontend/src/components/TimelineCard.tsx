@@ -87,7 +87,7 @@ export function TimelineCard({
     : period && total
       ? `${label}${isPartial ? " (partial)" : ""}: ${fmtNum(total.notices)} notices, ${fmtNum(
           total.workers,
-        )} workers${reporting ? `; ${reporting.size} of ${covered} states reporting` : ""}`
+        )} workers${reporting ? `; ${reporting.size} of ${covered} states with data by then` : ""}`
       : "";
 
   return (
@@ -140,7 +140,7 @@ export function TimelineCard({
               </span>{" "}
               states
               <br />
-              <span className="text-xs text-slate-500 dark:text-slate-400">reporting yet</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">with data by then</span>
             </p>
           </div>
         )}
