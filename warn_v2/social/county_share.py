@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import re
+from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
@@ -33,14 +34,14 @@ _QUALIFIED_COUNTY = re.compile(r"\((?!\s*(county|city|parish|borough)\s*\))", re
 
 
 def county_verified(notice: Notice) -> bool:
-    """True when the filing's city and ZIP lie in its county, by the Census geocoder,
-    and its street address isn't in another one.
+    """True when the filing's city lies in its county, by the Census geocoder,
+    and so does its street address or, without a usable one, its ZIP.
 
     The city is required: the ZIP is sometimes the head office's, and the stored
     county may itself have been derived from it. A city or ZIP that can't be
-    looked up fails the check. An address that can't doesn't: about a third of
-    the big notices have one the geocoder doesn't know, often not an address at
-    all but stray text from the filing.
+    looked up fails the check. An address the geocoder knows settles it, ZIP or
+    no ZIP. One it doesn't is ignored: about a third of the big notices have
+    one, often not an address at all but stray text from the filing.
     """
     loc = notice.location
     if loc is None or not loc.city or not loc.county or _QUALIFIED_COUNTY.search(loc.county):
@@ -50,37 +51,45 @@ def county_verified(notice: Notice) -> bool:
     def in_county(name: str | None) -> bool:
         return name is not None and normalize_key(loc.state, name) == expected
 
-    points = [city_centroids.lookup_decimal(loc.state, loc.city)]
-    if loc.zip:
-        points.append(zip_centroids.lookup_decimal(loc.zip))
-    if not all(p and in_county(geocoder.county_from_coords(*p, loc.state)) for p in points):
+    def point_in_county(point: tuple[Decimal, Decimal] | None) -> bool:
+        return point is not None and in_county(geocoder.county_from_coords(*point, loc.state))
+
+    if not point_in_county(city_centroids.lookup_decimal(loc.state, loc.city)):
         return False
     # The notice's own address: loc's coordinates are shared by every notice in
     # that city and ZIP, and come from whichever address was geocoded first.
-    if not notice.address:
-        return True
-    hit = geocoder._census_geocode(notice.address, loc.city, loc.state, loc.zip)
-    return hit is None or in_county(hit[2])
+    if notice.address:
+        hit = geocoder._census_geocode(notice.address, loc.city, loc.state, loc.zip)
+        if hit is not None:
+            return in_county(hit[2])
+    return not loc.zip or point_in_county(zip_centroids.lookup_decimal(loc.zip))
+
+
+def share_doubt(db: Session, notice: Notice) -> str | None:
+    """Why the notice's share of county jobs can't be vouched for, or None."""
+    filed, loc = notice.notice_date, notice.location
+    base = notice.county_employment, notice.county_employment_year
+    if filed is None or base[1] is None or loc is None:
+        return "no date, county or job count"
+    if abs(filed.year - base[1]) > MAX_BASE_AGE_YEARS:
+        return "job count too old"
+    if not county_verified(notice):
+        return "county not verified"
+    if base != county_employment.load(db).lookup(
+        normalize_key(loc.state, loc.county), county_employment.base_year(filed.year)
+    ):
+        # Changed since pipeline.county_impact last stored it.
+        return "job count is for another county or year"
+    return None
 
 
 def postable_share(db: Session, notice: Notice) -> float | None:
     """The share of county jobs to post, or None to leave it out."""
-    pct, filed, loc = notice.county_impact_pct, notice.notice_date, notice.location
-    base = notice.county_employment, notice.county_employment_year
-    if pct is None or pct < MIN_SHARE_PCT or filed is None or base[1] is None or loc is None:
+    pct = notice.county_impact_pct
+    if pct is None or pct < MIN_SHARE_PCT:
         return None
-    if pct > MAX_SHARE_PCT:
-        reason = "implausibly large"
-    elif abs(filed.year - base[1]) > MAX_BASE_AGE_YEARS:
-        reason = "job count too old"
-    elif not county_verified(notice):
-        reason = "county not verified"
-    elif base != county_employment.load(db).lookup(
-        normalize_key(loc.state, loc.county), county_employment.base_year(filed.year)
-    ):
-        # Changed since pipeline.county_impact last stored it.
-        reason = "job count is for another county or year"
-    else:
+    reason = "implausibly large" if pct > MAX_SHARE_PCT else share_doubt(db, notice)
+    if reason is None:
         return pct
     log.info("county share %.1f%% of %s left out: %s", pct, notice.notice_id, reason)
     return None

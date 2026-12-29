@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 from warn_v2.api.seo import site_base_url
-from warn_v2.db.models import Notice, Subscription
+from warn_v2.db.models import Notice, Subscription, SubscriptionNotice
 from warn_v2.notifications.digest import render_digest, run_digest
 
 EPOCH = datetime(2026, 1, 1, tzinfo=UTC)
@@ -483,3 +483,109 @@ def test_digest_badges_only_closures_and_non_warn(db):
     assert "LAYOFF" not in html
     # A reported zero is a figure, not a blank.
     assert ">0</span><br>" in html
+
+
+# --- high-impact (share of county jobs) --------------------------------------
+
+DAY = timedelta(days=1)
+
+
+@pytest.fixture()
+def doubted(monkeypatch) -> set[str]:
+    """Notice ids whose county can't be verified; every other one can."""
+    ids: set[str] = set()
+    monkeypatch.setattr(
+        "warn_v2.notifications.digest.share_doubt",
+        lambda db, n: "county not verified" if n.notice_id in ids else None,
+    )
+    return ids
+
+
+def _impact(db, nid, pct, state="NE", at=EPOCH + DAY, **kw):
+    """A notice affecting ``pct`` percent of a 10,000-job county."""
+    return _notice(db, employer=f"Co {nid}", state=state, scraped_at=at, notice_id=nid,
+                   layoff_count=int(pct * 100), county_employment=10_000,
+                   county_employment_year=2025, **kw)
+
+
+def test_high_impact_alert_filters_on_share_and_state(db, sent, doubted):
+    _sub(db, email="us@example.com", min_county_pct=1.0)
+    _sub(db, email="ne@example.com", min_county_pct=1.0, state="NE")
+    _impact(db, "ne-big", 3.6)
+    _impact(db, "ne-small", 0.5)
+    _impact(db, "ks-big", 2, state="KS")
+    _notice(db, employer="No County Co", state="NE", scraped_at=EPOCH + DAY, layoff_count=5_000)
+    db.commit()
+
+    run_digest(db, EPOCH + 2 * DAY)
+    by_to = {m["to"]: m for m in sent}
+    us, ne = by_to["us@example.com"], by_to["ne@example.com"]
+    assert "Co ne-big" in us["text"] and "Co ks-big" in us["text"]
+    assert "Co ne-big" in ne["text"] and "Co ks-big" not in ne["text"]
+    for mail in (us, ne):
+        assert "Co ne-small" not in mail["text"] and "No County Co" not in mail["text"]
+        assert "(360 affected, 3.6% of county jobs)" in mail["text"]
+        assert "3.6% of county jobs" in mail["html"]
+    assert "Nebraska, 1%+ of county jobs" in ne["subject"]
+    assert "min_county_pct=1" in ne["html"]  # "View all matching notices"
+
+
+def test_unverified_share_is_labelled_or_dropped_when_implausible(db, sent, doubted):
+    doubted |= {"doubt", "wild"}
+    _sub(db, email="impact@example.com", min_county_pct=1.0)
+    _sub(db, email="all@example.com")
+    _impact(db, "doubt", 5)
+    _impact(db, "wild", 58.8)
+    _impact(db, "real", 30)
+    db.commit()
+
+    run_digest(db, EPOCH + 2 * DAY)
+    text = {m["to"]: m["text"] for m in sent}
+    assert "5.0% of county jobs (county not confirmed)" in text["impact@example.com"]
+    assert "30.0% of county jobs)" in text["impact@example.com"]
+    assert "Co wild" not in text["impact@example.com"]
+    # An ordinary alert still lists the notice, just without the figure.
+    assert "Co wild" in text["all@example.com"]
+    assert "58.8%" not in text["all@example.com"]
+
+
+def test_high_impact_alert_catches_a_county_that_arrives_late(db, sent, doubted):
+    """Geocoding can fill the county after the digest that covered the notice."""
+    _sub(db, email="me@example.com", min_county_pct=1.0)
+    late = _impact(db, "late", 5)
+    late.county_employment = None
+    _impact(db, "first", 5)
+    db.commit()
+
+    run_digest(db, EPOCH + 2 * DAY)
+    assert "Co first" in sent[0]["text"] and "Co late" not in sent[0]["text"]
+    late.county_employment = 10_000
+    db.commit()
+    run_digest(db, EPOCH + 3 * DAY)
+    assert "Co late" in sent[1]["text"] and "Co first" not in sent[1]["text"]
+    assert run_digest(db, EPOCH + 4 * DAY)["emailed"] == 0
+    assert len(db.scalars(select(SubscriptionNotice)).all()) == 2
+
+
+def test_high_impact_alert_ignores_notices_from_before_it_began(db, sent, doubted):
+    _sub(db, email="me@example.com", min_county_pct=1.0)
+    _impact(db, "before", 5, at=EPOCH - DAY)
+    db.commit()
+    assert run_digest(db, EPOCH + DAY)["emailed"] == 0
+
+
+def test_ordinary_alert_does_not_look_back(db, sent):
+    _sub(db, email="me@example.com", last_notified_at=EPOCH + 3 * DAY)
+    _notice(db, scraped_at=EPOCH + DAY)
+    db.commit()
+    assert run_digest(db, EPOCH + 4 * DAY)["emailed"] == 0
+
+
+def test_narrowing_an_alert_to_high_impact_does_not_resend(db, sent, doubted):
+    sub = _sub(db, email="me@example.com")
+    _impact(db, "seen", 5)
+    db.commit()
+    assert run_digest(db, EPOCH + 2 * DAY)["emailed"] == 1
+    sub.min_county_pct = 1.0
+    db.commit()
+    assert run_digest(db, EPOCH + 3 * DAY)["emailed"] == 0

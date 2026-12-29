@@ -60,6 +60,13 @@ def list_notices(
         description="Only notices reporting at least this many affected workers "
         "(notices with no reported count are excluded)",
     ),
+    min_county_pct: float | None = Query(
+        None,
+        gt=0,
+        le=100,
+        description="Only notices affecting at least this percentage of their county's "
+        "jobs (county_impact_pct; notices without one are excluded)",
+    ),
     after: date | None = Query(None, description="Only notices on or after this date"),
     before: date | None = Query(None, description="Only notices on or before this date"),
     geocoded_only: bool = Query(False, description="Only return notices with latitude/longitude"),
@@ -105,6 +112,7 @@ def list_notices(
         industry=industry,
         subsector=subsector,
         min_layoffs=min_layoffs,
+        min_county_pct=min_county_pct,
         after=after,
         before=before,
         geocoded_only=geocoded_only,

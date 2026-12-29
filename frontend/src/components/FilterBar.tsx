@@ -4,6 +4,7 @@ import type { SupplementalFilter } from "../api/client";
 import type { IndustryStat } from "../api/types";
 import { ALL_TIME } from "../lib/filters";
 import { daysAgoIso, fmtDate, stateName, US_STATES } from "../lib/format";
+import { CountyShareSelect } from "./CountyShareSelect";
 
 export interface FilterValues {
   state?: string;
@@ -13,6 +14,7 @@ export interface FilterValues {
   industry?: string;
   subsector?: string;
   min_layoffs?: number;
+  min_county_pct?: number;
   after?: string;
   before?: string;
 }
@@ -25,6 +27,7 @@ const FILTER_KEYS = [
   "industry",
   "subsector",
   "min_layoffs",
+  "min_county_pct",
   "after",
   "before",
 ] as const;
@@ -52,6 +55,8 @@ export interface FilterBarProps {
   showDates?: boolean;
   /** Render the Supplemental filter (only the notices list supports it). */
   showSupplemental?: boolean;
+  /** Render the share-of-county-jobs filter (only the notices list supports it). */
+  showCountyShare?: boolean;
   /** When provided, render an Industry (NAICS sector) dropdown of these options. */
   industries?: IndustryStat[];
   /** Window (in days) the page applies when no dates are set — that preset
@@ -74,6 +79,7 @@ export function FilterBar({
   showEmployer = true,
   showDates = true,
   showSupplemental = false,
+  showCountyShare = false,
   industries,
   defaultDays,
 }: FilterBarProps) {
@@ -234,6 +240,16 @@ export function FilterBar({
           update({ min_layoffs: e.target.value ? Number(e.target.value) : undefined })
         }
       />
+
+      {showCountyShare && (
+        <CountyShareSelect
+          ariaLabel="Minimum share of county jobs"
+          anyLabel="Any local impact"
+          className={FIELD}
+          value={values.min_county_pct}
+          onChange={(min_county_pct) => update({ min_county_pct })}
+        />
+      )}
 
       {showDates && <DateMenu values={values} update={update} defaultDays={defaultDays} />}
 

@@ -145,6 +145,7 @@ def export_notices(
     industry: str | None = Query(None),
     subsector: str | None = Query(None),
     min_layoffs: int | None = Query(None, ge=1),
+    min_county_pct: float | None = Query(None, gt=0, le=100),
     after: date | None = Query(None),
     before: date | None = Query(None),
     geocoded_only: bool = Query(False),
@@ -156,6 +157,7 @@ def export_notices(
         notice_export_stmt(),
         state=state, employer=employer, closure_category=closure_category,
         supplemental=supplemental, industry=industry, subsector=subsector, min_layoffs=min_layoffs,
+        min_county_pct=min_county_pct,
         after=after, before=before, geocoded_only=geocoded_only,
         location_joined=True, company_joined=True,
     )

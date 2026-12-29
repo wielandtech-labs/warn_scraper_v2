@@ -265,7 +265,7 @@ alertDigest:
   schedule: "45 7 * * *"  # ~30 min after the scraper (07:17) so new notices are in
   resources:
     requests: { cpu: 50m, memory: 128Mi }
-    limits:   { cpu: 300m, memory: 256Mi }
+    limits:   { cpu: 300m, memory: 384Mi }  # loads the city, ZIP and county-jobs tables
 
 # Weekly prod data-quality audit (warn-v2 audit --markdown). The
 # weekly-refresh-audit agent task reads the Job's log and refreshes

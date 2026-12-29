@@ -91,6 +91,13 @@ def test_unmatched_address_leaves_it_to_the_city_and_zip(share, census):
     assert share(_notice(address="2023\nLest", zip="60601")) is None
 
 
+def test_street_address_in_the_county_outweighs_the_zip(share, census):
+    """Tyson in Lexington, NE: the plant's address with an Arkansas ZIP."""
+    census[zip_centroids.lookup_decimal("60601")] = COOK
+    assert share(_notice(address="1 Main St", zip="60601"))
+    assert share(_notice(address="1 Main St", city="Nowhereville")) is None
+
+
 def test_failed_lookup_is_not_posted(share, monkeypatch):
     monkeypatch.setattr(geocoder, "county_from_coords", lambda *a: None)
     assert share(_notice()) is None

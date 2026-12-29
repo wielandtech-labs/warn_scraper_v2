@@ -127,6 +127,7 @@ export interface NoticesQuery {
   industry?: string;
   subsector?: string;
   min_layoffs?: number;
+  min_county_pct?: number;
   after?: string;
   before?: string;
   geocoded_only?: boolean;

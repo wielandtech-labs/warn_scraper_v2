@@ -54,6 +54,8 @@ def describe_scope(sub: Subscription) -> str:
         parts.append(sub.closure_category.lower() + "s")
     if sub.min_layoffs:
         parts.append(f"{sub.min_layoffs:,}+ affected")
+    if sub.min_county_pct:
+        parts.append(f"{sub.min_county_pct:g}%+ of county jobs")
     if sub.employer_query:
         parts.append(f'"{sub.employer_query}"')
     return ", ".join(parts) if parts else "all US"
@@ -83,6 +85,7 @@ def notices_url(sub: Subscription, base: str) -> str:
         "subsector": sub.subsector,
         "closure_category": sub.closure_category,
         "min_layoffs": str(sub.min_layoffs) if sub.min_layoffs else None,
+        "min_county_pct": f"{sub.min_county_pct:g}" if sub.min_county_pct else None,
     }
     qs = urlencode({k: v for k, v in params.items() if v})
     return f"{base}/notices?{qs}" if qs else f"{base}/notices"

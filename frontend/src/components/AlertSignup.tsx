@@ -4,8 +4,9 @@ import { useState } from "react";
 
 import { ApiError, api } from "../api/client";
 import type { AlertFilters } from "../api/types";
-import { stateName } from "../lib/format";
+import { stateName, US_STATES } from "../lib/format";
 import { AlertFilterFields } from "./AlertFilterFields";
+import { HIGH_IMPACT_PCT } from "./CountyShareSelect";
 
 /**
  * Email-alert signup. Posts to /api/subscriptions (double opt-in — the user
@@ -87,12 +88,47 @@ export function AlertSignup({
         </button>
       </form>
 
+      <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-700 dark:text-slate-300">
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={!!filters.min_county_pct}
+            onChange={(e) =>
+              setFilters({ ...filters, min_county_pct: e.target.checked ? HIGH_IMPACT_PCT : null })
+            }
+          />
+          Only high-impact layoffs ({filters.min_county_pct || HIGH_IMPACT_PCT}% or more of a
+          county&apos;s jobs)
+        </label>
+        {/* The options below have their own state select. */}
+        {!!filters.min_county_pct && !state && !showFilters && (
+          <label className="flex items-center gap-2">
+            in
+            <select
+              aria-label="State"
+              className="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+              value={filters.state || ""}
+              onChange={(e) => setFilters({ ...filters, state: e.target.value || null })}
+            >
+              <option value="">all states</option>
+              {[...US_STATES]
+                .sort((a, b) => stateName(a).localeCompare(stateName(b)))
+                .map((s) => (
+                  <option key={s} value={s}>
+                    {stateName(s)}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
+      </div>
+
       <button
         type="button"
         className="mt-2 text-sm text-sky-700 underline dark:text-sky-400"
         onClick={() => setShowFilters((v) => !v)}
       >
-        {showFilters ? "Hide options" : "Narrow by industry, size or employer"}
+        {showFilters ? "Hide options" : "Narrow by state, industry, size or employer"}
       </button>
       {showFilters && (
         <div className="mt-3">

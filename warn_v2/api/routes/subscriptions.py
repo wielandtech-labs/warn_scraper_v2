@@ -59,6 +59,7 @@ FILTER_FIELDS = (
     "employer_query",
     "min_layoffs",
     "closure_category",
+    "min_county_pct",
 )
 
 
@@ -79,6 +80,7 @@ class AlertFilters(BaseModel):
     employer_query: str | None = None
     min_layoffs: int | None = Field(None, ge=1, le=MAX_MIN_LAYOFFS)
     closure_category: str | None = None
+    min_county_pct: float | None = Field(None, ge=0.1, le=100)
     frequency: str = "daily"
 
     @field_validator("state")
@@ -176,6 +178,7 @@ class SubscriptionOut(BaseModel):
     employer_query: str | None
     min_layoffs: int | None
     closure_category: str | None
+    min_county_pct: float | None
     frequency: str
     scope: str  # human label, identical to the one used in digest subjects
     confirmed: bool
@@ -193,6 +196,7 @@ def _out(sub: Subscription) -> SubscriptionOut:
         employer_query=sub.employer_query,
         min_layoffs=sub.min_layoffs,
         closure_category=sub.closure_category,
+        min_county_pct=sub.min_county_pct,
         frequency=sub.frequency,
         scope=describe_scope(sub),
         confirmed=sub.confirmed_at is not None,

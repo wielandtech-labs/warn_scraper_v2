@@ -19,6 +19,7 @@ function toFilters(sub: SubscriptionOut): AlertFilters {
     employer_query: sub.employer_query ?? null,
     min_layoffs: sub.min_layoffs ?? null,
     closure_category: sub.closure_category ?? null,
+    min_county_pct: sub.min_county_pct ?? null,
     frequency: sub.frequency,
   };
 }
