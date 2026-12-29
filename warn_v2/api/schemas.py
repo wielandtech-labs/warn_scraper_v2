@@ -197,6 +197,20 @@ class NoticeOut(BaseModel):
         return self
 
 
+class ArticleOut(BaseModel):
+    """A news story or press release that may explain a notice (warn_v2.news)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    url: str
+    title: str
+    topic: str
+    source: str  # 'company' | 'news' | 'sec'
+    source_name: str
+    published_on: date
+
+
 class EventNoticeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

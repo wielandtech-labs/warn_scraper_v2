@@ -5,6 +5,7 @@
 // In dev, vite.config.ts proxies these paths to the local FastAPI server.
 
 import type {
+  ArticleOut,
   AlertFilters,
   ApiKeyCreatedOut,
   ApiKeyOut,
@@ -219,6 +220,8 @@ export const api = {
     get<NoticeOut>(`/api/notices/${encodeURIComponent(id)}`),
   getNoticeEvent: (id: string) =>
     get<NoticeEventOut>(`/api/notices/${encodeURIComponent(id)}/event`),
+  getNoticeNews: (id: string) =>
+    get<ArticleOut[]>(`/api/notices/${encodeURIComponent(id)}/news`),
 
   // ---------- Radar (upcoming layoffs by effective date) ----------
   listRadar: (q: RadarQuery = {}) =>
@@ -305,6 +308,8 @@ export const api = {
   ) => put<NoticeEventOut>(`/api/admin/events/${encodeURIComponent(noticeId)}/override`, body),
   adminClearEventOverride: (noticeId: string) =>
     del<NoticeEventOut>(`/api/admin/events/${encodeURIComponent(noticeId)}/override`),
+  adminSetArticleHidden: (id: number, hidden: boolean) =>
+    put<{ hidden: boolean }>(`/api/admin/articles/${id}/hidden`, { hidden }),
   adminRejectSuggestion: (id: number) =>
     post<{ id: number; status: string }>(`/api/admin/companies/merge-suggestions/${id}/reject`),
 

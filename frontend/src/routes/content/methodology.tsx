@@ -94,6 +94,20 @@ export function MethodologyPage() {
         notices are measured against 2024 jobs.
       </p>
 
+      <h2 id="news">Related news</h2>
+      <p>
+        State notices rarely say why jobs are being cut. For companies with recent
+        notices we look for headlines about layoffs, closures, relocations, new or
+        expanded facilities, restructuring, mergers and bankruptcies, on the
+        company's own website, in its reports to the Securities and Exchange Commission
+        (public companies only) and in the news index of the{" "}
+        <a href="https://www.gdeltproject.org/" target="_blank" rel="noreferrer">GDELT Project</a>.
+        A notice shows stories dated from about six months before it was filed to three
+        months after. Matching is automatic, by company name, place and date: a story can
+        be about another site or a different decision, and it is{" "}
+        <strong>not a stated reason for the layoff</strong>.
+      </p>
+
       <h2>Corrections</h2>
       <p>
         Found something wrong? The original state filing linked on each notice is the

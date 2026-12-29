@@ -1518,6 +1518,45 @@ def fetch_bls_cmd(start_year: int | None, end_year: int | None) -> None:
     )
 
 
+@main.command("fetch-news")
+@click.option("--limit", type=int, default=80, show_default=True,
+              help="Most companies to search in one run")
+@click.option("--since-days", type=int, default=90, show_default=True,
+              help="Only companies with a notice this recent")
+@click.option("--recheck-days", type=int, default=14, show_default=True,
+              help="Search a company again after this many days")
+@click.option("--company-id", type=int, default=None, help="Search this one company, due or not")
+@click.option("--dry-run", is_flag=True, help="Print what would be stored, store nothing")
+def fetch_news_cmd(
+    limit: int, since_days: int, recheck_days: int, company_id: int | None, dry_run: bool
+) -> None:
+    """Find news that may explain recent notices: layoffs, closures,
+    relocations, new facilities, restructuring, mergers, bankruptcies.
+
+    Reads each company's own newsroom and SEC filings, searches GDELT's news index, and
+    stores headlines and links for the notice pages. Fails only when GDELT
+    answered no search at all: it throttles often, and a company it skipped
+    is searched again on the next run.
+    """
+    from warn_v2.db.session import session_scope
+    from warn_v2.news.run import fetch_news
+
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # a line per page fetched
+
+    with session_scope() as session:
+        stats = fetch_news(
+            session, limit=limit, since_days=since_days, recheck_days=recheck_days,
+            company_id=company_id, dry_run=dry_run, echo=click.echo,
+        )
+    click.echo(
+        f"checked={stats.checked} throttled={stats.throttled} failed={stats.failed} "
+        f"with_news={stats.companies_with_news} new_articles={stats.articles}"
+        + (" (stopped early: GDELT kept refusing)" if stats.stopped_early else "")
+    )
+    if stats.throttled and not stats.checked:
+        raise click.ClickException("GDELT answered no search")
+
+
 @main.command("cross-check")
 @click.option("--state", default=None, help="Limit to one state abbreviation, e.g. CA")
 @click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON")

@@ -16,6 +16,7 @@ from warn_v2.api import ratelimit, timeline_warm
 from warn_v2.api.canonical import CanonicalHostMiddleware, redirect_hosts
 from warn_v2.api.routes import (
     admin,
+    admin_articles,
     admin_events,
     auth,
     billing,
@@ -122,6 +123,7 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
     # Webhook must never 429. Kept out of the public OpenAPI schema.
     app.include_router(billing.router, prefix="/api", include_in_schema=False)
     app.include_router(admin.router, prefix="/api")  # require_admin per route
+    app.include_router(admin_articles.router, prefix="/api")  # require_admin per route
     app.include_router(admin_events.router, prefix="/api")  # require_admin per route
     app.include_router(logos.router, prefix="/api")  # dozens per page; see module
     limited = [Depends(ratelimit.enforce_limits)]

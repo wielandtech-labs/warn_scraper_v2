@@ -31,7 +31,7 @@ from sqlalchemy.orm import Session
 from warn_v2.api import create_app
 from warn_v2.api.routes import reports, stats
 from warn_v2.auth import hash_password
-from warn_v2.db.models import Base, Company, Location, Notice, User
+from warn_v2.db.models import Base, Company, CompanyArticle, Location, Notice, User
 from warn_v2.outlook.build import OUTLOOK_JSON, build_outlook
 
 pytest.importorskip("playwright", reason="needs the browser extra")
@@ -328,6 +328,36 @@ def test_notices_filter_by_share_of_county_jobs(ui: Ui) -> None:
     expect(ui.page.get_by_label("Minimum share of county jobs")).to_have_value("1")
     ui.page.get_by_label("Remove filter ≥ 1% of county jobs").click()
     expect(ui.page).not_to_have_url(re.compile("min_county_pct"))
+
+
+def test_notice_links_related_news(ui: Ui, seeded: Session) -> None:
+    ui.page.goto("/notices/ca-1")
+    expect(ui.page.get_by_text("We have no stories linked to this notice.")).to_be_visible()
+    seeded.add(CompanyArticle(
+        company_id=1, url="https://news.test/kmart", title="Kmart to close Dallas warehouse",
+        topic="closure", source="news", source_name="news.test", published_on=_LAST_MONTH,
+    ))
+    seeded.commit()
+    ui.page.goto("/notices/tx-1")
+    expect(ui.page.get_by_role("link", name="Kmart to close Dallas warehouse")).to_have_attribute(
+        "href", "https://news.test/kmart")
+    expect(ui.page.get_by_role("link", name="Search Google News")).to_have_attribute(
+        "href", re.compile(r"^https://news\.google\.com/search\?q=%22Kmart\+Corporation%22\+Dallas"))
+    expect(ui.page.get_by_role("button", name="Hide")).to_have_count(0)
+
+
+def test_admin_hides_a_wrong_story(ui: Ui, seeded: Session) -> None:
+    seeded.add(CompanyArticle(
+        company_id=1, url="https://news.test/other", title="Somebody else goes bankrupt",
+        topic="bankruptcy", source="news", source_name="news.test", published_on=_LAST_MONTH,
+    ))
+    seeded.commit()
+    ui.log_in()
+    ui.page.goto("/notices/tx-1")
+    ui.page.get_by_role("button", name="Hide: Somebody else goes bankrupt").click()
+    expect(ui.page.get_by_role("button", name="Undo hiding")).to_be_visible()
+    ui.page.reload()
+    expect(ui.page.get_by_text("We have no stories linked to this notice.")).to_be_visible()
 
 
 def test_hardest_hit_counties_show_their_sort(ui: Ui, seeded: Session) -> None:

@@ -33,7 +33,7 @@ _VALUES = {
         "providerStorage", "consolidator", "pdfStorage", "pdfDownloader", "geoBackfill",
         "noticeEnricher", "crossCheck", "bls", "smtp", "alertDigest", "audit",
         "socialAlerts", "reportStorage", "sentimentReport", "mlTrain", "publicMirror",
-        "signup", "stripe",
+        "signup", "stripe", "news",
     )
 }
 
