@@ -309,7 +309,7 @@ def test_notices_link_employers_to_their_company(ui: Ui) -> None:
 def test_detail_links_are_canonical_and_back_restores_the_list(
     ui: Ui, path: str, link: str, back: str
 ) -> None:
-    """Regression: list links carried ?sort_by=... onto every detail URL, so
+    """Regression (#580): list links carried ?sort_by=... onto every detail URL, so
     crawlers only ever saw parameterised duplicates of the canonical page."""
     ui.page.goto(path)
     section = "/" + link.split("/")[1]
