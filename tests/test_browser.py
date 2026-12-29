@@ -302,6 +302,32 @@ def test_notices_link_employers_to_their_company(ui: Ui) -> None:
     expect(ui.page.get_by_role("heading", level=1)).to_contain_text("Kmart Corporation")
 
 
+@pytest.mark.parametrize(("path", "link", "back"), [
+    ("/notices?state=TX", "/notices/tx-1", "← All notices"),
+    ("/companies?sort_by=name&sort_dir=asc", "/companies/1", "← All companies"),
+])
+def test_detail_links_are_canonical_and_back_restores_the_list(
+    ui: Ui, path: str, link: str, back: str
+) -> None:
+    """Regression: list links carried ?sort_by=... onto every detail URL, so
+    crawlers only ever saw parameterised duplicates of the canonical page."""
+    ui.page.goto(path)
+    section = "/" + link.split("/")[1]
+    expect(ui.page.locator(f'a[href="{link}"]').first).to_be_visible()
+    assert ui.page.locator(f'a[href^="{section}/"][href*="?"]').count() == 0
+
+    ui.page.locator(f'a[href="{link}"]').first.click()
+    expect(ui.page).to_have_url(re.compile(re.escape(link) + "$"))
+    ui.page.reload()  # history state survives it
+    ui.page.get_by_role("link", name=back).click()
+    query = path.split("?")[1]
+    expect(ui.page).to_have_url(re.compile(re.escape(query.split("&")[0])))
+
+    # Opened directly there is no list to restore: a clean link, no params.
+    ui.page.goto(link)
+    expect(ui.page.get_by_role("link", name=back)).to_have_attribute("href", section)
+
+
 def test_notice_shows_its_share_of_county_jobs(ui: Ui) -> None:
     ui.page.goto("/notices?sort_by=county_impact_pct&sort_dir=desc")
     expect(ui.page.locator("tbody tr").first).to_contain_text("1.00%")
