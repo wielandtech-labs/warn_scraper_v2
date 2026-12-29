@@ -10,7 +10,7 @@ from bs4 import BeautifulSoup
 from lxml import etree
 
 from warn_v2.companies.normalize import website_domain
-from warn_v2.news.gdelt import Article
+from warn_v2.news.article import Article
 from warn_v2.news.relevance import classify, contains, names_brand, norm
 from warn_v2.news.web import Web, page_text, parse_date, published_date, url_date
 

@@ -65,7 +65,7 @@ export function NoticeNews({ notice }: { notice: NoticeOut }) {
             >
               GDELT Project
             </a>{" "}
-            news index.{" "}
+            news lists.{" "}
             <Link to="/methodology" hash="news" className="underline">
               How we find these
             </Link>

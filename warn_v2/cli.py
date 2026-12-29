@@ -13,6 +13,8 @@ from warn_v2.pipeline.runner import run_state
 from warn_v2.scrapers.registry import all_states, get_scraper
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     import pandas as pd
     from sqlalchemy.orm import Session
 
@@ -1530,13 +1532,11 @@ def fetch_bls_cmd(start_year: int | None, end_year: int | None) -> None:
 def fetch_news_cmd(
     limit: int, since_days: int, recheck_days: int, company_id: int | None, dry_run: bool
 ) -> None:
-    """Find news that may explain recent notices: layoffs, closures,
+    """Find companies' own news that may explain recent notices: layoffs, closures,
     relocations, new facilities, restructuring, mergers, bankruptcies.
 
-    Reads each company's own newsroom and SEC filings, searches GDELT's news index, and
-    stores headlines and links for the notice pages. Fails only when GDELT
-    answered no search at all: it throttles often, and a company it skipped
-    is searched again on the next run.
+    Reads each company's newsroom and SEC filings and stores headlines and
+    links for the notice pages. Press stories come from scan-headlines.
     """
     from warn_v2.db.session import session_scope
     from warn_v2.news.run import fetch_news
@@ -1549,12 +1549,48 @@ def fetch_news_cmd(
             company_id=company_id, dry_run=dry_run, echo=click.echo,
         )
     click.echo(
-        f"checked={stats.checked} throttled={stats.throttled} failed={stats.failed} "
+        f"checked={stats.checked} failed={stats.failed} "
         f"with_news={stats.companies_with_news} new_articles={stats.articles}"
-        + (" (stopped early: GDELT kept refusing)" if stats.stopped_early else "")
     )
-    if stats.throttled and not stats.checked:
-        raise click.ClickException("GDELT answered no search")
+
+
+@main.command("scan-headlines")
+@click.option("--archive-dir", type=click.Path(file_okay=False, path_type=Path), required=True,
+              help="Where one small file per day is kept")
+@click.option("--since", type=click.DateTime(["%Y-%m-%d"]), default="2020-01-01",
+              show_default=True, help="Go back to this day (GDELT starts 2020-01-01)")
+@click.option("--max-minutes", type=float, default=180, show_default=True,
+              help="Start no new download after this long")
+@click.option("--rematch", is_flag=True, help="Match every stored day again (after a rule change)")
+@click.option("--dry-run", is_flag=True, help="Print what would be stored, store nothing")
+def scan_headlines_cmd(
+    archive_dir: Path, since: datetime, max_minutes: float, rematch: bool, dry_run: bool
+) -> None:
+    """Match GDELT's daily article lists against companies that filed notices.
+
+    Downloads the days it doesn't have, newest first, so the first runs also
+    fill in the past, a few hundred days at a time.
+    """
+    from datetime import UTC, datetime
+
+    from warn_v2.db.session import session_scope
+    from warn_v2.news.archive import FIRST_DAY, Archive
+    from warn_v2.news.scan import scan_headlines
+
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # a line per file
+
+    with session_scope() as session:
+        stats = scan_headlines(
+            session, Archive(archive_dir), since=max(since.date(), FIRST_DAY),
+            today=datetime.now(UTC).date(), max_minutes=max_minutes, rematch=rematch,
+            dry_run=dry_run, echo=click.echo,
+        )
+    click.echo(
+        f"days_downloaded={stats.downloaded} days_failed={stats.failed} days_left={stats.left} "
+        f"new_articles={stats.articles} companies={len(stats.companies)}"
+    )
+    if stats.failed and not stats.downloaded:
+        raise click.ClickException("GDELT served no day")
 
 
 @main.command("cross-check")

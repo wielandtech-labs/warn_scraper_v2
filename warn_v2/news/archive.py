@@ -1,0 +1,142 @@
+"""Topical headlines from GDELT's article lists (https://www.gdeltproject.org).
+
+GDELT publishes every article it sees as free bulk files, back to January 2020:
+one a minute, though most minutes have none. Free to use and republish with
+attribution (the notice page carries it). Its search API holds the same data but
+refuses most requests.
+
+A day is 100-200 MB. We keep only the English headlines that classify() gives a
+topic (under 1 MB), one file per day, for two reasons: a notice filed today is
+explained by stories from the months before it, and changed matching rules need
+no new download. A day's file existing means that day is done.
+"""
+from __future__ import annotations
+
+import gzip
+import json
+import logging
+import os
+import zlib
+from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from warn_v2.news.relevance import classify, clean_title, story_key
+from warn_v2.news.web import HEADERS
+
+logger = logging.getLogger(__name__)
+
+URL = "https://data.gdeltproject.org/gdeltv3/gal/{day:%Y%m%d}{hour:02d}{minute:02d}00.gal.json.gz"
+FIRST_DAY = date(2020, 1, 1)
+WORKERS = 6
+TRIES = 3
+# A recent day without a single file is GDELT running late, not a gap.
+LATE = timedelta(days=7)
+
+
+class Unavailable(Exception):
+    """GDELT failed to serve a file; the day is tried again on a later run."""
+
+
+@dataclass(frozen=True)
+class Headline:
+    url: str
+    title: str
+    desc: str
+    domain: str
+    day: date
+
+
+class Archive:
+    def __init__(self, folder: Path, client: httpx.Client | None = None) -> None:
+        self._folder = folder
+        self._client = client or httpx.Client(timeout=30, headers=HEADERS)
+
+    def _path(self, day: date) -> Path:
+        return self._folder / f"{day:%Y}" / f"{day:%Y%m%d}.jsonl.gz"
+
+    def has(self, day: date) -> bool:
+        return self._path(day).exists()
+
+    def missing(self, first: date, last: date) -> list[date]:
+        """Days not stored yet, newest first."""
+        days = ((last - timedelta(days=n)) for n in range((last - first).days + 1))
+        return [d for d in days if not self.has(d)]
+
+    def download(self, day: date, today: date) -> list[Headline]:
+        """One day's topical headlines, from GDELT."""
+        kept: dict[str, Headline] = {}
+        files = 0
+        minutes = [(h, m) for h in range(24) for m in range(60)]
+        with ThreadPoolExecutor(WORKERS) as pool:
+            # A batch at a time, so that only a few files are in memory at once.
+            for i in range(0, len(minutes), 60):
+                batch = minutes[i : i + 60]
+                for body in pool.map(lambda hm: self._file(day, *hm), batch):
+                    if body is None:
+                        continue
+                    files += 1
+                    for h in _topical(body, day):
+                        # Wire stories run on dozens of sites under one headline.
+                        kept.setdefault(story_key(h.title), h)
+        if not files and today - day <= LATE:
+            raise Unavailable(f"no files for {day} yet")
+        return list(kept.values())
+
+    def save(self, day: date, headlines: list[Headline]) -> None:
+        path = self._path(day)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        with gzip.open(tmp, "wt", encoding="utf-8") as out:
+            for h in headlines:
+                row = {"url": h.url, "title": h.title, "desc": h.desc, "domain": h.domain}
+                out.write(json.dumps(row, ensure_ascii=False) + "\n")
+        os.replace(tmp, path)
+
+    def _file(self, day: date, hour: int, minute: int) -> bytes | None:
+        url = URL.format(day=day, hour=hour, minute=minute)
+        why = ""
+        for _ in range(TRIES):
+            try:
+                resp = self._client.get(url)
+            except httpx.HTTPError as exc:
+                why = type(exc).__name__
+                continue
+            if resp.status_code == 404:
+                return None
+            if resp.status_code == 200:
+                return resp.content
+            why = f"HTTP {resp.status_code}"
+        raise Unavailable(f"{url}: {why}")
+
+    def read(self, day: date) -> Iterator[Headline]:
+        if not self.has(day):
+            return
+        with gzip.open(self._path(day), "rt", encoding="utf-8") as rows:
+            for line in rows:
+                r = json.loads(line)
+                yield Headline(r["url"], r["title"], r["desc"], r["domain"], day)
+
+
+def _topical(body: bytes, day: date) -> Iterator[Headline]:
+    try:
+        lines = gzip.decompress(body).splitlines()
+    except (OSError, EOFError, zlib.error) as exc:
+        logger.warning("skipping a damaged GDELT file: %s", exc)
+        return
+    for line in lines:
+        try:
+            row: Any = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(row, dict) or row.get("lang") != "en":
+            continue
+        title, url = clean_title(str(row.get("title") or "")), str(row.get("url") or "")
+        if url and classify(title) is not None:
+            yield Headline(
+                url, title, str(row.get("desc") or "")[:500], str(row.get("domain") or ""), day)

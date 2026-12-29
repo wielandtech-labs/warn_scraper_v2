@@ -33,7 +33,7 @@ _VALUES = {
         "providerStorage", "consolidator", "pdfStorage", "pdfDownloader", "geoBackfill",
         "noticeEnricher", "crossCheck", "bls", "smtp", "alertDigest", "audit",
         "socialAlerts", "reportStorage", "sentimentReport", "mlTrain", "publicMirror",
-        "signup", "stripe", "news",
+        "signup", "stripe", "news", "newsArchive",
     )
 }
 
@@ -163,7 +163,7 @@ def test_shared_volumes_are_not_iscsi(manifests: list[dict]) -> None:
         for d in manifests
         if d["kind"] == "PersistentVolumeClaim" and "ReadWriteMany" in d["spec"]["accessModes"]
     }
-    assert len(shared) == 3
+    assert len(shared) == 4
     assert all("nfs" in cls for cls in shared.values()), shared
 
 

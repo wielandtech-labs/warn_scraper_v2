@@ -1,6 +1,8 @@
 """News behind notices: headline topics, company matching, sources, storage, API."""
 from __future__ import annotations
 
+import gzip
+import json
 from datetime import UTC, date, datetime, timedelta
 
 import httpx
@@ -11,16 +13,19 @@ from sqlalchemy import select
 
 from warn_v2.db.models import Company, CompanyArticle, Location, Notice, User
 from warn_v2.news import web as web_module
-from warn_v2.news.gdelt import Article, Gdelt, Throttled, clean_title
+from warn_v2.news.archive import Archive, Headline, Unavailable
+from warn_v2.news.article import Article
 from warn_v2.news.notice import articles_for_notice
 from warn_v2.news.relevance import (
     TOPICS,
     classify,
-    page_confirms,
+    clean_title,
+    is_about,
     search_names,
-    title_is_enough,
+    story_key,
 )
 from warn_v2.news.run import fetch_news, pending
+from warn_v2.news.scan import scan_headlines
 from warn_v2.news.sec import Sec, SecUnavailable
 from warn_v2.news.site import belongs_to, find_articles
 from warn_v2.news.web import Web, parse_date, published_date
@@ -52,6 +57,15 @@ START = date(2026, 6, 1)
     ("Road closures near the Acme plant this weekend", None),
     ("Weil Advises OTPP in $3.4B Acquisition by Silgan", None),
     ("Government shutdown delays Acme contract", None),
+    # Other people's trades, and words that only look like news of a site.
+    ("Armistice Capital Sells 120,000 Shares of Acme International, Inc.", None),
+    ("Shareholder Alert: law firm investigates merger of Acme", None),
+    ("Acme to launch new bidet seats, expand partnerships", None),
+    ("Closing the equine nutrition gap", None),
+    ("Acme (NASDAQ:ACME) Insider Sells $328,600.00 in Stock", None),
+    ("Acme (NYSE:ACME) VP Sells 8,135 Shares", None),
+    ("Acme up 8%, on track for highest close since 2015", None),
+    ("Acme Park holiday closures", None),
     ("Acme names new chief executive", None),
 ])
 def test_classify(title, topic):
@@ -70,14 +84,29 @@ def test_search_names():
     assert search_names("# AFFECTED 85") == []
 
 
-def test_one_word_name_needs_a_place():
-    places = {"florida", "lakeland"}
-    assert title_is_enough("Stryker lays off 88 in Florida", ["stryker"], places)
-    assert not title_is_enough("Fed on target as layoffs rise", ["target"], places)
-    assert title_is_enough("Archer Aviation cuts jobs", ["archer aviation"], places)
-    assert page_confirms("Genera Energy will close in Vonore, Tennessee.",
-                         ["genera energy"], {"tennessee"})
-    assert not page_confirms("Genera Energy will close.", ["genera energy"], {"tennessee"})
+@pytest.mark.parametrize(("title", "desc", "names", "hit"), [
+    ("Stryker lays off 88 in Florida", "", ["stryker"], True),
+    ("Stryker lays off 88", "The Lakeland plant will close.", ["stryker"], True),
+    ("Stryker lays off 88", "", ["stryker"], False),
+    ("Plan to block layoffs in Florida", "", ["block"], False),  # a verb
+    ("Archer Aviation cuts jobs", "", ["archer aviation"], True),
+    ("Road closed after chemicals spilt at home", "", ["at home"], False),
+    ("At Home closing 30 stores", "", ["at home"], True),
+    ("Weil, Gotshal & Manges expands campus", "", ["weil gotshal manges"], True),
+    # Named only in the summary: usually a story about somebody else.
+    ("BioMarin laying off 119 in Florida", "Genentech is nearby.", ["genentech"], False),
+    # The place is part of the name.
+    ("Florida Blue expands facilities", "", ["florida blue"], False),
+])
+def test_is_about(title, desc, names, hit):
+    assert is_about(title, desc, classify(title) or "", names, {"florida", "lakeland"}) is hit
+
+
+def test_story_key():
+    a = story_key("Acme And Beta To Close All Stores | 104.1 The Edge")
+    assert a == "acme beta to close all stores"
+    assert a == story_key("Acme and Beta to close all stores - KTVU")
+    assert story_key("Acme - layoffs") == "acme layoffs"  # too short to drop a part
 
 
 # --- fetching ----------------------------------------------------------------
@@ -179,39 +208,49 @@ def test_someone_elses_website_is_not_read():
 # --- GDELT -------------------------------------------------------------------
 
 
-def _gdelt(*responses: httpx.Response) -> tuple[Gdelt, list[httpx.Request]]:
-    queue, sent = list(responses), []
+def _gal(*rows: dict, damaged: bool = False) -> httpx.Response:
+    body = gzip.compress("\n".join(json.dumps({"lang": "en", "domain": "n.test"} | r)
+                                   for r in rows).encode())
+    return httpx.Response(200, content=body[:20] if damaged else body)
 
+
+def _archive(tmp_path, files: dict[str, httpx.Response], default: int = 404) -> Archive:
+    """files: response by YYYYMMDDHHMM."""
     def handler(request: httpx.Request) -> httpx.Response:
-        sent.append(request)
-        return queue.pop(0)
+        return files.get(request.url.path.split("/")[-1][:12], httpx.Response(default))
 
-    client = httpx.Client(transport=httpx.MockTransport(handler))
-    return Gdelt(client, sleep=lambda s: None), sent
+    return Archive(tmp_path, httpx.Client(transport=httpx.MockTransport(handler)))
 
 
-def _hits(*rows: tuple[str, str, str]) -> httpx.Response:
-    return httpx.Response(200, json={"articles": [
-        {"url": u, "title": t, "seendate": d, "domain": u.split("/")[2]} for u, t, d in rows
-    ]})
+DAY = date(2026, 12, 3)
 
 
-def test_gdelt_retries_then_parses():
-    gdelt, sent = _gdelt(
-        httpx.Response(429), _hits(("https://n.test/1", "Acme Co . layoffs , closure",
-                                    "20261203T120000Z")))
-    (a,) = gdelt.search(["acme", "acme tools"], START, TODAY)
-    assert (a.title, a.published_on, a.source_name) == (
-        "Acme Co. layoffs, closure", date(2026, 12, 3), "n.test")
-    assert sent[-1].url.params["query"].startswith('("acme" OR "acme tools") (layoffs')
+def test_archive_keeps_topical_english_headlines_once(tmp_path):
+    archive = _archive(tmp_path, {
+        "202612030001": _gal(
+            {"url": "https://n.test/1", "title": "Acme Co . layoffs , closure", "desc": "Ohio"},
+            {"url": "https://n.test/2", "title": "Acme names new CEO"},
+            {"url": "https://n.test/3", "title": "Acme layoffs", "lang": "es"},
+        ),
+        "202612030216": _gal({}, damaged=True),
+        "202612032359": _gal({"url": "https://m.test/1", "title": "Acme Co. layoffs, closure"}),
+    })
+    rows = archive.download(DAY, TODAY)
+    assert rows == [
+        Headline("https://n.test/1", "Acme Co. layoffs, closure", "Ohio", "n.test", DAY)]
+    archive.save(DAY, rows)
+    assert list(archive.read(DAY)) == rows
+    assert archive.missing(DAY, DAY + timedelta(days=2)) == [
+        DAY + timedelta(days=2), DAY + timedelta(days=1)]
 
 
-def test_gdelt_gives_up_and_survives_a_rejected_query():
-    gdelt, _ = _gdelt(*[httpx.Response(429)] * 6)
-    with pytest.raises(Throttled):
-        gdelt.search(["acme"], START, TODAY)
-    gdelt, _ = _gdelt(httpx.Response(200, text="The specified phrase is too short."))
-    assert gdelt.search(["ab"], START, TODAY) == []
+def test_archive_tells_a_gap_from_an_outage(tmp_path):
+    empty = _archive(tmp_path, {})
+    assert empty.download(DAY, TODAY) == []  # GDELT has no files for some old days
+    with pytest.raises(Unavailable):
+        empty.download(TODAY - timedelta(days=1), TODAY)  # not there yet
+    with pytest.raises(Unavailable):
+        _archive(tmp_path, {}, default=503).download(DAY, TODAY)
 
 
 def test_clean_title():
@@ -281,16 +320,15 @@ def test_sec_parent_filing_must_name_the_subsidiary(public_hosts, text, hits):
     assert len(found) == hits
 
 
-def test_sec_outage_keeps_the_company_due(db, public_hosts):
+def test_sec_outage_keeps_the_company_due(db, monkeypatch):
     with pytest.raises(SecUnavailable):
         _sec([], status=503).filer("stryker")
     company, _ = _company(db, "Archer Aviation")
-    gdelt = FakeGdelt([_news("https://n.test/3", "Archer Aviation closing")])
-    stats = fetch_news(db, limit=5, web=_web({}), gdelt=gdelt, today=TODAY,
-                       sec=_sec([], status=503))
+    FakeSite(monkeypatch, [_post("https://n.test/3", "Archer Aviation closing")])
+    stats = fetch_news(db, limit=5, today=TODAY, sec=_sec([], status=503))
     assert (stats.checked, stats.articles) == (1, 1)
     assert company.news_checked_at is None
-    fetch_news(db, limit=5, web=_web({}), gdelt=gdelt, today=TODAY, sec=_sec(EXIT_COSTS))
+    fetch_news(db, limit=5, today=TODAY, sec=_sec(EXIT_COSTS))
     assert company.news_checked_at is not None
     assert db.scalar(select(CompanyArticle.topic).where(CompanyArticle.source == "sec")) == (
         "restructuring")
@@ -311,17 +349,6 @@ def no_sec(monkeypatch, request):
     monkeypatch.setattr(run, "Sec", NoFilings)
 
 
-class FakeGdelt:
-    def __init__(self, articles=(), throttled=False):
-        self.articles, self.throttled, self.calls = list(articles), throttled, 0
-
-    def search(self, names, start, end):
-        self.calls += 1
-        if self.throttled:
-            raise Throttled("HTTP 429")
-        return self.articles
-
-
 def _company(db, name="Genera Energy Inc.", days_ago=20, notice_id="n1", **kw):
     company = Company(name=name, **kw)
     location = Location(city="Vonore", state="TN", zip=notice_id)
@@ -334,66 +361,129 @@ def _company(db, name="Genera Energy Inc.", days_ago=20, notice_id="n1", **kw):
     return company, notice
 
 
-def _news(url, title, day=date(2026, 12, 3)):
-    return Article(url, title, "n.test", "news", day)
+class FakeSite:
+    def __init__(self, monkeypatch, articles=(), broken=()):
+        from warn_v2.news import run
+
+        def find(web, website, names, start, end):
+            if names[0] in broken:
+                raise RuntimeError("odd page")
+            return list(articles)
+
+        monkeypatch.setattr(run.site, "find_articles", find)
 
 
-def test_run_stores_only_confirmed_stories_once(db, public_hosts):
+def _post(url, title, day=DAY, source="company"):
+    return Article(url, title, "n.test", source, day)
+
+
+def test_run_stores_each_story_once(db, monkeypatch):
     company, _ = _company(db)
-    gdelt = FakeGdelt([
-        _news("https://n.test/1", "Packaging plant announces layoffs, closure"),  # page confirms
-        _news("https://n.test/2", "Another plant announces layoffs"),  # page names no place
-        _news("https://n.test/3", "Genera Energy to close Vonore plant"),
-        _news("https://m.test/3", "Genera Energy to close Vonore plant"),  # syndicated
-        _news("https://n.test/4", "Genera Energy names new CEO"),
+    FakeSite(monkeypatch, [
+        _post("https://n.test/3", "Genera Energy to close Vonore plant"),
+        _post("https://m.test/3", "Genera Energy to close Vonore plant"),  # a copy
+        _post("https://n.test/5", "Genera Energy to close Vonore plant", date(2026, 7, 1)),
+        _post("https://n.test/4", "Genera Energy names new CEO"),
+        _post("ftp://n.test/6", "Genera Energy layoffs"),
     ])
-    web = _web({
-        "https://n.test/1": "<p>Genera Energy of Vonore, Tennessee is closing.</p>",
-        "https://n.test/2": "<p>Genera Energy was mentioned.</p>",
-    })
-    stats = fetch_news(db, limit=5, web=web, gdelt=gdelt, today=TODAY)
+    stats = fetch_news(db, limit=5, today=TODAY)
     assert (stats.checked, stats.articles) == (1, 2)
-    assert set(db.scalars(select(CompanyArticle.url))) == {"https://n.test/1", "https://n.test/3"}
+    assert set(db.scalars(select(CompanyArticle.url))) == {"https://n.test/3", "https://n.test/5"}
     assert company.news_checked_at is not None
 
     # Not due again for two weeks; asked for by id, it adds nothing twice.
-    assert fetch_news(db, limit=5, web=web, gdelt=gdelt, today=TODAY).checked == 0
-    again = fetch_news(db, limit=5, company_id=company.id, web=web, gdelt=gdelt, today=TODAY)
+    assert fetch_news(db, limit=5, today=TODAY).checked == 0
+    again = fetch_news(db, limit=5, company_id=company.id, today=TODAY)
     assert (again.checked, again.articles) == (1, 0)
 
 
-def test_dry_run_stores_nothing(db, public_hosts):
+def test_dry_run_stores_nothing(db, monkeypatch):
     company, _ = _company(db)
-    stats = fetch_news(db, limit=5, web=_web({}), today=TODAY, dry_run=True,
-                       gdelt=FakeGdelt([_news("https://n.test/3", "Genera Energy closing")]))
+    FakeSite(monkeypatch, [_post("https://n.test/3", "Genera Energy closing")])
+    stats = fetch_news(db, limit=5, today=TODAY, dry_run=True)
     assert len(stats.found) == 1
     assert db.scalar(select(CompanyArticle)) is None
     assert company.news_checked_at is None
 
 
-def test_throttled_companies_stay_due_and_stop_the_run(db, public_hosts):
-    for i in range(7):
-        _company(db, name=f"Acme Tools {'ABCDEFG'[i]}", notice_id=f"n{i}")
-    gdelt = FakeGdelt(throttled=True)
-    stats = fetch_news(db, limit=7, web=_web({}), gdelt=gdelt, today=TODAY)
-    assert (stats.checked, gdelt.calls, stats.stopped_early) == (0, 5, True)
-    assert db.scalar(select(Company).where(Company.news_checked_at.is_not(None))) is None
-
-
-def test_one_failure_does_not_stop_the_run(db, public_hosts):
+def test_one_failure_does_not_stop_the_run(db, monkeypatch):
     bad, _ = _company(db, "Bad Pages Inc", notice_id="bad", days_ago=1)
     _company(db)
-
-    class Breaks(FakeGdelt):
-        def search(self, names, start, end):
-            if names == ["bad pages"]:
-                raise RuntimeError("odd page")
-            return super().search(names, start, end)
-
-    stats = fetch_news(db, limit=5, web=_web({}), today=TODAY,
-                       gdelt=Breaks([_news("https://n.test/3", "Genera Energy closing")]))
+    FakeSite(monkeypatch, [_post("https://n.test/3", "Genera Energy closing")], {"bad pages"})
+    stats = fetch_news(db, limit=5, today=TODAY)
     assert (stats.failed, stats.articles) == (1, 1)
     assert bad.news_checked_at is not None  # not first in the queue again tomorrow
+
+
+# --- matching the headline archive -------------------------------------------
+
+
+class FakeArchive(Archive):
+    """`remote` is what GDELT serves; a day it lacks is an outage."""
+
+    def __init__(self, folder, remote):
+        super().__init__(folder)
+        self.remote, self.asked = remote, []
+
+    def download(self, day, today):
+        self.asked.append(day)
+        if day not in self.remote:
+            raise Unavailable("HTTP 503")
+        return self.remote[day]
+
+
+def _head(n, title, day=DAY, desc=""):
+    return Headline(f"https://n.test/{n}", title, desc, "n.test", day)
+
+
+def test_scan_matches_employers_near_their_notices(db, tmp_path):
+    canon, _ = _company(db, "Genera Energy", days_ago=2000, notice_id="old")
+    _company(db, "Genera Energy LLC", days_ago=20, notice_id="n1", canonical_company_id=canon.id)
+    long_ago = DAY - timedelta(days=400)
+    remote = {
+        DAY: [_head(1, "Genera Energy to close plant"), _head(2, "Genera Energy layoffs"),
+              _head(3, "Other Energy layoffs")],
+        long_ago: [_head(4, "Genera Energy layoffs", long_ago)],  # no notice near it
+    }
+    archive = FakeArchive(tmp_path, remote)
+    for since in (DAY, long_ago):
+        scan_headlines(db, archive, since=since, today=since + timedelta(days=1), max_minutes=5)
+    rows = db.execute(select(CompanyArticle.url, CompanyArticle.company_id, CompanyArticle.topic))
+    assert sorted(map(tuple, rows)) == [
+        ("https://n.test/1", canon.id, "closure"), ("https://n.test/2", canon.id, "layoffs")]
+
+
+def test_scan_finds_older_stories_for_a_new_notice(db, tmp_path):
+    archive = FakeArchive(tmp_path, {DAY: [_head(1, "Genera Energy to close plant")]})
+    run = {"since": DAY, "today": DAY + timedelta(days=1), "max_minutes": 5}
+    assert scan_headlines(db, archive, **run).articles == 0
+    _company(db)
+    stats = scan_headlines(db, archive, **run)
+    assert (stats.articles, stats.downloaded, archive.asked) == (1, 0, [DAY])
+    assert scan_headlines(db, archive, **run).articles == 0
+
+
+def test_scan_stops_on_time_and_on_an_outage(db, tmp_path):
+    archive = FakeArchive(tmp_path, {DAY: []})
+    run = {"since": DAY - timedelta(days=9), "today": DAY + timedelta(days=1)}
+    stats = scan_headlines(db, archive, max_minutes=-1, **run)
+    assert (stats.downloaded, stats.left, archive.asked) == (0, 10, [])
+    stats = scan_headlines(db, archive, max_minutes=5, **run)
+    assert (stats.downloaded, stats.failed, stats.left) == (1, 3, 9)
+
+
+def test_scan_dry_run_and_daily_cap(db, tmp_path):
+    _company(db)
+    cities = [_head(i, f"Genera Energy closing store number {i}") for i in range(9)]
+    cities.append(_head(9, "Genera Energy closing in Vonore"))
+    archive = FakeArchive(tmp_path, {DAY: cities})
+    run = {"since": DAY, "today": DAY + timedelta(days=1), "max_minutes": 5}
+    said: list[str] = []
+    scan_headlines(db, archive, dry_run=True, echo=said.append, **run)
+    assert "Vonore" in said[0]  # the headline naming the place comes first
+    assert db.scalar(select(CompanyArticle)) is None
+    assert not archive.has(DAY)
+    assert scan_headlines(db, archive, **run).articles == 5
 
 
 def test_pending_order_and_merged_companies(db):
@@ -410,14 +500,15 @@ def test_pending_order_and_merged_companies(db):
     assert due == [canon.id, fresh.id, stale.id]
 
 
-def test_cli_fails_only_when_nothing_answered(db, monkeypatch):
+def test_cli_fails_only_when_no_day_was_served(db, monkeypatch, tmp_path):
     from warn_v2.cli import main
-    from warn_v2.news import run
+    from warn_v2.news import scan
 
-    for stats, code in [(run.Stats(throttled=3), 1), (run.Stats(checked=1, throttled=3), 0),
-                        (run.Stats(), 0)]:
-        monkeypatch.setattr(run, "fetch_news", lambda *a, _s=stats, **k: _s)
-        assert CliRunner().invoke(main, ["fetch-news"]).exit_code == code
+    for stats, code in [(scan.ScanStats(failed=3), 1), (scan.ScanStats(downloaded=1, failed=3), 0),
+                        (scan.ScanStats(), 0)]:
+        monkeypatch.setattr(scan, "scan_headlines", lambda *a, _s=stats, **k: _s)
+        out = CliRunner().invoke(main, ["scan-headlines", "--archive-dir", str(tmp_path)])
+        assert out.exit_code == code, out.output
 
 
 # --- what the notice page gets -----------------------------------------------

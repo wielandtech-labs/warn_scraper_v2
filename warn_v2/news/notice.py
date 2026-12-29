@@ -8,7 +8,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from warn_v2.db.models import Company, CompanyArticle, Notice
-from warn_v2.news.relevance import mentions_place, norm
+from warn_v2.news.relevance import mentions_place, norm, story_key
 from warn_v2.states import state_name
 
 # How far from the notice a story may be and still help explain it. Longer
@@ -66,4 +66,4 @@ def articles_for_notice(session: Session, notice: Notice, limit: int = 6) -> lis
 def _key(a: CompanyArticle) -> str:
     """What makes two rows the same story. SEC titles are ours, so two
     different filings can share one."""
-    return a.url if a.source == "sec" else norm(a.title)
+    return a.url if a.source == "sec" else story_key(a.title)

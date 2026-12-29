@@ -16,7 +16,7 @@ from typing import Any
 import httpx
 
 from warn_v2.companies.normalize import website_domain
-from warn_v2.news.gdelt import Article
+from warn_v2.news.article import Article
 from warn_v2.news.relevance import contains, norm, search_names
 from warn_v2.news.web import HEADERS, Web, page_text, parse_date
 
