@@ -5,15 +5,16 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from prometheus_client import REGISTRY
 from prometheus_client.exposition import choose_encoder
-from starlette.responses import Response
+from starlette.responses import RedirectResponse, Response
 
 from warn_v2.api import ratelimit, timeline_warm
-from warn_v2.api.canonical import CanonicalHostMiddleware, redirect_hosts
+from warn_v2.api.canonical import CanonicalHostMiddleware, clean_query, redirect_hosts
 from warn_v2.api.routes import (
     admin,
     admin_articles,
@@ -219,6 +220,12 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
                 from starlette.exceptions import HTTPException as _StarletteHTTPException
 
                 req_path = scope.get("path", "/")
+                query = scope.get("query_string", b"").decode("latin-1")
+                cleaned = clean_query(req_path, query)
+                if cleaned != query:
+                    # An old detail URL still carrying its list's params.
+                    url = quote(req_path) + (f"?{cleaned}" if cleaned else "")
+                    return RedirectResponse(url, status_code=301)
                 try:
                     resp = await super().get_response(path, scope)
                 except _StarletteHTTPException as exc:

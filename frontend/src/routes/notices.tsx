@@ -136,9 +136,8 @@ export function NoticesPage() {
           <Link
             to="/notices/$noticeId"
             params={{ noticeId: info.row.original.notice_id }}
-            // Carry the list's filters/sort/page into the detail URL so its
-            // "← All notices" link can restore this exact view.
-            search={(prev) => prev}
+            // Lets the detail page's "← All notices" link restore this exact view.
+            state={{ noticesSearch: search }}
             className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium text-sky-700 hover:underline dark:text-sky-400"
           >
             {((info.getValue() as string | null) ?? "") >= newCutoff && (
@@ -264,7 +263,7 @@ export function NoticesPage() {
         ),
       },
     ],
-    [pageMax, newCutoff],
+    [pageMax, newCutoff, search],
   );
 
   return (

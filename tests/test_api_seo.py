@@ -435,6 +435,18 @@ def test_spa_serves_404_status_for_unknown_paths(tmp_path, db):
     assert client.get("/no-such-page").status_code == 404
 
 
+def test_spa_redirects_detail_urls_carrying_list_params(tmp_path, db):
+    from warn_v2.api import create_app
+
+    (tmp_path / "index.html").write_text(_BASE_HTML, encoding="utf-8")
+    client = TestClient(create_app(static_dir=tmp_path), follow_redirects=False)
+    resp = client.get("/companies/7?sort_by=layoff_total&sort_dir=desc")
+    assert (resp.status_code, resp.headers["location"]) == (301, "/companies/7")
+    resp = client.get("/notices/a%3Fb?page=2&utm_source=x")
+    assert (resp.status_code, resp.headers["location"]) == (301, "/notices/a%3Fb?utm_source=x")
+    assert client.get("/notices?state=CA&page=1").status_code == 200
+
+
 def _locs(resp) -> list[str]:
     assert resp.status_code == 200
     ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}

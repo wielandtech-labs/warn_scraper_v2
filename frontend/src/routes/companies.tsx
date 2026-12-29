@@ -154,9 +154,8 @@ function CompaniesView() {
             <Link
               to="/companies/$companyId"
               params={{ companyId: String(info.row.original.id) }}
-              // Carry the list's filters/sort/page into the detail URL so its
-              // "← All companies" link can restore this exact view.
-              search={(prev) => prev}
+              // Lets the detail page's "← All companies" link restore this exact view.
+              state={{ companiesSearch: search }}
               className="inline-flex items-center gap-2.5 font-medium text-sky-700 hover:underline dark:text-sky-400"
             >
               <CompanyLogo
@@ -229,7 +228,7 @@ function CompaniesView() {
         },
       },
     ],
-    [pageMax],
+    [pageMax, search],
   );
 
   return (
@@ -329,6 +328,7 @@ function FamiliesView() {
     queryFn: () => api.statsByParentGroup({ limit: 50 }),
   });
 
+  const search = useSearch({ from: "/companies" });
   const familyMax = Math.max(1, ...(query.data ?? []).map((f) => f.layoff_total));
 
   // No onSortChange → DataTable sorts the 50 rows client-side.
@@ -341,7 +341,7 @@ function FamiliesView() {
           <Link
             to="/companies/$companyId"
             params={{ companyId: String(info.row.original.representative_company_id) }}
-            search={(prev) => prev}
+            state={{ companiesSearch: search }}
             className="inline-flex items-center gap-2.5 font-medium text-sky-700 hover:underline dark:text-sky-400"
           >
             <CompanyLogo
@@ -374,7 +374,7 @@ function FamiliesView() {
         ),
       },
     ],
-    [familyMax],
+    [familyMax, search],
   );
 
   return (

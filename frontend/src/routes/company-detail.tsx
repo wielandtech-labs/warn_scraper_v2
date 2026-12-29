@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useLocation, useParams } from "@tanstack/react-router";
 
 import { api } from "../api/client";
 import { CompanyLogo } from "../components/CompanyLogo";
@@ -25,6 +25,8 @@ const MEMBERS_PREVIEW = 5;
 
 export function CompanyDetail() {
   const { companyId } = useParams({ from: "/companies/$companyId" });
+  // The view of the list this page was opened from, if it was (see router.tsx).
+  const listSearch = useLocation({ select: (l) => l.state.companiesSearch });
   const id = Number(companyId);
 
   const company = useQuery({
@@ -108,7 +110,7 @@ export function CompanyDetail() {
     return (
       <div className="card text-red-600 dark:text-red-400">
         Company not found.{" "}
-        <Link to="/companies" search={(prev) => prev} className="font-medium underline">
+        <Link to="/companies" search={listSearch} className="font-medium underline">
           ← Back
         </Link>
       </div>
@@ -124,9 +126,7 @@ export function CompanyDetail() {
 
   return (
     <div className="space-y-6">
-      {/* The detail URL carries the list's search params (see router.tsx);
-          re-applying them restores the exact filters/sort/page. */}
-      <Link to="/companies" search={(prev) => prev} className="text-sm font-medium text-sky-700 hover:underline dark:text-sky-400">
+      <Link to="/companies" search={listSearch} className="text-sm font-medium text-sky-700 hover:underline dark:text-sky-400">
         ← All companies
       </Link>
 
@@ -171,7 +171,7 @@ export function CompanyDetail() {
           <Link
             to="/companies/$companyId"
             params={{ companyId: String(c.canonical_company_id) }}
-            search={(prev) => prev}
+            state={{ companiesSearch: listSearch }}
             className="font-medium text-sky-700 hover:underline dark:text-sky-400"
           >
             its main company record
@@ -347,7 +347,7 @@ export function CompanyDetail() {
                     <Link
                       to="/companies/$companyId"
                       params={{ companyId: String(m.company_id) }}
-                      search={(prev) => prev}
+                      state={{ companiesSearch: listSearch }}
                       className="group flex items-center gap-2.5"
                     >
                       <CompanyLogo name={m.name} companyId={m.company_id} size={24} />

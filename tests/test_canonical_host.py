@@ -5,7 +5,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from warn_v2.api.canonical import CanonicalHostMiddleware, redirect_hosts
+from warn_v2.api.canonical import CanonicalHostMiddleware, clean_query, redirect_hosts
 
 CANONICAL = "https://warnindex.com"
 REDIRECTED = ["www.warnindex.com", "warnindex.net", "warn.wielandtech.com"]
@@ -53,6 +53,27 @@ def test_redirect_preserves_path_and_query():
         resp.headers["location"]
         == "https://warnindex.com/states/CA?page=2&q=acme+corp"
     )
+
+
+@pytest.mark.parametrize(("path", "query", "cleaned"), [
+    ("/notices/abc", "state=VA&sort_by=notice_date&sort_dir=desc", ""),
+    ("/companies/7/", "page=3&utm_source=x&sort_by=layoff_total", "utm_source=x"),
+    ("/notices/abc", "utm_source=a+b", "utm_source=a+b"),
+    # The lists themselves, and the API, use these params.
+    ("/notices", "state=VA&page=2", "state=VA&page=2"),
+    ("/api/companies/7", "page=2", "page=2"),
+    ("/api/companies/7/notices", "sort_by=x", "sort_by=x"),
+])
+def test_clean_query_drops_list_params_from_detail_pages_only(path, query, cleaned):
+    assert clean_query(path, query) == cleaned
+
+
+def test_old_host_detail_url_reaches_the_clean_url_in_one_hop():
+    resp = _client().get(
+        "/notices/abc?state=VA&sort_by=notice_date", headers={"host": "warn.wielandtech.com"}
+    )
+    assert resp.status_code == 301
+    assert resp.headers["location"] == "https://warnindex.com/notices/abc"
 
 
 def test_redirect_keeps_the_port_out_of_the_host_match():

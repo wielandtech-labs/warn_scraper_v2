@@ -16,6 +16,7 @@ that expects 200.
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterable
 from urllib.parse import urlsplit
 
@@ -40,8 +41,28 @@ def redirect_hosts() -> frozenset[str]:
     return frozenset(h.strip().lower() for h in raw.split(",") if h.strip())
 
 
+_DETAIL_PATH = re.compile(r"/(?:notices|companies)/[^/]+/?")
+# Search params of the /notices and /companies lists (frontend/src/router.tsx).
+# Until 2026-12 the SPA copied them onto every detail link, where they change
+# nothing, so search engines hold many URLs for the same page.
+_LIST_PARAMS = frozenset({
+    "state", "employer", "closure_category", "supplemental", "industry", "subsector",
+    "min_layoffs", "min_county_pct", "after", "before", "page", "sort_by", "sort_dir",
+    "view", "enriched", "unique_id",
+})
+
+
+def clean_query(path: str, query: str) -> str:
+    """``query`` without leftover list params if ``path`` is a detail page.
+    Anything else in it (a tracking parameter) is kept as is."""
+    if not query or not _DETAIL_PATH.fullmatch(path):
+        return query
+    return "&".join(p for p in query.split("&") if p.split("=", 1)[0] not in _LIST_PARAMS)
+
+
 class CanonicalHostMiddleware:
-    """Redirect requests for ``hosts`` to the same path on ``canonical``.
+    """Redirect requests for ``hosts`` to the same path on ``canonical``, with
+    the query cleaned (:func:`clean_query`) so an old URL takes one hop, not two.
 
     A plain ASGI middleware rather than a ``BaseHTTPMiddleware`` subclass: this
     is a header check that short-circuits or gets out of the way, and it should
@@ -71,9 +92,9 @@ class CanonicalHostMiddleware:
             return
 
         target = self.canonical + scope["path"]
-        query = scope.get("query_string", b"")
+        query = clean_query(scope["path"], scope.get("query_string", b"").decode("latin-1"))
         if query:
-            target = f"{target}?{query.decode('latin-1')}"
+            target = f"{target}?{query}"
         # 308 for anything that may carry a body: a 301 permits clients to
         # re-issue the request as a GET, silently dropping the payload. Keeps an
         # API client pointed at an old base URL working rather than half-working.

@@ -51,6 +51,13 @@ def test_route_headers_win():
     assert _client().get("/own").headers.get_list("x-content-type-options") == ["custom"]
 
 
+def test_api_and_feeds_are_noindexed_but_pages_are_not():
+    for path in ("/api/notices", "/feed.rss", "/states/VA/feed.rss"):
+        assert _client().get(path).headers["x-robots-tag"] == "noindex", path
+    for path in ("/", "/notices/abc", "/api-docs", "/sitemap.xml", "/api/notices/abc/pdf"):
+        assert "x-robots-tag" not in _client().get(path).headers, path
+
+
 def test_policies_keep_the_hardening_directives():
     for policy in (SITE_CSP, DOCS_CSP):
         assert "frame-ancestors 'self'" in policy

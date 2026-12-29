@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link, useParams } from "@tanstack/react-router";
+import { Link, useLocation, useParams } from "@tanstack/react-router";
 
 import { api, ApiError } from "../api/client";
 import type { NoticeEventOut, NoticeOut } from "../api/types";
@@ -40,6 +40,8 @@ function noticeTitle(n: NoticeOut): string {
 
 export function NoticeDetail() {
   const { noticeId } = useParams({ from: "/notices/$noticeId" });
+  // The view of the list this page was opened from, if it was (see router.tsx).
+  const listSearch = useLocation({ select: (l) => l.state.noticesSearch });
   const query = useQuery({
     queryKey: ["notice", noticeId],
     queryFn: () => api.getNotice(noticeId),
@@ -87,7 +89,7 @@ export function NoticeDetail() {
     return (
       <div className="card text-sm text-red-600 dark:text-red-400">
         Notice not found.{" "}
-        <Link to="/notices" search={(prev) => prev} className="font-medium underline">
+        <Link to="/notices" search={listSearch} className="font-medium underline">
           ← Back to all notices
         </Link>
       </div>
@@ -110,9 +112,7 @@ export function NoticeDetail() {
 
   return (
     <div className="space-y-6">
-      {/* The detail URL carries the list's search params (see router.tsx);
-          re-applying them restores the exact filters/sort/page. */}
-      <Link to="/notices" search={(prev) => prev} className="text-sm font-medium text-sky-700 hover:underline dark:text-sky-400">
+      <Link to="/notices" search={listSearch} className="text-sm font-medium text-sky-700 hover:underline dark:text-sky-400">
         ← All notices
       </Link>
 

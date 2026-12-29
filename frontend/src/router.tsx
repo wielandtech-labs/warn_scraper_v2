@@ -53,12 +53,18 @@ const indexRoute = createRoute({
   component: lazyRouteComponent(() => import("./routes/dashboard"), "Dashboard"),
 });
 
-// Shared by the list route and its detail route: detail URLs carry the list's
-// search params through, so "← All notices/companies" links can restore the
-// exact filters/sort/page the user left.
-const validateNoticesSearch = (
-  search: Record<string, unknown>,
-): {
+// The filters/sort/page a list was showing when a detail page was opened from
+// it, kept in history state so "← All notices/companies" can restore that view.
+// Not in the detail URL: every list link would then point at a parameterised
+// duplicate of the page's canonical URL, which is what search engines crawled.
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    noticesSearch?: NoticesSearch;
+    companiesSearch?: CompaniesSearch;
+  }
+}
+
+export type NoticesSearch = {
   state?: string;
   employer?: string;
   closure_category?: string;
@@ -72,7 +78,9 @@ const validateNoticesSearch = (
   page?: number;
   sort_by?: string;
   sort_dir?: "asc" | "desc";
-} => ({
+};
+
+const validateNoticesSearch = (search: Record<string, unknown>): NoticesSearch => ({
   state: (search.state as string) || undefined,
   employer: (search.employer as string) || undefined,
   closure_category: (search.closure_category as string) || undefined,
@@ -91,9 +99,7 @@ const validateNoticesSearch = (
   sort_dir: search.sort_dir === "asc" ? "asc" : "desc",
 });
 
-const validateCompaniesSearch = (
-  search: Record<string, unknown>,
-): {
+export type CompaniesSearch = {
   view?: "families";
   enriched?: "true" | "false" | undefined;
   unique_id?: "true";
@@ -102,7 +108,9 @@ const validateCompaniesSearch = (
   page?: number;
   sort_by?: string;
   sort_dir?: "asc" | "desc";
-} => ({
+};
+
+const validateCompaniesSearch = (search: Record<string, unknown>): CompaniesSearch => ({
   view: search.view === "families" ? "families" : undefined,
   enriched:
     search.enriched === "true" || search.enriched === "false"
@@ -126,7 +134,6 @@ const noticesRoute = createRoute({
 const noticeDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/notices/$noticeId",
-  validateSearch: validateNoticesSearch,
   component: NoticeDetail,
 });
 
@@ -167,7 +174,6 @@ const companiesRoute = createRoute({
 const companyDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/companies/$companyId",
-  validateSearch: validateCompaniesSearch,
   component: CompanyDetail,
 });
 
