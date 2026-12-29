@@ -51,6 +51,9 @@ class WarnCollector(Collector):
         from warn_v2.db.session import get_session_factory
         from warn_v2.pipeline.events import restated_by_state
 
+        # Age of the written reports. They ship in the image, not the database.
+        yield from _report_metrics()
+
         with get_session_factory()() as s:
             # ------------------------------------------------------------------
             # 1. Enrichment backlog — companies where enriched_at IS NULL
@@ -308,6 +311,22 @@ class WarnCollector(Collector):
             #     reads source_checks — a failure here must not cost the rest.
             # ------------------------------------------------------------------
             yield from _freshness_metrics(s)
+
+
+def _report_metrics():
+    from datetime import datetime, time
+
+    from warn_v2.reports.history import PUBLISHED_DIR, generated_on
+
+    dates = [generated_on(p.read_text(encoding="utf-8")) for p in PUBLISHED_DIR.glob("*.md")]
+    known = [d for d in dates if d is not None]
+    if known:
+        yield GaugeMetricFamily(
+            "warn_reports_oldest_generated_timestamp_seconds",
+            "Date (00:00 UTC) of the oldest published sentiment report, so a "
+            "partly refreshed set still counts as stale.",
+            value=datetime.combine(min(known), time.min, tzinfo=UTC).timestamp(),
+        )
 
 
 def _freshness_metrics(s):
