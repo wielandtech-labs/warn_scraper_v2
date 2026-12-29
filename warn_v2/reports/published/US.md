@@ -1,102 +1,92 @@
 # United States (US) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 814 | 913 | 1,218 | 4,088 | 4,921 |
-| Workers affected | 79,902 | 88,019 | 112,123 | 368,524 | 450,370 |
+| Notices | 820 | 871 | 1,193 | 4,098 | 4,826 |
+| Workers affected | 62,704 | 88,665 | 96,987 | 365,994 | 417,671 |
 
-**Job losses vs prior window: -9.2% · vs same window last year: -28.7% · trailing 12 months vs prior 12: -18.2%**
+**Job losses vs prior window: -29.3% · vs same window last year: -35.3% · trailing 12 months vs prior 12: -12.4%**
 
 ## Sentiment
 
-National WARN job losses eased 9.2% to 79,902 in the current 90-day window from 88,019 in the prior window, and fell 28.7% from 112,123 in the same window last year. Both comparisons point to relief, and trailing-12-month job losses of 368,524 are 18.2% below the 450,370 of the prior 12 months.
-
-Geographically, California remains the largest at 18,376, nearly flat (0.4%) against 18,299. Washington worsened sharply, rising 255.3% to 17,321 from 4,875, while New Jersey eased 52.1% to 2,600 from 5,433.
-
-By sector, Manufacturing leads at 16,887, down 6.5%. Health Care & Social Assistance worsened 64.9% to 7,544, while Transportation & Warehousing eased 80.9% to 2,585 from 13,503.
-
-BLS reports that total nonfarm payrolls rose in most months from 2025-10 through 2026-09, with declines in 2025-10, 2025-12, 2026-02 and 2026-07, and an unemployment rate of 4.2% in 2026-09.
-
-The model projects 30,778 job losses for 2026-11 (range 18,541–43,014) and 38,521 for 2027-01 (range 25,353–51,689).
+National job losses eased to 62,704 in the current 90-day window from 88,665 in the prior window (-29.3%), and fell below the 96,987 of the same window last year (-35.3%). Both comparisons point the same way, and the trailing 12 months declined to 365,994 from 417,671 (-12.4%). Recent weeks may rise as late filings arrive, since states post notices late. Geographically, California holds the largest share, where job losses climbed to 20,712 from 15,720 (31.8%). Washington eased to 4,331 from 16,267 (-73.4%), and Illinois eased to 1,956 from 6,545 (-70.1%). By sector, Manufacturing eased to 12,694 from 17,132, Health Care & Social Assistance eased to 5,105 from 8,731, and Wholesale Trade rose to 6,169 from 4,862. BLS reports that total nonfarm payrolls moved up in some months and down in others over the period from 2025-12 to 2026-11, with declines in 2025-12, 2026-02, 2026-07 and 2026-11, and an unemployment rate of 4.0% in 2026-11. The model projects 17,441 job losses in December (range 6,405–28,477).
 
 ## Analysis
 
-The national easing hides a sharp concentration shift. Washington's 17,321 job losses now nearly match California's, and its rise of 12,446 workers is the largest move among the states. Texas (up 36.1%) and Virginia (up 29.0%) also worsened, while New Jersey, Ohio and Michigan eased.
+The national total eased on both comparisons, but the decline is uneven. California rose while Washington and Illinois eased, so the national figure depends heavily on a small number of states. Alabama also worsened, to 1,864 from 559 (233.5%).
 
-Sector mix has rotated. Transportation & Warehousing and Information, which led the prior window's losses, fell 80.9% and 78.2%. Health Care & Social Assistance, Wholesale Trade and Agriculture, Forestry, Fishing & Hunting rose, the last to 5,090 from 492.
+- Watch California, where job losses climbed even as the national total eased.
+- Watch Wholesale Trade and Accommodation & Food Services, two of the sectors with rises against the prior window.
+- Watch the forecast for 2027-01, which the model puts at 33,402 (range 22,026–44,778), above the current monthly path.
 
-The monthly path ran below the year-earlier month in most recent months, though 2026-01 and 2026-08 were above. The 2026-10 row is partial.
-
-- Whether Washington's surge persists into the next window.
-- Health Care & Social Assistance and Agriculture, the sectors where losses rose most.
-- Late filings revising the current window upward.
+The December monthly figure is partial and should not be read as a trend.
 
 ## Where layoffs are shifting — by state
 
 | State | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| California | 315 | 18,376 | 18,299 | +77 | 0.4% |
-| Washington | 63 | 17,321 | 4,875 | +12,446 | 255.3% |
-| Illinois | 22 | 4,844 | 4,641 | +203 | 4.4% |
-| Texas | 28 | 3,718 | 2,732 | +986 | 36.1% |
-| Georgia | 20 | 2,797 | 2,583 | +214 | 8.3% |
-| New Jersey | 23 | 2,600 | 5,433 | -2,833 | -52.1% |
-| Michigan | 17 | 2,544 | 3,261 | -717 | -22.0% |
-| Maryland | 28 | 2,055 | 2,011 | +44 | 2.2% |
-| Ohio | 22 | 2,055 | 3,091 | -1,036 | -33.5% |
-| Virginia | 16 | 2,017 | 1,563 | +454 | 29.0% |
+| California | 355 | 20,712 | 15,720 | +4,992 | 31.8% |
+| Washington | 27 | 4,331 | 16,267 | -11,936 | -73.4% |
+| New Jersey | 23 | 3,130 | 2,878 | +252 | 8.8% |
+| Maryland | 28 | 2,564 | 1,842 | +722 | 39.2% |
+| Texas | 25 | 2,478 | 4,434 | -1,956 | -44.1% |
+| Florida | 23 | 2,154 | 2,469 | -315 | -12.8% |
+| Illinois | 28 | 1,956 | 6,545 | -4,589 | -70.1% |
+| Alabama | 8 | 1,864 | 559 | +1,305 | 233.5% |
+| New York | 28 | 1,689 | 3,941 | -2,252 | -57.1% |
+| North Carolina | 13 | 1,659 | 1,466 | +193 | 13.2% |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Manufacturing | 152 | 16,887 | 18,056 | -1,169 | -6.5% |
-| Health Care & Social Assistance | 76 | 7,544 | 4,574 | +2,970 | 64.9% |
-| Wholesale Trade | 47 | 6,889 | 4,633 | +2,256 | 48.7% |
-| Administrative, Support & Waste Management | 42 | 5,351 | 5,184 | +167 | 3.2% |
-| Agriculture, Forestry, Fishing & Hunting | 22 | 5,090 | 492 | +4,598 | 934.6% |
-| Professional, Scientific & Technical Services | 77 | 4,125 | 4,978 | -853 | -17.1% |
-| Retail Trade | 40 | 2,887 | 5,197 | -2,310 | -44.4% |
-| Accommodation & Food Services | 25 | 2,599 | 2,804 | -205 | -7.3% |
-| Transportation & Warehousing | 23 | 2,585 | 13,503 | -10,918 | -80.9% |
-| Information | 19 | 2,333 | 10,698 | -8,365 | -78.2% |
+| Manufacturing | 141 | 12,694 | 17,132 | -4,438 | -25.9% |
+| Administrative, Support & Waste Management | 74 | 6,696 | 6,276 | +420 | 6.7% |
+| Wholesale Trade | 34 | 6,169 | 4,862 | +1,307 | 26.9% |
+| Health Care & Social Assistance | 51 | 5,105 | 8,731 | -3,626 | -41.5% |
+| Retail Trade | 59 | 4,755 | 4,386 | +369 | 8.4% |
+| Professional, Scientific & Technical Services | 49 | 4,069 | 6,460 | -2,391 | -37.0% |
+| Transportation & Warehousing | 37 | 2,956 | 4,400 | -1,444 | -32.8% |
+| Accommodation & Food Services | 19 | 2,853 | 2,042 | +811 | 39.7% |
+| Finance & Insurance | 37 | 1,752 | 3,922 | -2,170 | -55.3% |
+| Information | 18 | 1,462 | 3,120 | -1,658 | -53.1% |
 
-_NAICS coverage: 79.9% of current-window notices have an enriched company._
+_NAICS coverage: 81.5% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 339 | 26,542 | 35,635 |
-| 2025-12 | 227 | 17,368 | 23,381 |
-| 2026-01 | 414 | 40,699 | 31,682 |
-| 2026-02 | 400 | 31,883 | 38,567 |
-| 2026-03 | 367 | 26,836 | 40,545 |
-| 2026-04 | 469 | 38,420 | 38,702 |
-| 2026-05 | 303 | 50,198 | 52,227 |
-| 2026-06 | 386 | 25,494 | 31,720 |
-| 2026-07 | 267 | 27,657 | 42,185 |
-| 2026-08 | 331 | 28,882 | 24,749 |
-| 2026-09 | 292 | 34,189 | 36,093 |
-| 2026-10 | 200 | 18,015 | 55,177 |
+| 2026-01 | 410 | 36,465 | 29,054 |
+| 2026-02 | 400 | 31,784 | 36,518 |
+| 2026-03 | 370 | 26,531 | 36,481 |
+| 2026-04 | 470 | 38,279 | 38,530 |
+| 2026-05 | 309 | 50,320 | 52,012 |
+| 2026-06 | 393 | 26,347 | 31,046 |
+| 2026-07 | 269 | 26,473 | 38,793 |
+| 2026-08 | 342 | 29,923 | 23,953 |
+| 2026-09 | 309 | 36,287 | 35,241 |
+| 2026-10 | 352 | 28,106 | 54,277 |
+| 2026-11 | 312 | 21,315 | 25,908 |
+| 2026-12 | 136 | 12,041 | 16,867 |
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 346 (256–436) | 36,055 (24,312–47,798) |
-| 2026-11 | 299 (207–391) | 30,778 (18,541–43,014) |
-| 2026-12 | 254 (158–351) | 26,524 (13,814–39,235) |
-| 2027-01 | 329 (226–431) | 38,521 (25,353–51,689) |
-| 2027-02 | 281 (171–391) | 33,644 (20,035–47,254) |
-| 2027-03 | 294 (176–413) | 32,222 (18,185–46,260) |
+| 2026-12 | 237 (155–318) | 17,441 (6,405–28,477) |
+| 2027-01 | 358 (274–442) | 33,402 (22,026–44,778) |
+| 2027-02 | 306 (218–393) | 31,459 (19,753–43,165) |
+| 2027-03 | 315 (222–408) | 29,013 (16,985–41,040) |
+| 2027-04 | 365 (266–465) | 37,126 (24,786–49,467) |
+| 2027-05 | 314 (207–421) | 44,239 (31,593–56,885) |
 
-_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-11); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

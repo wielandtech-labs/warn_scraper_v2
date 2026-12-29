@@ -1,10 +1,10 @@
 # Accommodation & Food Services (NAICS 72) — Industry Scorecard
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Scorecard
 
-**Score: 59/100 — Grade C (stable)**
+**Score: 46/100 — Grade C (stable)**
 
 _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20% notice momentum — each measured against this sector's own recent baseline. Higher is healthier: A = layoffs easing sharply, F = surging._
 
@@ -14,68 +14,72 @@ _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20%
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 25 | 33 | 32 | 132 | 147 |
-| Workers affected | 2,599 | 2,804 | 5,564 | 12,689 | 18,429 |
+| Notices | 19 | 23 | 40 | 119 | 155 |
+| Workers affected | 2,853 | 2,042 | 5,559 | 12,464 | 17,819 |
 
-**Job losses vs prior window: -7.3% · vs same window last year: -53.3% · trailing 12 months vs prior 12: -31.1%**
+**Job losses vs prior window: 39.7% · vs same window last year: -48.7% · trailing 12 months vs prior 12: -30.1%**
 
 ## Sentiment
 
-Job losses in Accommodation & Food Services eased to 2,599 in the current 90-day window, down 7.3% from 2,804 in the prior window and 53.3% below the 5,564 of the same window last year. Trailing-12-month job losses of 12,689 were 31.1% below the 18,429 of the prior twelve months.
+Job losses in Accommodation & Food Services worsened against the prior window but sit well below last year. They rose to 2,853 from 2,042 in the prior window, yet fell from 5,559 in the same window last year. The two comparisons point in different directions. The trailing 12 months declined to 12,464 from 17,819, so the long-run picture is one of relief.
 
-Washington led at 667, up 15.8%, and New York climbed to 496 from 73 (579.5%). Louisiana (189) and Maryland (174) recorded losses with no comparable activity in the prior window, while California eased 55.2% to 563.
+By state, Washington leads with 1,025 workers, up from 24 in the prior window, and California had 1,009, up from 876. Louisiana had 278, with no comparable activity recorded in the prior window. New York eased to 80 from 439.
 
-Food Services and Drinking Places eased 8.3% to 2,188, and Accommodation was nearly flat at 411 (-1.4%).
+By subsector, Accommodation rose to 1,431 from 375, while Food Services and Drinking Places declined to 1,422 from 1,667.
 
-BLS reports Leisure and hospitality payrolls rose in 2026-08 and 2026-09, by 10 thousand in the latest month. These WARN figures cover only NAICS-enriched notices and are directional.
+BLS reports that payroll changes in Leisure and hospitality (the closest BLS industry, broader than this sector) were mixed from 2025-12 through 2026-11, with several negative months.
+
+These figures cover only NAICS-enriched notices and are directional.
 
 ## Analysis
 
-All three comparisons point to easing, with the seasonal and 12-month comparisons stronger than the near-flat momentum. The 2026-08 month recorded 1,226 against 977 a year earlier, the one recent month above last year.
+The short-run rise is concentrated: Washington and California together account for most of the current-window total, and Accommodation drives the subsector increase. Food Services moved the other way.
 
-- New York, where losses climbed sharply.
-- Whether momentum keeps easing or flattens out.
-- The partial 2026-10 month, which holds only the days so far.
+The monthly path shows 2026-04 at 2,912 workers and 2026-10 at 2,107, against 3,911 a year earlier. The 2026-12 row is partial and should not be read as a trend.
+
+- Whether Washington's rise persists.
+- Whether Accommodation keeps rising while Food Services eases.
+- Whether the seasonal gap to last year narrows.
 
 ## Where this sector is shedding jobs — by state
 
 | State | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Washington | 7 | 667 | 576 | +91 | 15.8% |
-| California | 8 | 563 | 1,258 | -695 | -55.2% |
-| New York | 2 | 496 | 73 | +423 | 579.5% |
-| Louisiana | 1 | 189 | 0 | +189 | new |
+| Washington | 8 | 1,025 | 24 | +1,001 | 4170.8% |
+| California | 3 | 1,009 | 876 | +133 | 15.2% |
+| Louisiana | 2 | 278 | 0 | +278 | new |
 | Maryland | 1 | 174 | 0 | +174 | new |
-| New Jersey | 2 | 164 | 0 | +164 | new |
-| South Carolina | 1 | 157 | 0 | +157 | new |
-| Maine | 1 | 102 | 0 | +102 | new |
-| Missouri | 1 | 69 | 0 | +69 | new |
+| Georgia | 1 | 140 | 0 | +140 | new |
+| New Jersey | 1 | 89 | 75 | +14 | 18.7% |
+| New York | 1 | 80 | 439 | -359 | -81.8% |
+| Illinois | 1 | 40 | 0 | +40 | new |
 | Pennsylvania | 1 | 18 | 0 | +18 | new |
+| Maine | 0 | 0 | 102 | -102 | -100.0% |
 
 ## Subsector detail — 3-digit NAICS
 
 | Subsector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Food Services and Drinking Places | 21 | 2,188 | 2,387 | -199 | -8.3% |
-| Accommodation | 4 | 411 | 417 | -6 | -1.4% |
+| Accommodation | 5 | 1,431 | 375 | +1,056 | 281.6% |
+| Food Services and Drinking Places | 14 | 1,422 | 1,667 | -245 | -14.7% |
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 14 | 1,180 | 1,272 |
-| 2025-12 | 6 | 386 | 642 |
-| 2026-01 | 8 | 484 | 438 |
+| 2026-01 | 8 | 484 | 378 |
 | 2026-02 | 12 | 897 | 1,628 |
-| 2026-03 | 8 | 1,213 | 1,425 |
-| 2026-04 | 20 | 2,955 | 1,335 |
-| 2026-05 | 13 | 1,018 | 3,036 |
+| 2026-03 | 8 | 1,213 | 1,230 |
+| 2026-04 | 20 | 2,912 | 1,445 |
+| 2026-05 | 13 | 957 | 3,036 |
 | 2026-06 | 15 | 1,054 | 1,799 |
 | 2026-07 | 9 | 903 | 987 |
-| 2026-08 | 11 | 1,226 | 977 |
-| 2026-09 | 3 | 226 | 746 |
-| 2026-10 | 11 | 1,147 | 3,911 |
+| 2026-08 | 11 | 924 | 977 |
+| 2026-09 | 4 | 267 | 746 |
+| 2026-10 | 15 | 2,107 | 3,911 |
+| 2026-11 | 3 | 676 | 1,180 |
+| 2026-12 | 1 | 70 | 386 |
 
 ---
 
-_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

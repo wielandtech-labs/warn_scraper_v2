@@ -1,76 +1,66 @@
 # Pennsylvania (PA) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 20 | 17 | 35 | 101 | 124 |
-| Workers affected | 1,895 | 3,302 | 0 | 10,155 | 14,078 |
+| Notices | 16 | 17 | 49 | 81 | 134 |
+| Workers affected | 1,424 | 1,892 | 0 | 11,269 | 11,690 |
 
-**Job losses vs prior window: -42.6% · vs same window last year: n/a (no comparable activity) · trailing 12 months vs prior 12: -27.9%**
+**Job losses vs prior window: -24.7% · vs same window last year: no comparable activity · trailing 12 months vs prior 12: -3.6%**
 
 ## Sentiment
 
-Pennsylvania job losses eased to 1,895 in the current 90-day window from 3,302 in the prior window, a 42.6% decline. Against the same window last year no comparable activity was recorded: its 35 notices reported 0 workers, so that comparison cannot show direction. Over the long run, trailing-12-month job losses of 10,155 are 27.9% below the 14,078 of the prior 12 months. Recent weeks may rise as late filings arrive.
-
-Geographically, Montgomery County drove most of the easing, falling 90.3% to 169 from 1,734. Allegheny (251) and Beaver (200) counties recorded job losses where no comparable activity was recorded in the prior window, while Philadelphia eased to 207 from 316.
-
-By sector, Manufacturing remains the largest at 682 but fell 64.0% from 1,895. Retail Trade worsened, rising 109.6% to 415 from 198, and Transportation & Warehousing eased 61.6% to 246 from 640.
-
-The model projects 815 job losses for 2026-11 (range 0–1,752) and 1,344 for 2027-01 (range 406–2,283).
+Pennsylvania job losses eased to 1,424 in the current 90-day window from 1,892 in the prior window (-24.7%). Against the same window last year, no comparable activity was recorded: that window held 49 notices but 0 reported workers, so no percentage is defined. Over the trailing 12 months, job losses declined slightly to 11,269 from 11,690 (-3.6%), while notices fell to 81 from 134. Geographically, Philadelphia is the largest concentration, where job losses climbed to 762 from 189; Lebanon (177) and Lancaster (176) had no comparable activity in the prior window, while Montgomery eased to 0 from 329. By sector, Manufacturing eased to 162 from 682, Wholesale Trade rose to 140 from 48, and Retail Trade eased to 133 from 466. The model projects 598 job losses in December (range 0–1,533).
 
 ## Analysis
 
-The decline against the prior window is broad but leans heavily on one county: Montgomery's drop of 1,565 workers accounts for most of the change. Outside it, losses are spread across several counties that had no comparable activity in the prior window, including Lebanon (177), Crawford (170) and Chester (150).
+Momentum is easing, but the same-window comparison cannot be read because last year's window reported no worker counts. The 12-month picture is close to flat in job losses even as notices fell.
 
-The seasonal comparison is unavailable because last year's window reported 0 workers, and the monthly table shows the same gap for 2026-08 through 2026-10's year-earlier months. The 2026-10 row is partial.
+Recent weeks may rise as late filings arrive, so the drop against the prior window may narrow.
 
-The forecast band is wide, with lower bounds of 0 in most months.
-
-- Retail Trade, the one large sector where losses rose.
-- Whether newly active counties such as Allegheny and Beaver keep filing.
-- Upward revisions to the current window as late notices arrive.
+- Watch Philadelphia, where job losses rose while most other counties eased.
+- Watch Wholesale Trade, one of the few sectors with a rise.
+- Watch the forecast for January, which the model puts at 1,519 (range 584–2,454).
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Allegheny | 1 | 251 | 0 | +251 | new |
-| Philadelphia | 4 | 207 | 316 | -109 | -34.5% |
-| Cumberland | 3 | 204 | 268 | -64 | -23.9% |
-| Beaver | 1 | 200 | 0 | +200 | new |
+| Philadelphia | 5 | 762 | 189 | +573 | 303.2% |
 | Lebanon | 2 | 177 | 0 | +177 | new |
-| Crawford | 1 | 170 | 0 | +170 | new |
-| Montgomery | 1 | 169 | 1,734 | -1,565 | -90.3% |
-| Chester | 1 | 150 | 0 | +150 | new |
-| Schuylkill | 1 | 111 | 0 | +111 | new |
-| McKean | 1 | 80 | 0 | +80 | new |
+| Lancaster | 3 | 176 | 0 | +176 | new |
+| Tioga | 1 | 98 | 0 | +98 | new |
+| Washington | 1 | 95 | 0 | +95 | new |
+| Schuylkill | 1 | 53 | 111 | -58 | -52.3% |
+| Cumberland | 1 | 48 | 156 | -108 | -69.2% |
+| Various | 1 | 15 | 0 | +15 | new |
+| Montgomery | 1 | 0 | 329 | -329 | -100.0% |
+| Allegheny | 0 | 0 | 251 | -251 | -100.0% |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Manufacturing | 4 | 682 | 1,895 | -1,213 | -64.0% |
-| Retail Trade | 3 | 415 | 198 | +217 | 109.6% |
-| Transportation & Warehousing | 4 | 246 | 640 | -394 | -61.6% |
-| Administrative, Support & Waste Management | 2 | 180 | 83 | +97 | 116.9% |
-| Arts, Entertainment & Recreation | 2 | 159 | 0 | +159 | new |
-| Wholesale Trade | 2 | 115 | 0 | +115 | new |
+| Manufacturing | 3 | 162 | 682 | -520 | -76.2% |
+| Wholesale Trade | 2 | 140 | 48 | +92 | 191.7% |
+| Retail Trade | 3 | 133 | 466 | -333 | -71.5% |
+| Health Care & Social Assistance | 1 | 98 | 160 | -62 | -38.8% |
+| Construction | 1 | 95 | 0 | +95 | new |
+| Transportation & Warehousing | 1 | 81 | 165 | -84 | -50.9% |
+| Arts, Entertainment & Recreation | 1 | 48 | 111 | -63 | -56.8% |
 | Accommodation & Food Services | 1 | 18 | 0 | +18 | new |
-| Finance & Insurance | 1 | 0 | 0 | 0 | — |
-| Health Care & Social Assistance | 0 | 0 | 397 | -397 | -100.0% |
-| Information | 0 | 0 | 9 | -9 | -100.0% |
+| Other Services (except Public Administration) | 1 | 15 | 0 | +15 | new |
+| Administrative, Support & Waste Management | 0 | 0 | 180 | -180 | -100.0% |
 
-_NAICS coverage: 95.0% of current-window notices have an enriched company._
+_NAICS coverage: 87.5% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 16 | 0 | 763 |
-| 2025-12 | 16 | 0 | 1,517 |
 | 2026-01 | 10 | 1,997 | 1,551 |
 | 2026-02 | 9 | 785 | 974 |
 | 2026-03 | 6 | 1,552 | 1,011 |
@@ -80,21 +70,23 @@ _NAICS coverage: 95.0% of current-window notices have an enriched company._
 | 2026-07 | 2 | 307 | 119 |
 | 2026-08 | 9 | 1,056 | 0 |
 | 2026-09 | 6 | 529 | 0 |
-| 2026-10 | 5 | 310 | 0 |
+| 2026-10 | 7 | 959 | 0 |
+| 2026-11 | 1 | 34 | 0 |
+| 2026-12 | 8 | 431 | 0 |
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 11 (7–15) | 855 (0–1,791) |
-| 2026-11 | 11 (6–15) | 815 (0–1,752) |
-| 2026-12 | 11 (7–15) | 719 (0–1,657) |
-| 2027-01 | 9 (5–14) | 1,344 (406–2,283) |
-| 2027-02 | 7 (3–12) | 756 (0–1,696) |
-| 2027-03 | 8 (3–12) | 1,157 (217–2,097) |
+| 2026-12 | 7 (2–11) | 598 (0–1,533) |
+| 2027-01 | 7 (2–11) | 1,519 (584–2,454) |
+| 2027-02 | 5 (0–9) | 756 (0–1,691) |
+| 2027-03 | 5 (0–10) | 1,201 (266–2,136) |
+| 2027-04 | 5 (0–9) | 1,364 (430–2,299) |
+| 2027-05 | 4 (0–9) | 1,222 (287–2,157) |
 
-_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-11); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

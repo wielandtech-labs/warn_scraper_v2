@@ -1,33 +1,33 @@
 # Rhode Island (RI) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 1 | 1 | 2 | 6 | 8 |
-| Workers affected | 587 | 1 | 107 | 10,723 | 1,305 |
+| Notices | 2 | 0 | 0 | 7 | 5 |
+| Workers affected | 590 | 0 | 0 | 10,726 | 252 |
 
-**Job losses vs prior window: +58600.0% · vs same window last year: +448.6% · trailing 12 months vs prior 12: +721.7%**
+**Job losses vs prior window: no comparable activity · vs same window last year: no comparable activity · trailing 12 months vs prior 12: 4156.3%**
 
 ## Sentiment
 
-Insufficient recent WARN activity in Rhode Island to support a trend narrative (1 notices in the current window, 1 in the prior).
+Insufficient recent WARN activity in Rhode Island to support a trend narrative (2 notices in the current window, 0 in the prior).
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
 | Providence | 1 | 587 | 0 | +587 | new |
-| Unknown | 0 | 0 | 1 | -1 | -100.0% |
+| Unknown | 1 | 3 | 0 | +3 | new |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
 | Manufacturing | 1 | 587 | 0 | +587 | new |
-| Administrative, Support & Waste Management | 0 | 0 | 1 | -1 | -100.0% |
+| Other Services (except Public Administration) | 1 | 3 | 0 | +3 | new |
 
 _NAICS coverage: 100.0% of current-window notices have an enriched company._
 
@@ -39,21 +39,21 @@ _NAICS coverage: 100.0% of current-window notices have an enriched company._
 | 2026-03 | 2 | 206 | 20 |
 | 2026-05 | 1 | 9,891 | 0 |
 | 2026-06 | 1 | 1 | 125 |
-| 2026-10 | 1 | 587 | 0 |
+| 2026-10 | 2 | 590 | 0 |
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 1 (0–2) | 254 (0–1,846) |
-| 2026-11 | 1 (0–2) | 330 (0–1,922) |
-| 2026-12 | 1 (0–2) | 207 (0–1,799) |
-| 2027-01 | 0 (0–1) | 321 (0–1,913) |
-| 2027-02 | 1 (0–2) | 405 (0–1,996) |
-| 2027-03 | 0 (0–1) | 157 (0–1,749) |
+| 2026-12 | 0 (0–1) | 396 (0–1,941) |
+| 2027-01 | 0 (0–1) | 147 (0–1,692) |
+| 2027-02 | 1 (0–2) | 179 (0–1,724) |
+| 2027-03 | 1 (0–2) | 195 (0–1,740) |
+| 2027-04 | 1 (0–2) | 217 (0–1,762) |
+| 2027-05 | 0 (0–1) | 158 (0–1,703) |
 
-_Statistical projection (ets-seasonal, fit on 62 months of history through 2026-06); not recorded data._
+_Statistical projection (ets-seasonal, fit on 66 months of history through 2026-10); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

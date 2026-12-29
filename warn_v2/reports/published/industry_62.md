@@ -1,10 +1,10 @@
 # Health Care & Social Assistance (NAICS 62) — Industry Scorecard
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Scorecard
 
-**Score: 30/100 — Grade D (elevated)**
+**Score: 67/100 — Grade B (easing)**
 
 _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20% notice momentum — each measured against this sector's own recent baseline. Higher is healthier: A = layoffs easing sharply, F = surging._
 
@@ -14,70 +14,73 @@ _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20%
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 76 | 50 | 166 | 312 | 520 |
-| Workers affected | 7,544 | 4,574 | 7,107 | 23,504 | 26,512 |
+| Notices | 51 | 88 | 160 | 316 | 548 |
+| Workers affected | 5,105 | 8,731 | 6,733 | 23,721 | 27,525 |
 
-**Job losses vs prior window: 64.9% · vs same window last year: 6.1% · trailing 12 months vs prior 12: -11.3%**
+**Job losses vs prior window: -41.5% · vs same window last year: -24.2% · trailing 12 months vs prior 12: -13.8%**
 
 ## Sentiment
 
-Job losses in Health Care & Social Assistance worsened to 7,544 in the current 90-day window, up 64.9% from 4,574 in the prior window and 6.1% above the 7,107 of the same window last year. The longer run is better: trailing-12-month job losses of 23,504 were 11.3% below the 26,512 of the prior twelve months.
+Job losses in Health Care & Social Assistance eased on every comparison. They fell to 5,105 from 8,731 in the prior window and from 6,733 in the same window last year. The trailing 12 months declined to 23,721 from 27,525. Recent weeks may rise as late filings arrive, since states post notices with a delay.
 
-California led at 2,128, up from 495 (329.9%), and Florida rose to 602 from 178 (238.2%). Georgia (856) and Michigan (557) recorded losses with no comparable activity in the prior window. Massachusetts eased 18.2% to 853.
+By state, California leads with 1,191 workers, down slightly from 1,244. Texas rose to 871 from 307 and Florida rose to 703 from 215. New Mexico had 678 and Missouri had 524, both with no comparable activity recorded in the prior window, while Massachusetts fell to 200 from 1,089.
 
-Hospitals climbed to 2,648 from 627 (322.3%), Ambulatory Health Care Services rose 37.9% to 4,034, and Social Assistance rose 79.0% to 587. Nursing and Residential Care Facilities eased 60.4% to 275.
+By subsector, Hospitals accounts for 1,991 workers, down from 2,888, and Ambulatory Health Care Services fell to 1,839 from 4,655. Social Assistance rose to 898 from 614.
 
-BLS reports Private education and health services payrolls rose in each month from 2026-07 through 2026-09, by 20 thousand in the latest month. These WARN figures cover only NAICS-enriched notices and are directional.
+BLS reports that payroll changes in Private education and health services (the closest BLS industry, broader than this sector) were positive in most months from 2025-12 through 2026-11.
+
+These figures cover only NAICS-enriched notices and are directional.
 
 ## Analysis
 
-Both 90-day comparisons point to worsening, which drives the D grade, even though the 12-month total remains below the prior year. The 2026-08 month recorded 3,998 against 2,010 a year earlier. Losses broadened across states and subsectors rather than concentrating in one.
+Momentum and the seasonal comparison agree, and the 12-month trend points the same way, so the easing is consistent.
+Some states are moving against the sector: Texas, Florida, New Mexico and Missouri all have higher job losses than in the prior window. Social Assistance is the one subsector that rose among the larger groups. The 2026-12 row is partial and should not be read as a trend.
 
-- Hospitals, the fastest-rising subsector.
-- California, Georgia and Michigan, the largest sources of new pressure.
-- The partial 2026-10 month, which holds only the days so far.
+- Whether Texas and Florida keep rising.
+- Whether Social Assistance continues to rise.
+- Whether late filings lift the current-window total.
 
 ## Where this sector is shedding jobs — by state
 
 | State | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| California | 43 | 2,128 | 495 | +1,633 | 329.9% |
-| Georgia | 2 | 856 | 0 | +856 | new |
-| Massachusetts | 2 | 853 | 1,043 | -190 | -18.2% |
-| Florida | 4 | 602 | 178 | +424 | 238.2% |
-| Michigan | 1 | 557 | 0 | +557 | new |
-| Virginia | 1 | 545 | 2 | +543 | 27150.0% |
-| Texas | 2 | 325 | 0 | +325 | new |
-| Washington | 3 | 291 | 0 | +291 | new |
-| New York | 4 | 280 | 239 | +41 | 17.2% |
-| South Carolina | 1 | 254 | 0 | +254 | new |
+| California | 11 | 1,191 | 1,244 | -53 | -4.3% |
+| Texas | 3 | 871 | 307 | +564 | 183.7% |
+| Florida | 4 | 703 | 215 | +488 | 227.0% |
+| New Mexico | 1 | 678 | 0 | +678 | new |
+| Missouri | 2 | 524 | 0 | +524 | new |
+| Illinois | 15 | 437 | 824 | -387 | -47.0% |
+| Massachusetts | 2 | 200 | 1,089 | -889 | -81.6% |
+| Colorado | 2 | 120 | 0 | +120 | new |
+| Pennsylvania | 1 | 98 | 160 | -62 | -38.8% |
+| Oregon | 1 | 73 | 0 | +73 | new |
 
 ## Subsector detail — 3-digit NAICS
 
 | Subsector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Ambulatory Health Care Services | 31 | 4,034 | 2,925 | +1,109 | 37.9% |
-| Hospitals | 30 | 2,648 | 627 | +2,021 | 322.3% |
-| Social Assistance | 11 | 587 | 328 | +259 | 79.0% |
-| Nursing and Residential Care Facilities | 4 | 275 | 694 | -419 | -60.4% |
+| Hospitals | 6 | 1,991 | 2,888 | -897 | -31.1% |
+| Ambulatory Health Care Services | 20 | 1,839 | 4,655 | -2,816 | -60.5% |
+| Social Assistance | 22 | 898 | 614 | +284 | 46.3% |
+| Nursing and Residential Care Facilities | 3 | 377 | 574 | -197 | -34.3% |
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 14 | 1,648 | 1,513 |
-| 2025-12 | 6 | 956 | 1,347 |
 | 2026-01 | 26 | 1,474 | 1,212 |
-| 2026-02 | 32 | 2,072 | 3,052 |
-| 2026-03 | 20 | 988 | 2,561 |
-| 2026-04 | 40 | 2,989 | 1,507 |
-| 2026-05 | 21 | 943 | 1,522 |
+| 2026-02 | 29 | 1,932 | 3,063 |
+| 2026-03 | 20 | 988 | 2,525 |
+| 2026-04 | 55 | 3,285 | 1,507 |
+| 2026-05 | 23 | 907 | 1,522 |
 | 2026-06 | 22 | 1,259 | 2,236 |
-| 2026-07 | 12 | 2,617 | 4,455 |
-| 2026-08 | 35 | 3,998 | 2,010 |
-| 2026-09 | 32 | 2,135 | 2,243 |
-| 2026-10 | 9 | 1,411 | 3,868 |
+| 2026-07 | 15 | 2,402 | 4,365 |
+| 2026-08 | 42 | 4,194 | 2,010 |
+| 2026-09 | 33 | 2,175 | 2,243 |
+| 2026-10 | 27 | 2,639 | 3,868 |
+| 2026-11 | 15 | 1,565 | 1,738 |
+| 2026-12 | 9 | 901 | 956 |
 
 ---
 
-_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

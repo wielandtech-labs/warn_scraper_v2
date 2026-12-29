@@ -1,59 +1,61 @@
 # Connecticut (CT) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 6 | 5 | 10 | 24 | 55 |
-| Workers affected | 44 | 386 | 389 | 1,231 | 2,633 |
+| Notices | 8 | 1 | 12 | 22 | 55 |
+| Workers affected | 125 | 0 | 284 | 1,271 | 2,045 |
 
-**Job losses vs prior window: -88.6% · vs same window last year: -88.7% · trailing 12 months vs prior 12: -53.2%**
+**Job losses vs prior window: no comparable activity was recorded · vs same window last year: -56.0% · trailing 12 months vs prior 12: -37.8%**
 
 ## Sentiment
 
-Job losses in Connecticut eased sharply on both comparisons: 44 workers in the current window, 88.6% below the prior window's 386 and 88.7% below the 389 recorded a year earlier. Trailing 12-month losses of 1,231 are 53.2% below the prior 12 months. Recent weeks may rise as late filings arrive.
+Job losses in Connecticut rose to 125 workers in the current 90-day window, and no comparable activity was recorded in the prior window, when one notice reported 0 workers. Against the same window last year the picture is better: losses declined to 125 from 284 (-56.0%), though notices fell to 8 from 12. Over the trailing 12 months, losses declined to 1,271 from 2,045 (-37.8%).
 
-All current-window losses fall in the Capitol Planning Region (44, down 85.9%). Naugatuck Valley Planning Region fell to 0 from 73.
+All 125 workers in the window sit in the Capitol Planning Region, across 4 notices. Southeastern, Naugatuck Valley and Western Connecticut planning regions recorded notices that reported no worker counts.
 
-The sector notices in the current window carry no reported worker counts; Manufacturing fell to 0 from 73.
+By industry, Manufacturing and Wholesale Trade each recorded 2 notices with no reported worker counts, and Other Services (except Public Administration) recorded 1.
 
-The model projects 215 job losses for 2026-10 (range 0–481) and 330 for 2026-11 (range 64–596).
+The model projects 240 workers affected in 2027-02 (range 25–455).
 
 ## Analysis
 
-Notice counts are steady (6 against 5), but several current notices report no worker count, so they contribute 0 to the sums. That makes the decline in workers affected partly a data artifact to monitor. The 2026-10 row is partial.
+The prior window is a very low base, so the rise against it says little about direction. The year-over-year and 12-month comparisons are the steadier guide, and both show lower losses. Many notices carry no worker count, which understates losses in the sector and county tables.
 
-- Whether worker counts are filled in on the current notices.
-- Forecast levels above recent recorded activity.
+The 2026-12 monthly row, at 81 workers, is partial and should not be compared with its year-earlier figure. The forecast bands include zero in most months.
+
+What to watch:
+
+- Whether notices without worker counts are later revised.
+- Whether the Capitol Planning Region keeps filing.
+- The forecast bands, which are wide against the central estimates.
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Capitol Planning Region | 2 | 44 | 313 | -269 | -85.9% |
+| Capitol Planning Region | 4 | 125 | 0 | +125 | new |
 | Southeastern Connecticut Planning Region | 2 | 0 | 0 | 0 | — |
-| Naugatuck Valley Planning Region | 1 | 0 | 73 | -73 | -100% |
+| Naugatuck Valley Planning Region | 1 | 0 | 0 | 0 | — |
 | Western Connecticut Planning Region | 1 | 0 | 0 | 0 | — |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Manufacturing | 2 | 0 | 73 | -73 | -100% |
+| Manufacturing | 2 | 0 | 0 | 0 | — |
 | Wholesale Trade | 2 | 0 | 0 | 0 | — |
 | Other Services (except Public Administration) | 1 | 0 | 0 | 0 | — |
-| Administrative, Support & Waste Management | 0 | 0 | 2 | -2 | -100% |
-| Health Care & Social Assistance | 0 | 0 | 6 | -6 | -100% |
 
-_NAICS coverage: 83.3% of current-window notices have an enriched company._
+_NAICS coverage: 62.5% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 4 | 0 | 465 |
 | 2026-01 | 4 | 147 | 13 |
 | 2026-02 | 3 | 313 | 102 |
 | 2026-03 | 1 | 300 | 179 |
@@ -61,20 +63,22 @@ _NAICS coverage: 83.3% of current-window notices have an enriched company._
 | 2026-06 | 2 | 102 | 1,200 |
 | 2026-09 | 1 | 0 | 68 |
 | 2026-10 | 5 | 44 | 284 |
+| 2026-11 | 1 | 0 | 0 |
+| 2026-12 | 2 | 81 | 0 |
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 3 (0–7) | 215 (0–481) |
-| 2026-11 | 2 (0–6) | 330 (64–596) |
-| 2026-12 | 0 (0–4) | 160 (0–426) |
-| 2027-01 | 2 (0–5) | 184 (0–450) |
-| 2027-02 | 2 (0–6) | 125 (0–392) |
-| 2027-03 | 1 (0–5) | 80 (0–346) |
+| 2026-12 | 1 (0–4) | 83 (0–298) |
+| 2027-01 | 2 (0–6) | 101 (0–316) |
+| 2027-02 | 3 (0–6) | 240 (25–455) |
+| 2027-03 | 2 (0–5) | 182 (0–398) |
+| 2027-04 | 1 (0–5) | 108 (0–323) |
+| 2027-05 | 2 (0–6) | 113 (0–328) |
 
-_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-11); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

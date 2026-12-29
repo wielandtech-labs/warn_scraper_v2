@@ -1,10 +1,10 @@
 # Transportation & Warehousing (NAICS 48-49) — Industry Scorecard
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Scorecard
 
-**Score: 80/100 — Grade A (easing sharply)**
+**Score: 62/100 — Grade B (easing)**
 
 _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20% notice momentum — each measured against this sector's own recent baseline. Higher is healthier: A = layoffs easing sharply, F = surging._
 
@@ -14,64 +14,66 @@ _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20%
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 23 | 81 | 86 | 279 | 302 |
-| Workers affected | 2,585 | 13,503 | 6,908 | 29,515 | 34,468 |
+| Notices | 37 | 51 | 83 | 262 | 330 |
+| Workers affected | 2,956 | 4,400 | 5,350 | 30,233 | 32,794 |
 
-**Job losses vs prior window: -80.9% · vs same window last year: -62.6% · trailing 12 months vs prior 12: -14.4%**
+**Job losses vs prior window: -32.8% · vs same window last year: -44.7% · trailing 12 months vs prior 12: -7.8%**
 
 ## Sentiment
 
-Job losses in Transportation & Warehousing eased sharply on both comparisons. The current window recorded 2,585 workers affected across 23 notices, down 80.9% from 13,503 in the prior window and 62.6% below the 6,908 recorded in the same window last year. The trailing 12 months (29,515) were 14.4% lower than the prior 12 months (34,468). Recent weeks may rise as late filings arrive.
+Job losses in transportation and warehousing eased in the current 90-day window, to 2,956 workers from 4,400 in the prior window (-32.8%) and 5,350 in the same window a year earlier (-44.7%). Momentum and the seasonal comparison agree. Over the trailing 12 months, job losses fell to 30,233 from 32,794 (-7.8%). Recent weeks may rise as late filings arrive. These figures cover only NAICS-enriched notices and are directional.
 
-Texas is the exception, climbing 141.3% to 567. California eased 84.5% to 261, Washington fell 42.7% to 259 and Pennsylvania declined 61.6% to 246.
+Geographically, California leads and worsened, with 1,710 workers against 639. Ohio rose to 545 from 179, while Texas eased to 113 from 638 and Illinois to 20 from 330.
 
-Support Activities for Transportation fell 67.1% to 1,245 and Transit and Ground Passenger Transportation declined 85.8% to 162, while Truck Transportation rose 80.4% to 294.
+By subsector, Support Activities for Transportation eased to 935 workers from 2,333, while Warehousing and Storage rose to 1,111 from 877 and Air Transportation rose to 814 from 259.
 
-BLS reports that Transportation and warehousing payrolls were mixed, with sharp declines in some months and increases in others. These figures cover only NAICS-enriched notices and are directional.
+BLS reports Transportation and warehousing payrolls were mixed over the months covered, with both rises and falls, and a fall in 2026-11.
 
 ## Where this sector is shedding jobs — by state
 
 | State | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Texas | 5 | 567 | 235 | +332 | +141.3% |
-| California | 3 | 261 | 1,683 | -1,422 | -84.5% |
-| Washington | 1 | 259 | 452 | -193 | -42.7% |
-| Pennsylvania | 4 | 246 | 640 | -394 | -61.6% |
-| Massachusetts | 2 | 239 | 0 | +239 | new |
-| South Carolina | 1 | 205 | 110 | +95 | +86.4% |
-| Ohio | 1 | 179 | 0 | +179 | new |
-| Florida | 1 | 178 | 5,285 | -5,107 | -96.6% |
-| Illinois | 1 | 175 | 612 | -437 | -71.4% |
-| New York | 2 | 119 | 480 | -361 | -75.2% |
+| California | 22 | 1,710 | 639 | +1,071 | 167.6% |
+| Ohio | 4 | 545 | 179 | +366 | 204.5% |
+| Washington | 2 | 269 | 262 | +7 | 2.7% |
+| Texas | 2 | 113 | 638 | -525 | -82.3% |
+| Missouri | 1 | 84 | 143 | -59 | -41.3% |
+| Pennsylvania | 1 | 81 | 165 | -84 | -50.9% |
+| Tennessee | 1 | 75 | 0 | +75 | new |
+| Wisconsin | 1 | 39 | 0 | +39 | new |
+| Illinois | 1 | 20 | 330 | -310 | -93.9% |
+| Maryland | 1 | 20 | 0 | +20 | new |
 
 ## Subsector detail — 3-digit NAICS
 
 | Subsector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Support Activities for Transportation | 13 | 1,245 | 3,783 | -2,538 | -67.1% |
-| Warehousing and Storage | 7 | 884 | 992 | -108 | -10.9% |
-| Truck Transportation | 2 | 294 | 163 | +131 | +80.4% |
-| Transit and Ground Passenger Transportation | 1 | 162 | 1,140 | -978 | -85.8% |
-| Air Transportation | 0 | 0 | 7,048 | -7,048 | -100.0% |
-| Couriers and Messengers | 0 | 0 | 377 | -377 | -100.0% |
+| Warehousing and Storage | 11 | 1,111 | 877 | +234 | 26.7% |
+| Support Activities for Transportation | 14 | 935 | 2,333 | -1,398 | -59.9% |
+| Air Transportation | 11 | 814 | 259 | +555 | 214.3% |
+| Transit and Ground Passenger Transportation | 1 | 96 | 162 | -66 | -40.7% |
+| Couriers and Messengers | 0 | 0 | 344 | -344 | -100.0% |
+| Truck Transportation | 0 | 0 | 425 | -425 | -100.0% |
 
 ## Monthly trend (last 12 months)
 
+The 2026-12 row is partial (days so far only).
+
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 15 | 501 | 1,378 |
-| 2025-12 | 37 | 2,213 | 1,854 |
-| 2026-01 | 26 | 2,565 | 4,632 |
-| 2026-02 | 12 | 1,853 | 4,820 |
-| 2026-03 | 52 | 2,277 | 2,980 |
-| 2026-04 | 24 | 2,633 | 3,074 |
-| 2026-05 | 33 | 10,871 | 2,190 |
-| 2026-06 | 21 | 1,707 | 3,200 |
-| 2026-07 | 32 | 2,276 | 3,049 |
+| 2026-01 | 26 | 2,565 | 4,129 |
+| 2026-02 | 12 | 1,853 | 4,491 |
+| 2026-03 | 51 | 2,199 | 2,736 |
+| 2026-04 | 24 | 2,633 | 3,075 |
+| 2026-05 | 35 | 11,307 | 2,190 |
+| 2026-06 | 23 | 2,068 | 3,200 |
+| 2026-07 | 32 | 2,276 | 3,048 |
 | 2026-08 | 11 | 906 | 1,745 |
-| 2026-09 | 10 | 1,461 | 3,269 |
-| 2026-10 | 2 | 218 | 1,928 |
+| 2026-09 | 12 | 1,485 | 2,911 |
+| 2026-10 | 5 | 437 | 1,928 |
+| 2026-11 | 25 | 1,986 | 1,357 |
+| 2026-12 | 5 | 429 | 2,019 |
 
 ---
 
-_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

@@ -1,94 +1,87 @@
 # Oregon (OR) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 10 | 9 | 32 | 76 | 111 |
-| Workers affected | 898 | 944 | 2,549 | 5,452 | 15,648 |
+| Notices | 9 | 9 | 24 | 60 | 67 |
+| Workers affected | 871 | 1,015 | 2,088 | 3,483 | 7,828 |
 
-**Job losses vs prior window: -4.9% · vs same window last year: -64.8% · trailing 12 months vs prior 12: -65.2%**
+**Job losses vs prior window: -14.2% · vs same window last year: -58.3% · trailing 12 months vs prior 12: -55.5%**
 
 ## Sentiment
 
-Oregon job losses eased slightly to 898 in the current 90-day window from 944 in the prior window, a 4.9% decline, and fell 64.8% from 2,549 in the same window last year. Both comparisons point toward relief. The long-run picture is clearer still: trailing-12-month job losses of 5,452 are 65.2% below the 15,648 of the twelve months before.
-
-Geographically, notices without a reported county account for the largest share, at 635 against 273. Washington County recorded 129 job losses where no comparable activity was recorded in the prior window, and Douglas County rose to 134 from 97. Multnomah County eased to 0 from 387, and Lane County to 0 from 118.
-
-By sector, Administrative, Support & Waste Management (203), Educational Services (170) and Professional, Scientific & Technical Services (142) all appear where no comparable activity was recorded in the prior window, while Retail Trade eased to 134 from 387.
-
-The model projects 542 job losses for 2026-11 (range 0–1,634) and 264 for 2026-12 (range 0–1,363).
+Oregon job losses eased to 871 in the current 90-day window from 1,015 in the prior window (-14.2%), and fell well below the 2,088 recorded in the same window last year (-58.3%). Both comparisons point the same way. Over the trailing 12 months, job losses declined to 3,483 from 7,828 (-55.5%). Notices held at 9 against the prior window but were well below the 24 of a year earlier. Geographically, the largest bucket is notices with an unknown county, where job losses rose to 664 from 464. Douglas had 134 workers with no comparable activity recorded in the prior window, while Multnomah eased to 73 from 387. By sector, Manufacturing had 353 job losses with no comparable activity in the prior window, Educational Services had 170 on the same basis, and Retail Trade eased to 138 from 387. The model projects 247 job losses in December (range 0–881).
 
 ## Analysis
 
-Momentum is close to flat while the seasonal and 12-month comparisons show a marked easing. The current window's total sits far below last year's, when 2026-07's year-earlier month alone carried 5,783 job losses against 422 this year.
+The long-run picture is of lower job losses than a year earlier, and the current window is also lower than the prior one, though by a smaller margin. The year-ago window was large, which sharpens the seasonal comparison.
 
-Concentration is notable: 635 of the current window's job losses come from notices without a reported county, which limits what the county table can say. NAICS coverage of 60.0% leaves a meaningful share of notices outside the sector figures.
+Recent weeks may be revised upward as late filings arrive, so the decline against the same window last year could narrow.
 
-The forecast band is wide, with every month's lower bound at 0, so the projections carry little precision. The 2026-10 row is partial and should not be read as a trend.
-
-- Whether Washington and Douglas counties keep reporting notices.
-- Whether the share of notices without a county narrows.
-- Monthly totals against the year-earlier months as late filings arrive.
+- Watch the unknown-county bucket, which holds most of the current job losses and limits geographic reading.
+- Watch Manufacturing, where a single notice accounts for the largest sector figure.
+- Watch the forecast band: its upper end of 881 for December is wide relative to the point estimate.
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Unknown | 8 | 635 | 273 | +362 | 132.6% |
-| Douglas | 1 | 134 | 97 | +37 | 38.1% |
-| Washington | 1 | 129 | 0 | +129 | new |
-| Clackamas | 0 | 0 | 69 | -69 | -100.0% |
-| Lane | 0 | 0 | 118 | -118 | -100.0% |
-| Multnomah | 0 | 0 | 387 | -387 | -100.0% |
+| Unknown | 7 | 664 | 464 | +200 | 43.1% |
+| Douglas | 1 | 134 | 0 | +134 | new |
+| Multnomah | 1 | 73 | 387 | -314 | -81.1% |
+| Lane | 0 | 0 | 35 | -35 | -100.0% |
+| Washington | 0 | 0 | 129 | -129 | -100.0% |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Administrative, Support & Waste Management | 2 | 203 | 0 | +203 | new |
+| Manufacturing | 1 | 353 | 0 | +353 | new |
 | Educational Services | 1 | 170 | 0 | +170 | new |
-| Professional, Scientific & Technical Services | 2 | 142 | 0 | +142 | new |
-| Retail Trade | 1 | 134 | 387 | -253 | -65.4% |
-| Finance & Insurance | 0 | 0 | 97 | -97 | -100.0% |
-| Information | 0 | 0 | 17 | -17 | -100.0% |
-| Manufacturing | 0 | 0 | 83 | -83 | -100.0% |
-| Wholesale Trade | 0 | 0 | 160 | -160 | -100.0% |
+| Retail Trade | 2 | 138 | 387 | -249 | -64.3% |
+| Health Care & Social Assistance | 1 | 73 | 0 | +73 | new |
+| Wholesale Trade | 1 | 53 | 0 | +53 | new |
+| Other Services (except Public Administration) | 1 | 3 | 0 | +3 | new |
+| Finance & Insurance | 1 | 1 | 0 | +1 | new |
+| Administrative, Support & Waste Management | 0 | 0 | 203 | -203 | -100.0% |
+| Professional, Scientific & Technical Services | 0 | 0 | 142 | -142 | -100.0% |
+| Transportation & Warehousing | 0 | 0 | 80 | -80 | -100.0% |
 
-_NAICS coverage: 60.0% of current-window notices have an enriched company._
+_NAICS coverage: 100.0% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 7 | 1,340 | 1,000 |
-| 2025-12 | 10 | 693 | 2,658 |
-| 2026-01 | 25 | 427 | 112 |
-| 2026-02 | 5 | 223 | 192 |
-| 2026-03 | 3 | 331 | 804 |
-| 2026-04 | 7 | 596 | 459 |
-| 2026-05 | 5 | 492 | 932 |
-| 2026-06 | 2 | 30 | 1,159 |
-| 2026-07 | 2 | 422 | 5,783 |
-| 2026-08 | 5 | 426 | 96 |
-| 2026-09 | 2 | 167 | 715 |
-| 2026-10 | 3 | 305 | 1,738 |
+| 2026-01 | 23 | 249 | 56 |
+| 2026-02 | 5 | 223 | 96 |
+| 2026-03 | 2 | 253 | 478 |
+| 2026-04 | 5 | 355 | 421 |
+| 2026-05 | 4 | 409 | 717 |
+| 2026-06 | 2 | 30 | 523 |
+| 2026-07 | 2 | 422 | 3,040 |
+| 2026-08 | 5 | 426 | 48 |
+| 2026-09 | 2 | 167 | 411 |
+| 2026-10 | 5 | 381 | 870 |
+| 2026-11 | 1 | 80 | 671 |
+| 2026-12 | 3 | 410 | 575 |
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 7 (2–12) | 670 (0–1,758) |
-| 2026-11 | 5 (0–10) | 542 (0–1,634) |
-| 2026-12 | 4 (0–9) | 264 (0–1,363) |
-| 2027-01 | 7 (2–13) | 0 (0–1,104) |
-| 2027-02 | 3 (0–8) | 72 (0–1,195) |
-| 2027-03 | 4 (0–10) | 4 (0–1,143) |
+| 2026-12 | 3 (0–7) | 247 (0–881) |
+| 2027-01 | 7 (3–11) | 24 (0–660) |
+| 2027-02 | 3 (0–7) | 0 (0–603) |
+| 2027-03 | 3 (0–7) | 112 (0–755) |
+| 2027-04 | 4 (0–9) | 5 (0–654) |
+| 2027-05 | 2 (0–7) | 0 (0–634) |
 
-_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-11); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

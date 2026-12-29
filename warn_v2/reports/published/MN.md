@@ -1,67 +1,59 @@
 # Minnesota (MN) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 8 | 11 | 4 | 30 | 30 |
-| Workers affected | 151 | 539 | 481 | 1,459 | 3,897 |
+| Notices | 6 | 9 | 1 | 33 | 24 |
+| Workers affected | 62 | 419 | 406 | 1,053 | 2,809 |
 
-**Job losses vs prior window: -72.0% · vs same window last year: -68.6% · trailing 12 months vs prior 12: -62.6%**
+**Job losses vs prior window: -85.2% · vs same window last year: -84.7% · trailing 12 months vs prior 12: -62.5%**
 
 ## Sentiment
 
-Minnesota's layoff pressure eased on every comparison. Current-window job losses fell to 151 from 539 in the prior window (-72.0%) and were 68.6% below the 481 in the same window last year. Over the trailing 12 months, 1,459 workers were affected, down 62.6% from 3,897. Recent weeks may rise as late filings arrive.
-
-Geographically, Steele recorded 89 where no comparable activity was recorded in the prior window, while Ramsey fell to 0 from 250 and Hennepin to 0 from 205.
-
-By industry, Manufacturing recorded 62 with no comparable prior activity, while Transportation & Warehousing fell to 0 from 209 and Wholesale Trade to 0 from 200.
-
-The model projects 108 workers affected in 2026-10 (0–516) and 352 in 2026-12 (0–760).
+Minnesota job losses fell sharply on every comparison: 62 workers in the current 90 days, against 419 in the prior window and 406 in the same window a year earlier. Recent weeks may rise as late filings arrive. The trailing 12 months, at 1,053 workers, declined from 2,809 in the 12 months before, even though notices rose to 33 from 24. Notices with an unknown county accounted for all 62 current-window workers. Ramsey, Hennepin and Steele counties each recorded notices but no reported workers, after 250, 80 and 89 in the prior window. Manufacturing accounted for the 62 workers, while Wholesale Trade recorded none after 200. The model projects 305 workers affected in 2026-12 (range 0–710).
 
 ## Analysis
 
-All three comparisons agree on relief, and the current window holds just 8 notices, so small changes move the totals considerably. The monthly series shows several months with no recorded job losses.
+The current window holds more notices than the same window a year earlier (6 against 1) but far fewer reported workers, because several notices carry no worker count and contribute 0 to the sums. The decline in workers should therefore be read alongside the notice counts.
 
-The 2026-10 row (62) is partial.
+Monthly worker totals have been uneven, with 2026-07 at 414 and several months at 0.
 
-- Late filings revising the current window upward.
-- The model's 2027-03 projection of 498 (90–906), the outlook's highest.
+What to watch:
+
+- Whether late filings raise the current-window worker total.
+- Whether notices without worker counts are later revised.
+- Whether the forecast band, which reaches 0 in most months, narrows.
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Steele | 1 | 89 | 0 | +89 | new |
-| Unknown | 4 | 62 | 0 | +62 | new |
+| Unknown | 2 | 62 | 0 | +62 | new |
 | Ramsey | 2 | 0 | 250 | -250 | -100.0% |
-| St. Louis | 1 | 0 | 0 | 0 | — |
-| Anoka | 0 | 0 | 0 | 0 | — |
-| Dakota | 0 | 0 | 0 | 0 | — |
-| Hennepin | 0 | 0 | 205 | -205 | -100.0% |
-| Olmsted | 0 | 0 | 84 | -84 | -100.0% |
-| Winona | 0 | 0 | 0 | 0 | — |
+| Hennepin | 1 | 0 | 80 | -80 | -100.0% |
+| Steele | 1 | 0 | 89 | -89 | -100.0% |
+| St. Louis | 0 | 0 | 0 | 0 | — |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Manufacturing | 3 | 62 | 0 | +62 | new |
-| Finance & Insurance | 2 | 0 | 0 | 0 | — |
-| Administrative, Support & Waste Management | 0 | 0 | 0 | 0 | — |
-| Other Services (except Public Administration) | 0 | 0 | 0 | 0 | — |
-| Transportation & Warehousing | 0 | 0 | 209 | -209 | -100.0% |
+| Manufacturing | 2 | 62 | 0 | +62 | new |
+| Administrative, Support & Waste Management | 1 | 0 | 0 | 0 | — |
+| Agriculture, Forestry, Fishing & Hunting | 1 | 0 | 0 | 0 | — |
+| Other Services (except Public Administration) | 1 | 0 | 0 | 0 | — |
+| Finance & Insurance | 0 | 0 | 0 | 0 | — |
 | Wholesale Trade | 0 | 0 | 200 | -200 | -100.0% |
 
-_NAICS coverage: 62.5% of current-window notices have an enriched company._
+_NAICS coverage: 83.3% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 1 | 406 | 3 |
 | 2026-01 | 3 | 0 | 121 |
 | 2026-02 | 2 | 20 | 530 |
 | 2026-03 | 1 | 0 | 722 |
@@ -71,21 +63,22 @@ _NAICS coverage: 62.5% of current-window notices have an enriched company._
 | 2026-07 | 4 | 414 | 63 |
 | 2026-08 | 5 | 89 | 38 |
 | 2026-09 | 2 | 0 | 443 |
-| 2026-10 | 1 | 62 | 0 |
+| 2026-10 | 4 | 62 | 0 |
+| 2026-11 | 1 | 0 | 406 |
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 2 (0–5) | 108 (0–516) |
-| 2026-11 | 3 (0–6) | 73 (0–481) |
-| 2026-12 | 2 (0–6) | 352 (0–760) |
-| 2027-01 | 4 (0–7) | 294 (0–702) |
-| 2027-02 | 3 (0–7) | 146 (0–554) |
-| 2027-03 | 4 (0–8) | 498 (90–906) |
+| 2026-12 | 2 (0–5) | 305 (0–710) |
+| 2027-01 | 4 (0–7) | 383 (0–788) |
+| 2027-02 | 3 (0–7) | 175 (0–580) |
+| 2027-03 | 4 (0–8) | 527 (122–932) |
+| 2027-04 | 5 (1–8) | 449 (44–854) |
+| 2027-05 | 4 (1–8) | 405 (0–810) |
 
-_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-11); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

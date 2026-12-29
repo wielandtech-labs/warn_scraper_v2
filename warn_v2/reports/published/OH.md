@@ -1,74 +1,71 @@
 # Ohio (OH) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 22 | 17 | 14 | 91 | 94 |
-| Workers affected | 2,055 | 3,091 | 1,132 | 11,064 | 11,003 |
+| Notices | 19 | 21 | 14 | 96 | 88 |
+| Workers affected | 1,469 | 3,625 | 1,425 | 11,158 | 9,428 |
 
-**Job losses vs prior window: -33.5% · vs same window last year: 81.5% · trailing 12 months vs prior 12: 0.6%**
+**Job losses vs prior window: -59.5% · vs same window last year: 3.1% · trailing 12 months vs prior 12: 18.3%**
 
 ## Sentiment
 
-Job losses reported in Ohio WARN notices eased to 2,055 in the current 90-day window, down 33.5% from 3,091 in the prior window. The seasonal comparison points the other way: the current figure is 81.5% above the 1,132 recorded in the same window last year. Over 12 months the picture is steady, with trailing job losses of 11,064 against 11,003, a change of 0.6%.
+The two comparisons point in different directions. Job losses in Ohio fell to 1,469 workers affected in the current 90-day window from 3,625 in the prior window (-59.5%), but were slightly higher than the 1,425 recorded in the same window last year (3.1%). Over the trailing 12 months, job losses climbed to 11,158 from 9,428 in the 12 months before (18.3%). Recent weeks may rise as late filings arrive.
 
-Hamilton holds the largest current total at 600, up 3.6% from 579. Wood (220) and Butler (211) recorded losses where no comparable activity was recorded in the prior window, and Cuyahoga worsened to 165 from 3.
+Franklin County recorded 545 workers affected where no comparable activity was recorded in the prior window, and Warren County rose to 271 from 208. Huron County recorded 160, also with no comparable prior activity. Hamilton County fell to 6 from 1,123.
 
-By sector, Manufacturing eased 69.8% to 607 from 2,011 despite more notices. Retail Trade rose 105.5% to 226, and Other Services climbed 256.9% to 182.
+By sector, Manufacturing led at 658 workers affected but declined from 1,828. Transportation & Warehousing climbed to 545 from 179, and Other Services (except Public Administration) rose to 125 from 115.
 
-The model projects 935 job losses for 2026-10 (range 145–1,725) and 1,112 for 2027-01 (range 322–1,902).
+The model projects 781 workers affected for 2026-12 (range 22–1,540) and 1,065 for 2027-01 (range 306–1,824).
 
 ## Analysis
 
-The divergence between momentum and the seasonal comparison is the main point: losses eased from a heavy prior window but remain well above last year's level. Notices rose to 22 from 17, so the decline in job losses reflects smaller notices rather than fewer. Monthly figures: 2026-08 recorded 924 against 271 a year earlier and 2026-09 recorded 626 against 447. The 2026-10 row is partial.
+The prior window was unusually heavy, with Hamilton County alone at 1,123 workers affected and Manufacturing at 1,828, so the drop against it reflects that high base as much as an easing now. Against the same window last year the level is nearly unchanged, and the 12-month total remains higher.
 
-- Hamilton, still the largest county.
-- Manufacturing, with 10 notices.
-- Whether the year-over-year gap narrows.
+The current month is partial, with 157 workers affected across 4 notices so far, and should not be read as a trend.
+
+- Whether the Franklin County and Transportation & Warehousing activity continues.
+- Whether Manufacturing stays below its prior-window level once late filings arrive.
+- Whether the 12-month total keeps climbing.
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Hamilton | 3 | 600 | 579 | +21 | 3.6% |
-| Wood | 2 | 220 | 0 | +220 | new |
-| Butler | 2 | 211 | 0 | +211 | new |
-| Montgomery | 1 | 179 | 190 | -11 | -5.8% |
-| Cuyahoga | 3 | 165 | 3 | +162 | 5400.0% |
+| Franklin | 4 | 545 | 0 | +545 | new |
+| Warren | 2 | 271 | 208 | +63 | 30.3% |
 | Huron | 3 | 160 | 0 | +160 | new |
-| Brown | 1 | 116 | 0 | +116 | new |
-| Warren | 1 | 91 | 251 | -160 | -63.7% |
+| Marion | 1 | 150 | 0 | +150 | new |
+| Wood | 2 | 116 | 104 | +12 | 11.5% |
 | Lake | 1 | 77 | 0 | +77 | new |
-| Wyandot | 1 | 65 | 0 | +65 | new |
+| Wayne | 1 | 73 | 0 | +73 | new |
+| Sandusky | 1 | 61 | 0 | +61 | new |
+| Unknown | 2 | 10 | 0 | +10 | new |
+| Hamilton | 1 | 6 | 1,123 | -1,117 | -99.5% |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Manufacturing | 10 | 607 | 2,011 | -1,404 | -69.8% |
-| Retail Trade | 3 | 226 | 110 | +116 | 105.5% |
-| Other Services (except Public Administration) | 2 | 182 | 51 | +131 | 256.9% |
-| Transportation & Warehousing | 1 | 179 | 0 | +179 | new |
-| Agriculture, Forestry, Fishing & Hunting | 1 | 145 | 0 | +145 | new |
-| Wholesale Trade | 1 | 56 | 59 | -3 | -5.1% |
-| Construction | 0 | 0 | 43 | -43 | -100.0% |
-| Health Care & Social Assistance | 0 | 0 | 474 | -474 | -100.0% |
-| Management of Companies & Enterprises | 0 | 0 | 43 | -43 | -100.0% |
-| Professional, Scientific & Technical Services | 0 | 0 | 92 | -92 | -100.0% |
+| Manufacturing | 8 | 658 | 1,828 | -1,170 | -64.0% |
+| Transportation & Warehousing | 4 | 545 | 179 | +366 | 204.5% |
+| Other Services (except Public Administration) | 3 | 125 | 115 | +10 | 8.7% |
+| Wholesale Trade | 1 | 73 | 59 | +14 | 23.7% |
+| Retail Trade | 1 | 6 | 226 | -220 | -97.3% |
+| Health Care & Social Assistance | 1 | 1 | 474 | -473 | -99.8% |
+| Agriculture, Forestry, Fishing & Hunting | 0 | 0 | 145 | -145 | -100.0% |
 
-_NAICS coverage: 81.8% of current-window notices have an enriched company._
+_NAICS coverage: 94.7% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 4 | 573 | 1,916 |
-| 2025-12 | 3 | 297 | 235 |
 | 2026-01 | 11 | 799 | 1,639 |
-| 2026-02 | 11 | 1,002 | 1,253 |
+| 2026-02 | 11 | 1,002 | 1,093 |
 | 2026-03 | 11 | 1,298 | 152 |
 | 2026-04 | 11 | 1,839 | 865 |
 | 2026-05 | 2 | 202 | 949 |
@@ -76,21 +73,23 @@ _NAICS coverage: 81.8% of current-window notices have an enriched company._
 | 2026-07 | 6 | 2,075 | 591 |
 | 2026-08 | 6 | 924 | 271 |
 | 2026-09 | 9 | 626 | 447 |
-| 2026-10 | 7 | 505 | 414 |
+| 2026-10 | 9 | 514 | 414 |
+| 2026-11 | 6 | 798 | 573 |
+| 2026-12 | 4 | 157 | 297 |
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 9 (5–12) | 935 (145–1,725) |
-| 2026-11 | 8 (4–11) | 1,051 (261–1,841) |
-| 2026-12 | 7 (3–10) | 768 (0–1,558) |
-| 2027-01 | 12 (8–15) | 1,112 (322–1,902) |
-| 2027-02 | 9 (5–12) | 920 (130–1,710) |
-| 2027-03 | 10 (6–13) | 1,027 (237–1,816) |
+| 2026-12 | 5 (2–8) | 781 (22–1,540) |
+| 2027-01 | 12 (8–15) | 1,065 (306–1,824) |
+| 2027-02 | 9 (6–12) | 945 (186–1,704) |
+| 2027-03 | 10 (6–13) | 1,068 (309–1,827) |
+| 2027-04 | 10 (7–13) | 1,552 (793–2,311) |
+| 2027-05 | 8 (4–11) | 693 (0–1,452) |
 
-_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-11); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._
