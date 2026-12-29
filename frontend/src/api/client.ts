@@ -17,6 +17,7 @@ import type {
   FamilyMemberOut,
   RepeatRiskOut,
   ForecastOut,
+  ForecastRecord,
   Outlook,
   IndicatorDataset,
   IndicatorStat,
@@ -400,14 +401,20 @@ export const api = {
   // ---------- Sentiment reports ----------
   /** One state's latest sentiment report as raw markdown (404 if none).
    *  "US" returns the national roll-up. */
-  getReport: (state: string) =>
-    getText(`/api/reports/${encodeURIComponent(state)}`),
+  getReport: (state: string, on?: string) =>
+    getText(`/api/reports/${encodeURIComponent(state)}` + qs({ on })),
+  /** Every published estimate for one state or "US", with what was recorded. */
+  getForecastRecord: (state: string) =>
+    get<ForecastRecord>(`/api/reports/${encodeURIComponent(state)}/forecast-record`),
+  /** Dates of every kept edition, newest first. `path` is a state code, "US"
+   *  or "industries/<sector>". */
+  listReportEditions: (path: string) => get<string[]>(`/api/reports/${path}/editions`),
   /** Scorecard summary for every NAICS sector; [] until the weekly job runs. */
   listIndustryScorecards: () =>
     get<IndustryScorecard[]>("/api/reports/industries"),
   /** One sector's scorecard as raw markdown (404 if none). */
-  getIndustryReport: (sector: string) =>
-    getText(`/api/reports/industries/${encodeURIComponent(sector)}`),
+  getIndustryReport: (sector: string, on?: string) =>
+    getText(`/api/reports/industries/${encodeURIComponent(sector)}` + qs({ on })),
   /** One jurisdiction's 6-month forecast (404 until the weekly job has run,
    *  or if its history never cleared the lowest forecast model tier).
    *  "US" returns the national forecast. */

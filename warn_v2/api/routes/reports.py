@@ -5,6 +5,7 @@ Two sources:
   and committed to warn_v2/reports/published/, so they ship inside the image.
 - The JSON files (industries.json, forecasts.json, payloads.json) are written
   by `warn-v2 sentiment-report` (weekly CronJob) to the shared reports volume.
+  The same job keeps past editions of the markdown there (reports/history.py).
 
 Public, like /stats — everything here is aggregated public WARN data.
 """
@@ -13,19 +14,32 @@ from __future__ import annotations
 import json
 import logging
 import os
-import re
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, ValidationError
+from sqlalchemy.orm import Session
 
+from warn_v2.api.deps import get_db
 from warn_v2.companies.naics import SECTOR_NAME
 from warn_v2.outlook.build import OUTLOOK_JSON
-from warn_v2.reports.aggregate import NATIONAL_CODE, NATIONAL_NAME
+from warn_v2.reports.aggregate import NATIONAL_CODE, NATIONAL_NAME, _monthly_series
 from warn_v2.reports.forecast import FORECASTS_JSON
 from warn_v2.reports.generate import INDUSTRIES_JSON, PAYLOADS_JSON
+from warn_v2.reports.history import (
+    BACKFILL_DIR,
+    PUBLISHED_DIR,
+    REBUILT_DIR,
+    SETTLED_AFTER_DAYS,
+    Estimate,
+    editions,
+    generated_on,
+    month_status,
+    parse_forecast,
+    rebuilt_forecasts,
+)
 from warn_v2.states import STATE_NAMES
 
 log = logging.getLogger(__name__)
@@ -33,11 +47,9 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/reports", tags=["reports"])
 
 _REPORTS_DIR = Path(os.getenv("REPORTS_DIR", "/var/reports"))
-_PUBLISHED_DIR = Path(__file__).resolve().parents[2] / "reports" / "published"
-
-# Every report opens with an italic "_Generated YYYY-MM-DD ..." line. File
-# mtimes inside the image are checkout time, not report time.
-_GENERATED_RE = re.compile(r"^_Generated (\d{4}-\d{2}-\d{2})", re.MULTILINE)
+_PUBLISHED_DIR = PUBLISHED_DIR
+_BACKFILL_DIR = BACKFILL_DIR
+_REBUILT_DIR = REBUILT_DIR
 
 # The report surface is the state list plus the national roll-up. "US" stays
 # out of STATE_NAMES itself — that dict feeds the sitemap/state pages.
@@ -81,14 +93,48 @@ class ForecastOut(BaseModel):
     points: list[ForecastPointOut]
 
 
+class EstimateCheck(ForecastPointOut):
+    """One published estimate next to what was then recorded. The actuals are
+    today's counts; None while the month is still running."""
+
+    status: str  # "pending" | "preliminary" | "settled"
+    actual_notice_count: int | None
+    actual_layoff_total: int | None
+    layoffs_in_range: bool | None
+
+
+class ForecastEdition(BaseModel):
+    published_on: date
+    points: list[EstimateCheck]
+
+
+class RebuiltForecast(BaseModel):
+    as_of: date
+    points: list[EstimateCheck]
+
+
+class ForecastRecord(BaseModel):
+    state: str
+    settled_after_days: int
+    # Settled job-loss estimates over all editions, and how many of them fell
+    # inside their 80% range.
+    settled: int
+    in_range: int
+    editions: list[ForecastEdition]  # newest first
+    # Weekly forecasts recomputed from database backups. They were in no
+    # published report, so they stay out of the tally above. Newest first.
+    rebuilt: list[RebuiltForecast]
+
+
+def _today() -> date:  # patched in tests
+    return date.today()
+
+
 def _generated_at(path: Path) -> datetime:
     """The date in the report's "_Generated" line; mtime if it has none."""
-    match = _GENERATED_RE.search(path.read_text(encoding="utf-8"))
-    if match:
-        try:
-            return datetime.fromisoformat(match.group(1)).replace(tzinfo=UTC)
-        except ValueError:
-            pass
+    day = generated_on(path.read_text(encoding="utf-8"))
+    if day is not None:
+        return datetime(day.year, day.month, day.day, tzinfo=UTC)
     return datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
 
 
@@ -98,6 +144,25 @@ def _markdown(path: Path) -> Response:
     return Response(
         path.read_text(encoding="utf-8"), media_type="text/markdown; charset=utf-8"
     )
+
+
+def _editions(name: str) -> dict[date, Path]:
+    return editions(
+        name,
+        reports_dir=_REPORTS_DIR,
+        published_dir=_PUBLISHED_DIR,
+        backfill_dir=_BACKFILL_DIR,
+    )
+
+
+def _report(name: str, on: date | None) -> Response:
+    """One report file: the current edition, or the one published on `on`."""
+    if on is None:
+        return _markdown(_PUBLISHED_DIR / name)
+    path = _editions(name).get(on)
+    if path is None:
+        raise HTTPException(status_code=404, detail="Report not available")
+    return _markdown(path)
 
 
 @router.get("", response_model=list[ReportInfo])
@@ -147,11 +212,92 @@ def list_industry_scorecards() -> list[IndustryScorecard]:
 
 
 @router.get("/industries/{sector}")
-def get_industry_report(sector: str) -> Response:
-    """The published scorecard for one NAICS sector, as markdown."""
+def get_industry_report(sector: str, on: date | None = None) -> Response:
+    """The published scorecard for one NAICS sector, as markdown. `on` picks a
+    past edition by date."""
     if sector not in SECTOR_NAME:  # whitelist doubles as a path-traversal guard
         raise HTTPException(status_code=404, detail="Unknown sector")
-    return _markdown(_PUBLISHED_DIR / f"industry_{sector}.md")
+    return _report(f"industry_{sector}.md", on)
+
+
+@router.get("/industries/{sector}/editions", response_model=list[date])
+def list_industry_editions(sector: str) -> list[date]:
+    """Dates of every kept edition of one sector's scorecard, newest first."""
+    if sector not in SECTOR_NAME:
+        raise HTTPException(status_code=404, detail="Unknown sector")
+    return list(_editions(f"industry_{sector}.md"))
+
+
+@router.get("/{state}/editions", response_model=list[date])
+def list_state_editions(state: str) -> list[date]:
+    """Dates of every kept edition of one report, newest first."""
+    code = state.upper()
+    if code not in _REPORT_NAMES:
+        raise HTTPException(status_code=404, detail="Unknown state")
+    return list(_editions(f"{code}.md"))
+
+
+def _check(p: Estimate, actuals: dict[str, tuple[int, int]], today: date) -> EstimateCheck:
+    status = month_status(p.month, today)
+    # No rows for a finished month means nothing was filed.
+    notices, layoffs = actuals.get(p.month, (0, 0))
+    over = status != "pending"
+    return EstimateCheck(
+        month=p.month,
+        notice_count=p.notices,
+        notice_count_lo=p.notices_lo,
+        notice_count_hi=p.notices_hi,
+        layoff_total=p.layoffs,
+        layoff_total_lo=p.layoffs_lo,
+        layoff_total_hi=p.layoffs_hi,
+        status=status,
+        actual_notice_count=notices if over else None,
+        actual_layoff_total=layoffs if over else None,
+        layoffs_in_range=p.layoffs_lo <= layoffs <= p.layoffs_hi if over else None,
+    )
+
+
+@router.get("/{state}/forecast-record", response_model=ForecastRecord)
+def get_forecast_record(state: str, db: Session = Depends(get_db)) -> ForecastRecord:
+    """Every published forecast for one state (or US) next to the counts
+    recorded since."""
+    code = state.upper()
+    if code not in _REPORT_NAMES:
+        raise HTTPException(status_code=404, detail="Unknown state")
+    published = {
+        day: points
+        for day, path in _editions(f"{code}.md").items()
+        if (points := parse_forecast(path.read_text(encoding="utf-8")))
+    }
+    rebuilt = rebuilt_forecasts(code, _REBUILT_DIR)
+    actuals: dict[str, tuple[int, int]] = {}
+    months = [p.month for points in (*published.values(), *rebuilt.values()) for p in points]
+    if months:
+        first = min(months)
+        series = _monthly_series(
+            db,
+            None if code == NATIONAL_CODE else code,
+            date.fromisoformat(f"{first}-01"),
+        )
+        actuals = {month: (notices, layoffs) for month, notices, layoffs in series}
+
+    today = _today()
+    out = [
+        ForecastEdition(published_on=day, points=[_check(p, actuals, today) for p in points])
+        for day, points in published.items()
+    ]
+    settled = [c for e in out for c in e.points if c.status == "settled"]
+    return ForecastRecord(
+        state=code,
+        settled_after_days=SETTLED_AFTER_DAYS,
+        settled=len(settled),
+        in_range=sum(1 for c in settled if c.layoffs_in_range),
+        editions=out,
+        rebuilt=[
+            RebuiltForecast(as_of=day, points=[_check(p, actuals, today) for p in points])
+            for day, points in rebuilt.items()
+        ],
+    )
 
 
 def _forecast_point_out(row: dict) -> ForecastPointOut:
@@ -255,9 +401,10 @@ def get_payloads() -> Response:
 
 
 @router.get("/{state}")
-def get_state_report(state: str) -> Response:
-    """The published report for one state (or US), as markdown."""
+def get_state_report(state: str, on: date | None = None) -> Response:
+    """The published report for one state (or US), as markdown. `on` picks a
+    past edition by date (see /editions)."""
     code = state.upper()
     if code not in _REPORT_NAMES:  # whitelist doubles as a path-traversal guard
         raise HTTPException(status_code=404, detail="Unknown state")
-    return _markdown(_PUBLISHED_DIR / f"{code}.md")
+    return _report(f"{code}.md", on)

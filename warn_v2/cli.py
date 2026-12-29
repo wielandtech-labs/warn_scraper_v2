@@ -2108,7 +2108,8 @@ def sentiment_report_cmd(reports_dir: Path, dry_run: bool) -> None:
     (the scorecard grid), forecasts.json (the forecast charts), and
     outlook.json (trend tests, the unemployment link, and claims). The
     reports themselves are written by the /layoff-sentiment Claude Code
-    skill from payloads.json, served at /api/reports/payloads.
+    skill from payloads.json, served at /api/reports/payloads. The current
+    reports and the last run's JSON are first copied to archive/<date>/.
     """
     import json
     from datetime import date
@@ -2118,10 +2119,18 @@ def sentiment_report_cmd(reports_dir: Path, dry_run: bool) -> None:
     from warn_v2.reports.bls import fetch_bls_context
     from warn_v2.reports.forecast import FORECASTS_JSON, build_forecasts
     from warn_v2.reports.generate import _atomic_write, generate_payloads
+    from warn_v2.reports.history import archive_figures, archive_published
     from warn_v2.reports.writable import require_writable
 
     if not dry_run:
         require_writable(reports_dir)  # fail in seconds, not after the payloads
+        # Keep the last figures and the current reports before they are
+        # replaced. Fail-open: this week's figures matter more.
+        try:
+            kept = archive_figures(reports_dir) + archive_published(reports_dir)
+            click.echo(f"archived={kept}")
+        except OSError as exc:
+            click.echo(f"archived=failed ({exc})", err=True)
     # BLS macro context rides in the national + industry payloads.
     # Fail-open: None is fine.
     bls = fetch_bls_context([sid for sid, _, _ in NAICS_SECTORS])

@@ -16,6 +16,7 @@ import { NoticeList } from "../components/NoticeList";
 import { NoticeMap } from "../components/NoticeMap";
 import { ProjectionNote } from "../components/ProjectionNote";
 import { QueryError } from "../components/QueryError";
+import { ReportEditions } from "../components/ReportEditions";
 import { ReportMarkdown } from "../components/ReportMarkdown";
 import { SkeletonBlock, SkeletonChart, SkeletonRows } from "../components/Skeleton";
 import { StateSilhouette } from "../components/StateSilhouette";
@@ -366,9 +367,13 @@ export function StateDetailPage() {
               onRetry={() => report.refetch()}
             />
           ) : report.data ? (
-            <Collapsed label="Read the full outlook">
-              <ReportMarkdown markdown={report.data} skipH1 leadWithHeadline />
-            </Collapsed>
+            <ReportEditions key={code} path={code} latest={report.data}>
+              {(markdown) => (
+                <Collapsed label="Read the full outlook">
+                  <ReportMarkdown markdown={markdown} skipH1 leadWithHeadline />
+                </Collapsed>
+              )}
+            </ReportEditions>
           ) : null}
         </div>
       )}
