@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from warn_v2.api.routes import reports as reports_mod
+from warn_v2.reports.history import generated_on
 
 
 @pytest.fixture
@@ -18,6 +19,7 @@ def client(tmp_path, monkeypatch: pytest.MonkeyPatch, db) -> TestClient:
     # (_PUBLISHED_DIR) and the CronJob's JSON on the volume (_REPORTS_DIR).
     monkeypatch.setattr(reports_mod, "_REPORTS_DIR", tmp_path)
     monkeypatch.setattr(reports_mod, "_PUBLISHED_DIR", tmp_path)
+    monkeypatch.setattr(reports_mod, "_BACKFILL_DIR", tmp_path / "backfill")
 
     # Reports content comes from the filesystem, but the routes now sit behind
     # the rate limiter, whose dependency chain opens a DB session — so the
@@ -84,7 +86,7 @@ def test_published_dir_ships_every_report():
     expected |= {f"industry_{s}.md" for s in SECTOR_NAME}
     assert {p.name for p in published.glob("*.md")} == expected
     for path in published.glob("*.md"):
-        assert reports_mod._GENERATED_RE.search(path.read_text(encoding="utf-8")), path.name
+        assert generated_on(path.read_text(encoding="utf-8")), path.name
 
 
 def test_list_reports_empty_or_missing_dir(client, tmp_path, monkeypatch):

@@ -5,6 +5,7 @@ import { ApiError, api } from "../api/client";
 import type { IndustryScorecard } from "../api/types";
 import { PageHeader } from "../components/PageHeader";
 import { QueryError } from "../components/QueryError";
+import { ReportEditions } from "../components/ReportEditions";
 import { ReportMarkdown } from "../components/ReportMarkdown";
 import { SkeletonBlock, SkeletonRows } from "../components/Skeleton";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
@@ -196,7 +197,9 @@ export function ReportsPage() {
               onRetry={() => national.refetch()}
             />
           ) : national.data ? (
-            <ReportMarkdown markdown={national.data} skipH1 />
+            <ReportEditions path="US" latest={national.data}>
+              {(markdown) => <ReportMarkdown markdown={markdown} skipH1 />}
+            </ReportEditions>
           ) : null}
           </div>
         </div>

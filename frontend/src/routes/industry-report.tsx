@@ -12,6 +12,7 @@ import { NoticeMap } from "../components/NoticeMap";
 import { PageHeader } from "../components/PageHeader";
 import { ProjectionNote } from "../components/ProjectionNote";
 import { QueryError } from "../components/QueryError";
+import { ReportEditions } from "../components/ReportEditions";
 import { ReportMarkdown } from "../components/ReportMarkdown";
 import { SkeletonBlock, SkeletonChart, SkeletonRows } from "../components/Skeleton";
 import { WarnTimeChart } from "../components/WarnTimeChart";
@@ -161,11 +162,15 @@ export function IndustryReportPage() {
             onRetry={() => report.refetch()}
           />
         ) : report.data ? (
-          <Collapsed label="Read the full scorecard">
-            {/* The Scorecard section repeats the grade tile, the Score figure and
-                the lede; dropping it lets the collapsed preview reach the prose. */}
-            <ReportMarkdown markdown={report.data} skipH1 leadWithHeadline skipSections={["Scorecard"]} />
-          </Collapsed>
+          <ReportEditions key={sector} path={`industries/${sector}`} latest={report.data}>
+            {(markdown) => (
+              <Collapsed label="Read the full scorecard">
+                {/* The Scorecard section repeats the grade tile, the Score figure and
+                    the lede; dropping it lets the collapsed preview reach the prose. */}
+                <ReportMarkdown markdown={markdown} skipH1 leadWithHeadline skipSections={["Scorecard"]} />
+              </Collapsed>
+            )}
+          </ReportEditions>
         ) : null}
       </div>
 

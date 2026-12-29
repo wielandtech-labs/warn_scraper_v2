@@ -82,6 +82,15 @@ weekly CronJob computes; they ship in the image, so a report PR is a deploy.
    is workers losing jobs — and only the markdown subset the SPA renders is
    allowed.
 
+**Past editions** (`history.py`): each weekly run first copies the current
+reports to `archive/<date>/` on the reports PVC, before the next set replaces
+them. Editions from before the archive ship in `warn_v2/reports/backfill/`.
+`/api/reports/{state}/editions` lists them and `?on=<date>` serves one.
+`/api/reports/{state}/forecast-record` reads the estimates back out of each
+edition's Outlook table and sets them next to today's counts. A month counts
+towards the in-range tally only 60 days after it ends, because states file
+late. If the PVC is ever lost, git history of `published/` has every edition.
+
 ```powershell
 uv run warn-v2 sentiment-report --dry-run   # offline smoke test of the export
 ```

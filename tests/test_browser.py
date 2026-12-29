@@ -321,6 +321,24 @@ def test_hardest_hit_counties_show_their_sort(ui: Ui, seeded: Session) -> None:
     expect(ui.page.locator("select", has_text="% of employment")).to_have_value("impact_pct")
 
 
+@pytest.mark.parametrize("path", ["/reports", "/states/TX", "/reports/industry/44-45"])
+def test_report_steps_back_to_a_past_edition(ui: Ui, path: str) -> None:
+    """The picker works without expanding the report, which stays expanded."""
+    ui.page.goto(path)
+    picker = ui.page.get_by_label("Report edition")
+    latest = picker.input_value()
+    if path != "/reports":
+        ui.page.get_by_role("button", name="Read the full").click()
+    ui.page.get_by_role("button", name="Older").click()
+    expect(ui.page.get_by_text(re.compile("Generated 20"))).not_to_contain_text(latest)
+    expect(ui.page.get_by_text(re.compile("Generated 20"))).to_contain_text(picker.input_value())
+    if path != "/reports":
+        expect(ui.page.get_by_role("button", name="Show less")).to_be_visible()
+    ui.page.get_by_role("button", name="Newer").click()
+    expect(ui.page.get_by_text(re.compile("Generated 20"))).to_contain_text(latest)
+    assert ui.errors == []
+
+
 def test_merge_selection_survives_a_new_search(ui: Ui) -> None:
     """Regression (#319): the second search dropped the first one's ticks."""
     ui.log_in()

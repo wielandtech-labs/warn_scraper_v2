@@ -412,6 +412,23 @@ export interface ForecastOut {
   points: ForecastPointOut[]; // 6 months, oldest first
 }
 
+// /reports/{state}/forecast-record — published estimates next to the counts
+// recorded since. Actuals are null while the month is still running.
+export interface EstimateCheck extends ForecastPointOut {
+  status: "pending" | "preliminary" | "settled";
+  actual_notice_count: number | null;
+  actual_layoff_total: number | null;
+  layoffs_in_range: boolean | null;
+}
+
+export interface ForecastRecord {
+  state: string;
+  settled_after_days: number;
+  settled: number; // settled job-loss estimates, over all editions
+  in_range: number; // how many of those fell inside their 80% range
+  editions: { published_on: string; points: EstimateCheck[] }[]; // newest first
+}
+
 // ---------- Email alerts ----------
 
 /** The search criteria of one alert. Null/omitted means "no constraint".

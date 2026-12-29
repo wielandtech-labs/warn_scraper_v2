@@ -144,13 +144,14 @@ def _run(tmp_path, *extra):
     )
 
 
-def test_run_writes_only_json(db, tmp_path):
+def test_run_writes_json_and_archives_the_current_reports(db, tmp_path):
     _seed_state(db, "CA", naics="311999")
     result = _run(tmp_path)
     assert result.exit_code == 0, result.output
     assert sorted(p.name for p in tmp_path.iterdir()) == [
-        "forecasts.json", "industries.json", "outlook.json", "payloads.json",
+        "archive", "forecasts.json", "industries.json", "outlook.json", "payloads.json",
     ]
+    assert len(list(tmp_path.glob("archive/*/*.md"))) == 72
     # 51 states + national + 20 sectors.
     assert "payloads=72" in result.output
 
