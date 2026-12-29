@@ -868,12 +868,13 @@ def test_unsearchable_query_skips_backup_tiers(db, monkeypatch) -> None:
 
 def _provider_enriched(db, name: str, unique_id: str, confidence="0.95", **kw) -> Company:
     from datetime import UTC, datetime
+    kw.setdefault("hq_address", "1 Main St, Anytown, Ohio, 44101, United States")
     return _company(
         db, name=name, unique_id=unique_id, enrichment_source="provider",
         enriched_at=datetime.now(UTC), enrichment_confidence=Decimal(confidence),
         website="https://abm.example", sic_code="7349", naics_code="561720",
         employee_count=1000, parent_company_name="Parent Co",
-        hq_address="1 Main St", **kw,
+        **kw,
     )
 
 
@@ -1014,6 +1015,8 @@ def test_sibling_prepass_requires_faithful_match(db) -> None:
         ("Talk America Inc.", "TalkAmerica"),  # spacing only
         ("Cisco Systems, Inc.", "CISCO SYTEMS, INC"),  # reviewed spelling fix
         ("Kmart Corporation", "Kmart -- Store # 3608 -- Lakeland"),  # cleaner gap
+        ("BASF Corporation", "BASF Corporation Orrville 3/15/00"),  # site after legal name
+        ("Cinemark", "Cinemark 12 Cypress"),  # reviewed brand + place
     ],
 )
 def test_sibling_prepass_matches_other_spellings(db, known, filed) -> None:
@@ -1050,6 +1053,8 @@ def test_sibling_exact_name_wins_over_other_spacing(db) -> None:
         ("Global Healthcare LLC", "Global Health Care"),  # generic words only
         ("Eastern Airlines, LLC", "EASTERN AIR LINES, INC."),  # reused name
         ("EASTERN AIR LINES, INC.", "Eastern Airlines, LLC"),  # and the other way
+        ("United", "United Magazine Company"),  # not a reviewed brand
+        ("Macy's", "Macy's Logistics and Operations"),  # a division, not a site
     ],
 )
 def test_sibling_prepass_rejects_lookalikes(db, known, filed) -> None:
@@ -1061,6 +1066,32 @@ def test_sibling_prepass_rejects_lookalikes(db, known, filed) -> None:
     )
     db.refresh(twin)
     assert twin.unique_id is None
+
+
+def test_sibling_never_copies_a_foreign_namesake(db) -> None:
+    _provider_enriched(
+        db, "Sprint", "555555555", hq_address="1 Rd, Mumbai, Maharashtra, 400101, India"
+    )
+    _provider_enriched(
+        db, "Aramark", "666666666", hq_address="Philadelphia, Pennsylvania, 19103, United States"
+    )
+    foreign, domestic = _company(db, name="Sprint - Reston"), _company(db, name="Aramark - 1200")
+    db.commit()
+    enrich_batch(
+        db, _StubClient(), provider=_MissProviderCounting(), inter_delay_s=0, tiers={"provider"}
+    )
+    db.refresh(foreign)
+    db.refresh(domestic)
+    assert foreign.unique_id is None
+    assert domestic.unique_id == "666666666"
+
+
+def test_site_brands_are_in_key_form() -> None:
+    from warn_v2.companies.normalize import cleaned_key
+    from warn_v2.enrichment.worker import _site_brands
+
+    assert len(_site_brands()) > 200
+    assert all(cleaned_key(b) == b for b in _site_brands())
 
 
 def test_spelling_fixes_are_in_key_form() -> None:
