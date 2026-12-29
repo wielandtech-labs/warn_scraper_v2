@@ -1,0 +1,14 @@
+{{- if .Values.newsArchive.enabled }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "warn-v2.fullname" . }}-news-archive
+  labels:
+    {{- include "warn-v2.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteMany]
+  storageClassName: {{ .Values.newsArchive.storageClass }}
+  resources:
+    requests:
+      storage: {{ .Values.newsArchive.size }}
+{{- end }}

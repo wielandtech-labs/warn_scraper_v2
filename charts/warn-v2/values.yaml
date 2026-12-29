@@ -252,20 +252,34 @@ bls:
     limits:   { cpu: 500m, memory: 512Mi }
 
 # News that may explain recent notices (warn-v2 fetch-news): each company's own
-# newsroom and SEC filings plus GDELT's news index. Shown on the notice pages. No API key.
+# newsroom and SEC filings. Shown on the notice pages. No API key.
 news:
   enabled: false          # flip on in HelmRelease
   schedule: "40 10 * * *" # daily 10:40, after the scrape and the morning jobs
-  limit: 80               # companies per run, never-searched first
+  limit: 150              # companies per run, never-searched first
   sinceDays: 90           # only companies with a notice this recent
   recheckDays: 14         # search a company again after this many days
-  # GDELT refuses most requests, so a run is mostly waiting (about 80s per
-  # company). Each company is committed as it finishes, so a run cut off here
-  # continues the next day.
+  # Each company is committed as it finishes; a run cut off here continues the next day.
   activeDeadlineSeconds: 14400
   resources:
     requests: { cpu: 50m, memory: 256Mi }
     limits:   { cpu: 500m, memory: 512Mi }
+
+# Daily match of GDELT's free article lists against companies with notices.
+# Downloads the days it lacks, newest first, 100-200 MB each (not kept), so it
+# fills in the past back to `since` over the first nights. Keeps under 1 MB a
+# day of layoff, closure and similar headlines on its own volume.
+newsArchive:
+  enabled: false          # flip on in HelmRelease
+  schedule: "10 5 * * *"  # daily 05:10, once GDELT's previous day is complete
+  since: "2020-01-01"     # GDELT's first day
+  maxMinutes: 180         # start no new download after this long
+  activeDeadlineSeconds: 14400
+  storageClass: synostorage-nfs
+  size: 2Gi
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits:   { cpu: "1", memory: 1536Mi }
 
 # Transactional email for alert subscriptions. SMTP implicit TLS (port 465);
 # the password comes from a SealedSecret, everything else is plain config.

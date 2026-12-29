@@ -1,0 +1,50 @@
+{{- if .Values.newsArchive.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "warn-v2.fullname" . }}-news-archive
+  labels:
+    {{- include "warn-v2.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.newsArchive.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 259200
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ .Values.newsArchive.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "warn-v2.labels" . | nindent 12 }}
+            app.kubernetes.io/component: news-archive
+        spec:
+          restartPolicy: Never
+          {{- include "warn-v2.podSecurityContext" . | nindent 10 }}
+          containers:
+            - name: news-archive
+              {{- include "warn-v2.containerSecurityContext" . | nindent 14 }}
+              image: {{ include "warn-v2.image" . }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args:
+                - scan-headlines
+                - --archive-dir
+                - /var/news
+                - --since
+                - {{ .Values.newsArchive.since | quote }}
+                - --max-minutes
+                - {{ .Values.newsArchive.maxMinutes | quote }}
+              env:
+                {{- include "warn-v2.envSecrets" . | nindent 16 }}
+              volumeMounts:
+                - name: archive
+                  mountPath: /var/news
+              resources:
+                {{- toYaml .Values.newsArchive.resources | nindent 16 }}
+          volumes:
+            - name: archive
+              persistentVolumeClaim:
+                claimName: {{ include "warn-v2.fullname" . }}-news-archive
+{{- end }}

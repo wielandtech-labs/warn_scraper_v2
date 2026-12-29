@@ -96,11 +96,11 @@ export function MethodologyPage() {
 
       <h2 id="news">Related news</h2>
       <p>
-        State notices rarely say why jobs are being cut. For companies with recent
-        notices we look for headlines about layoffs, closures, relocations, new or
+        State notices rarely say why jobs are being cut. For companies with
+        notices since 2020 we look for headlines about layoffs, closures, relocations, new or
         expanded facilities, restructuring, mergers and bankruptcies, on the
         company's own website, in its reports to the Securities and Exchange Commission
-        (public companies only) and in the news index of the{" "}
+        (public companies only, recent notices) and in the news lists of the{" "}
         <a href="https://www.gdeltproject.org/" target="_blank" rel="noreferrer">GDELT Project</a>.
         A notice shows stories dated from about six months before it was filed to three
         months after. Matching is automatic, by company name, place and date: a story can

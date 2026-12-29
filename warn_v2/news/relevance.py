@@ -11,6 +11,11 @@ from collections.abc import Iterable
 
 from warn_v2.companies.normalize import canonical_name, is_unsearchable, search_name
 
+_SITE = (
+    r"\b(?:facility|facilities|plants?|factory|factories|headquarters|hq|campus|footprint|warehouses?|"
+    r"manufacturing|operations|(?:distribution|fulfillment) cent(?:er|re)s?)\b"
+)
+
 # First match wins, so the more telling reason comes first: "files for
 # bankruptcy, will close all stores" is a bankruptcy.
 _TOPICS: list[tuple[str, re.Pattern[str]]] = [
@@ -31,13 +36,15 @@ _TOPICS: list[tuple[str, re.Pattern[str]]] = [
                           r"|\b(?:loses|lost|loss of)\b.{0,30}\bcontract\b"),
         ("merger", r"\bacqui(?:re|res|red|ring|sition)\b|\bmerg(?:er|es|ing)\b"
                    r"|\b(?:sells|sold to|to sell|sale of|divest\w*)\b"),
-        ("expansion", r"\bexpan(?:d|ds|ding|sion)\b"
-                      r"|\b(?:new|opens?|opening|builds?|building)\b.{0,40}\b(?:facility|plant|"
-                      r"factory|headquarters|hq|campus|warehouse|(?:distribution|fulfillment|"
-                      r"manufacturing) cent(?:er|re))\b"),
+        # A place of work that grows or opens, not a product line or a market.
+        ("expansion", r"\bexpan(?:d|ds|ding|sion)\b.{0,60}" + _SITE
+                      + r"|" + _SITE + r".{0,30}\bexpansion\b"
+                      r"|\b(?:new|opens?|opening|builds?|building|breaks? ground on)\b.{0,40}"
+                      + _SITE),
     ]
 ]
 TOPICS = tuple(topic for topic, _ in _TOPICS)
+_LOSSES = {"bankruptcy", "closure", "layoffs"}
 
 # "Closes" that shut nothing: deals, funding, share prices, weather.
 _OTHER_CLOSE = re.compile(
@@ -46,20 +53,30 @@ _OTHER_CLOSE = re.compile(
     r"sale|transaction|purchase|ipo|placement|loan|bell|price|higher|lower|up|down|at|to|gap|"
     r"in on|for (?:the )?(?:holidays?|christmas|thanksgiving|weather|snow|storm))\b"
     r"|\b(?:shares|stocks?) clos\w+|\bgovernment shutdowns?\b"
-    r"|\bclosing (?:costs|arguments|ceremony|date|remarks)\b"
-    r"|\b(?:road|lane|street|bridge|school|highway) closures?\b",
+    r"|\bclosing (?:costs|arguments|ceremony|date|remarks|time)\b"
+    r"|\b(?:up|even|too|so|highest|lowest|record) close\b"
+    r"|\b(?:road|lane|street|bridge|school|highway|holiday|airspace) closures?\b"
+    r"|\bclos(?:e|es|ed|ing) (?:\w+ ){0,5}gaps?\b|\bholiday (?:hours|schedule)\b.*"
+    r"|\b(?:open(?:ed)?|closed) (?:or|and) (?:open|closed)\b.*",
     re.IGNORECASE,
 )
 
 
-# A law firm's or bank's client work: the deal is somebody else's.
-_CLIENT_WORK = re.compile(r"\b(?:advis(?:es|ed|ing)|represent(?:s|ed|ing))\b", re.IGNORECASE)
+# Somebody else's business: a law firm's or bank's client, or a fund trading shares.
+_NOT_ITS_OWN = re.compile(
+    r"\b(?:advis(?:es|ed|ing)|represent(?:s|ed|ing))\b"
+    r"|\bshares (?:of|sold|bought|acquired|purchased)\b|\binsider (?:sells|buys)\b"
+    r"|\b(?:sells?|buys?|acquires?|purchases?)\b.{0,30}\bshares\b"
+    r"|\b(?:stake|position|holdings) in\b"
+    r"|\b(?:shareholder|investor) (?:alert|notice)\b|\bclass action\b",
+    re.IGNORECASE,
+)
 
 
 def classify(title: str) -> str | None:
     """The topic of a headline, or None when it says nothing about why a
     company would cut, close, move or grow."""
-    if _CLIENT_WORK.search(title):
+    if _NOT_ITS_OWN.search(title):
         return None
     text = _OTHER_CLOSE.sub(" ", title)
     for topic, pattern in _TOPICS:
@@ -80,9 +97,27 @@ def norm(text: str) -> str:
     return " ".join(w for w in re.sub(r"[^a-z0-9]+", " ", s).split() if w != "and")
 
 
+def clean_title(title: str) -> str:
+    """GDELT puts spaces around punctuation: "Monroe Co . announces layoffs , closure"."""
+    s = re.sub(r"\s+", " ", title).strip()
+    s = re.sub(r" ([,.;:!?%)])", r"\1", s)
+    return re.sub(r"([($]) ", r"\1", s)
+
+
+def story_key(title: str) -> str:
+    """The same for every copy of a wire story: sites add their own name to
+    the headline ("... To Close All Stores | 104.1 The Edge")."""
+    head = re.split(r"\s[|\u2013\u2014-]\s", title)[0]
+    return norm(head if len(head.split()) >= 5 else title)
+
+
 def contains(text: str, phrase: str) -> bool:
     """Whole-word phrase match; both sides already through norm()."""
     return bool(phrase) and f" {phrase} " in f" {text} "
+
+
+# What is left of "AMERICA, INC., d/b/a ..." says nothing.
+_NOT_NAMES = {"america", "american", "united states", "usa"}
 
 
 def search_names(name: str, parent: str | None = None) -> list[str]:
@@ -105,7 +140,7 @@ def search_names(name: str, parent: str | None = None) -> list[str]:
             words.pop()
         out = norm(" ".join(words))
         out = out[4:] if out.startswith("the ") else out
-        return out if len(out) >= 3 else ""
+        return out if len(out) >= 3 and out not in _NOT_NAMES else ""
 
     own = brand(name)
     names = [own] if own else []
@@ -122,17 +157,34 @@ def mentions_place(text: str, places: Iterable[str]) -> bool:
     return any(contains(text, p) for p in places)
 
 
-def title_is_enough(title: str, names: Iterable[str], places: Iterable[str]) -> bool:
-    """Whether the headline alone ties the story to this company.
-
-    A name of two words or more does. One word ("Target", "Gap") can be an
-    ordinary word, so the headline must also name a place we expect.
+def is_about(
+    title: str, desc: str, topic: str, names: Iterable[str], places: Iterable[str]
+) -> bool:
+    """Whether a story is about this company. The headline must name it. Names
+    are shared, and "Target" or "Gap" are ordinary words, so the headline or
+    summary must also name a place it filed for, unless the name has three
+    words or more, or two and the story is of the kind a notice is about.
     """
     text = norm(title)
     for name in names:
-        if contains(text, name) and (" " in name or mentions_place(text, places)):
+        words = name.count(" ") + 1
+        if not contains(text, name) or (words <= 2 and not _capitalized(title, name)):
+            continue
+        if words >= 3 or (words == 2 and topic in _LOSSES):
+            return True
+        # The place must stand apart from the name ("Boston Scientific").
+        if mentions_place(f" {text} {norm(desc)} ".replace(f" {name} ", " "), places):
             return True
     return False
+
+
+def _capitalized(title: str, name: str) -> bool:
+    """"Block lays off 900", not "resolution to block plan"; "At Home closes
+    stores", not "chemicals spilt at home"."""
+    capitalized = " ".join(
+        norm(w) for w in title.split() if not w.lstrip("'\"(\u2018\u201c")[:1].islower()
+    )
+    return contains(" ".join(capitalized.split()), name)
 
 
 def names_brand(title: str, names: Iterable[str], domain: str) -> bool:
@@ -141,9 +193,3 @@ def names_brand(title: str, names: Iterable[str], domain: str) -> bool:
     text = norm(title)
     label = re.sub(r"[^a-z0-9]", "", domain.split(".")[-2])
     return any(contains(text, n.split()[0]) for n in names) or label in text.replace(" ", "")
-
-
-def page_confirms(page_text: str, names: Iterable[str], places: Iterable[str]) -> bool:
-    """Whether an article names both the company and one of its notices' places."""
-    text = norm(page_text)
-    return any(contains(text, n) for n in names) and mentions_place(text, places)

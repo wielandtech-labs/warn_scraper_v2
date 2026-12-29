@@ -1,4 +1,6 @@
-"""Search for news about companies with recent notices."""
+"""Read the newsrooms and SEC filings of companies with recent notices.
+
+Headlines from the wider press come from scan.py."""
 from __future__ import annotations
 
 import logging
@@ -11,33 +13,25 @@ from sqlalchemy.orm import Session, joinedload
 
 from warn_v2.db.models import Company, CompanyArticle, Notice
 from warn_v2.news import site
-from warn_v2.news.gdelt import Article, Gdelt, Throttled
-from warn_v2.news.notice import BEFORE, in_group, places_of
-from warn_v2.news.relevance import (
-    classify,
-    norm,
-    page_confirms,
-    search_names,
-    title_is_enough,
-)
+from warn_v2.news.article import Article
+from warn_v2.news.notice import BEFORE, in_group
+from warn_v2.news.relevance import classify, search_names, story_key
 from warn_v2.news.sec import Sec, SecUnavailable
-from warn_v2.news.web import Web, page_text
+from warn_v2.news.web import Web
 
 logger = logging.getLogger(__name__)
 
-MAX_PAGE_CHECKS = 8  # articles opened per company to confirm a match
-MAX_THROTTLED = 5  # companies in a row before the run gives up on GDELT
 MAX_URL = 1024
+# The same headline this close together is one story on two sites.
+SAME_STORY = timedelta(days=30)
 
 
 @dataclass
 class Stats:
     checked: int = 0
-    throttled: int = 0
     articles: int = 0
     companies_with_news: int = 0
     failed: int = 0
-    stopped_early: bool = False
     found: list[tuple[str, str, Article]] = field(default_factory=list)
 
 
@@ -67,15 +61,14 @@ def pending(
 
 
 def find_for_company(
-    company: Company, website: str | None, places: set[str], start: date, end: date,
-    *, web: Web, gdelt: Gdelt, sec: Sec,
-) -> tuple[list[tuple[str, Article]], bool, bool]:
-    """([(topic, article)], whether GDELT answered, whether SEC did)."""
+    company: Company, website: str | None, start: date, end: date, *, web: Web, sec: Sec,
+) -> tuple[list[tuple[str, Article]], bool]:
+    """([(topic, article)], whether SEC answered)."""
     names = search_names(company.name, company.parent_company_name)
     if not names:
-        return [], True, True
+        return [], True
     found = site.find_articles(web, website, names, start, end)
-    answered = sec_answered = True
+    sec_answered = True
     try:
         found += sec.find_filings(
             web, company.name, [company.parent_company_name, company.global_ultimate_name],
@@ -84,32 +77,10 @@ def find_for_company(
     except SecUnavailable as exc:
         logger.warning("sec unavailable for company_id=%d: %s", company.id, exc)
         sec_answered = False
-    try:
-        news = gdelt.search(names, start, end)
-    except Throttled as exc:
-        logger.warning("gdelt unavailable for company_id=%d: %s", company.id, exc)
-        news, answered = [], False
-    opened = 0
-    titles: set[str] = set()
-    for article in news:
-        key = norm(article.title)
-        # Wire stories run on dozens of sites under one headline.
-        if key in titles or classify(article.title) is None:
-            continue
-        if not title_is_enough(article.title, names, places):
-            if opened >= MAX_PAGE_CHECKS:
-                continue
-            opened += 1
-            page = web.get(article.url)
-            if page is None or not page_confirms(page_text(page[0]), names, places):
-                continue
-        titles.add(key)
-        found.append(article)
     return [
         (topic, a) for a in found
-        if a.url.startswith(("https://", "http://")) and len(a.url) <= MAX_URL
-        and (topic := a.topic or classify(a.title))
-    ], answered, sec_answered
+        if (topic := a.topic or classify(a.title))
+    ], sec_answered
 
 
 def fetch_news(
@@ -121,13 +92,12 @@ def fetch_news(
     company_id: int | None = None,
     dry_run: bool = False,
     web: Web | None = None,
-    gdelt: Gdelt | None = None,
     sec: Sec | None = None,
     today: date | None = None,
     echo: Callable[[str], None] = logger.info,
 ) -> Stats:
     """Search for each due company, committing after each one."""
-    web, gdelt, sec = web or Web(), gdelt or Gdelt(), sec or Sec()
+    web, sec = web or Web(), sec or Sec()
     today = today or datetime.now(UTC).date()
     since = today - timedelta(days=since_days)
     stats = Stats()
@@ -137,7 +107,6 @@ def fetch_news(
         recheck_before = datetime.now(UTC) - timedelta(days=recheck_days)
         ids = pending(session, since=since, recheck_before=recheck_before, limit=limit)
 
-    in_a_row = 0
     for cid in ids:
         company = session.get(Company, cid)
         if company is None:
@@ -162,48 +131,50 @@ def fetch_news(
         start = min(n.notice_date for n in notices if n.notice_date) - BEFORE
         session.commit()  # don't sit in a transaction while waiting on the network
         try:
-            found, answered, sec_answered = find_for_company(
-                company, website, places_of(notices), start, today,
-                web=web, gdelt=gdelt, sec=sec,
+            found, sec_answered = find_for_company(
+                company, website, start, today, web=web, sec=sec,
             )
         except Exception:
             # One odd page must not cost everyone else their search, nor keep
             # this company at the head of the queue: it gets stamped below.
             logger.exception("news search failed for company_id=%d", company.id)
             stats.failed += 1
-            found, answered, sec_answered = [], True, True
+            found, sec_answered = [], True
         for topic, a in found:
             echo(f"{company.name} | {topic} | {a.published_on} | {a.source_name} | {a.title}")
             stats.found.append((company.name, topic, a))
         stats.companies_with_news += bool(found)
         if not dry_run:
-            stats.articles += _store(session, company, found)
-            if answered and sec_answered:
+            stats.articles += store(session, company.id, found)
+            if sec_answered:  # else it is due again tomorrow
                 company.news_checked_at = datetime.now(UTC)
             session.commit()
-        if answered:  # an SEC outage only means this company is searched again
-            stats.checked += 1
-            in_a_row = 0
-        else:
-            stats.throttled += 1
-            in_a_row += 1
-            if in_a_row >= MAX_THROTTLED:
-                stats.stopped_early = True
-                break
+        stats.checked += 1
     return stats
 
 
-def _store(session: Session, company: Company, found: list[tuple[str, Article]]) -> int:
-    known = set(session.scalars(
-        select(CompanyArticle.url).where(CompanyArticle.company_id == company.id)
-    ))
+def store(session: Session, company_id: int, found: list[tuple[str, Article]]) -> int:
+    """Add the stories the company doesn't have yet; returns how many."""
+    urls: set[str] = set()
+    seen: dict[str, list[date]] = {}  # headline -> when
+    for url, title, day in session.execute(
+        select(CompanyArticle.url, CompanyArticle.title, CompanyArticle.published_on)
+        .where(CompanyArticle.company_id == company_id)
+    ):
+        urls.add(url)
+        seen.setdefault(story_key(title), []).append(day)
     new = 0
     for topic, a in found:
-        if a.url in known:
+        if not a.url.startswith(("https://", "http://")) or len(a.url) > MAX_URL or a.url in urls:
             continue
-        known.add(a.url)
+        days = seen.setdefault(story_key(a.title), [])
+        # SEC titles are ours, so different filings can share one.
+        if a.source != "sec" and any(abs(a.published_on - d) <= SAME_STORY for d in days):
+            continue
+        urls.add(a.url)
+        days.append(a.published_on)
         session.add(CompanyArticle(
-            company_id=company.id, url=a.url, title=a.title.replace("\x00", "")[:512], topic=topic,
+            company_id=company_id, url=a.url, title=a.title.replace("\x00", "")[:512], topic=topic,
             source=a.source, source_name=a.source_name[:256], published_on=a.published_on,
         ))
         new += 1
