@@ -37,6 +37,9 @@ WORKERS = 6
 TRIES = 3
 # A recent day without a single file is GDELT running late, not a gap.
 LATE = timedelta(days=7)
+# GDELT has real gaps (June 20 and July 1, 2025 have no files). This file exists, so
+# if it is missing too, the files have moved and no day can be called empty.
+KNOWN = (date(2024, 6, 6), 0, 1)
 
 
 class Unavailable(Exception):
@@ -86,6 +89,8 @@ class Archive:
                         kept.setdefault(story_key(h.title), h)
         if not files and today - day <= LATE:
             raise Unavailable(f"no files for {day} yet")
+        if not files and self._file(*KNOWN) is None:
+            raise Unavailable("a file known to exist is gone; did GDELT move them?")
         return list(kept.values())
 
     def save(self, day: date, headlines: list[Headline]) -> None:

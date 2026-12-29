@@ -245,10 +245,12 @@ def test_archive_keeps_topical_english_headlines_once(tmp_path):
 
 
 def test_archive_tells_a_gap_from_an_outage(tmp_path):
-    empty = _archive(tmp_path, {})
+    empty = _archive(tmp_path, {"202406060001": _gal()})
     assert empty.download(DAY, TODAY) == []  # GDELT has no files for some old days
     with pytest.raises(Unavailable):
         empty.download(TODAY - timedelta(days=1), TODAY)  # not there yet
+    with pytest.raises(Unavailable):  # nothing is served at all: the files moved
+        _archive(tmp_path, {}).download(DAY, TODAY)
     with pytest.raises(Unavailable):
         _archive(tmp_path, {}, default=503).download(DAY, TODAY)
 
@@ -505,6 +507,7 @@ def test_cli_fails_only_when_no_day_was_served(db, monkeypatch, tmp_path):
     from warn_v2.news import scan
 
     for stats, code in [(scan.ScanStats(failed=3), 1), (scan.ScanStats(downloaded=1, failed=3), 0),
+                        (scan.ScanStats(failed=1), 0),
                         (scan.ScanStats(), 0)]:
         monkeypatch.setattr(scan, "scan_headlines", lambda *a, _s=stats, **k: _s)
         out = CliRunner().invoke(main, ["scan-headlines", "--archive-dir", str(tmp_path)])

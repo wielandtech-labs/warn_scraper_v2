@@ -1575,7 +1575,7 @@ def scan_headlines_cmd(
 
     from warn_v2.db.session import session_scope
     from warn_v2.news.archive import FIRST_DAY, Archive
-    from warn_v2.news.scan import scan_headlines
+    from warn_v2.news.scan import MAX_FAILED, scan_headlines
 
     logging.getLogger("httpx").setLevel(logging.WARNING)  # a line per file
 
@@ -1589,7 +1589,8 @@ def scan_headlines_cmd(
         f"days_downloaded={stats.downloaded} days_failed={stats.failed} days_left={stats.left} "
         f"new_articles={stats.articles} companies={len(stats.companies)}"
     )
-    if stats.failed and not stats.downloaded:
+    # One late day is fetched by the next run.
+    if stats.failed >= MAX_FAILED and not stats.downloaded:
         raise click.ClickException("GDELT served no day")
 
 
