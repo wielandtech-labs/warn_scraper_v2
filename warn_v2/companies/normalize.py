@@ -198,7 +198,7 @@ def search_name(name: str | None) -> str:
         return ""
     s = html.unescape(name).translate(_SMART_QUOTES)  # "McDonald&rsquo;s" -> "McDonald's"
     s = s.replace("_x000D_", " ")  # Excel's escaped carriage return
-    s = _BLANK_RUN.sub("", s.strip())
+    s = _cut_blank_run(s.strip())
     # Collapse embedded newlines/runs of whitespace up front: every trailing-
     # anchored rule below uses ``.*$``, which can't cross a "\n", so a multi-line
     # stored name would silently defeat the descriptive/paren/address strips.
@@ -407,6 +407,8 @@ def legal_head(name: str | None) -> str | None:
     if not m or _only_legal_suffixes(q[m.end():]):
         return None
     head = m.group("head")
+    if re.search(r",\s*(?:CO|PA)$", head) and canonical_name(head) in _place_names():
+        return None  # "Aurora, CO Plant": CO is Colorado
     return head if _significant_tokens(head) - _GENERIC_MATCH_TOKENS else None
 
 
@@ -440,7 +442,10 @@ def _place_names() -> frozenset[str]:
 
 def is_site_tail(tokens: list[str]) -> bool:
     """True when ``tokens`` (from ``cleaned_key``) only say where or what kind of
-    site: "12 cypress", "corporate office", "wichita falls store"."""
+    site: "12 cypress", "corporate office", "wichita falls store". A lone
+    "center" is not one: Target Center and Wells Fargo Center are arenas."""
+    if tokens in (["center"], ["centre"]):
+        return False
     i = 0
     while i < len(tokens):
         if tokens[i] in _SITE_WORDS or tokens[i].isdigit():
@@ -453,6 +458,13 @@ def is_site_tail(tokens: list[str]) -> bool:
         else:
             return False
     return True
+
+
+def _cut_blank_run(s: str) -> str:
+    """Drop what follows a wide gap, unless that leaves only a status word, a
+    number or a broken phrase ("AMENDED      Acme Widgets")."""
+    head = _BLANK_RUN.sub("", s)
+    return s if _LEADING_NOISE.match(head + " ") or is_unsearchable(head) else head
 
 
 def _strip_tail(pattern: re.Pattern[str], s: str) -> str:

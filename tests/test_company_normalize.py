@@ -620,6 +620,8 @@ def test_search_name_cuts_blank_runs_and_excel_returns():
     assert search_name("Arch Coal, Inc." + " " * 40 + "ICG Hazard, LLC") == "Arch Coal, Inc."
     assert search_name("Cinemark 14 Wichita_x000D_\nFalls") == "Cinemark 14 Wichita Falls"
     assert search_name("Acme  Widget Works") == "Acme Widget Works"
+    assert search_name("AMENDED      Acme Widgets, Inc.") == "Acme Widgets, Inc."
+    assert search_name("1045      San Diego Shelter") == "1045 San Diego Shelter"
 
 
 def test_search_name_strips_minnesota_year_city_sector():
@@ -655,6 +657,7 @@ def test_legal_head():
     assert legal_head("RUSSELL CORP.-WETUMPKA") == "RUSSELL CORP."
     assert legal_head("Acme Widgets, Inc.") is None
     assert legal_head("National Company of Ohio") is None  # nothing distinctive before it
+    assert legal_head("Aurora, CO Plant") is None  # Colorado, not "Co."
 
 
 def test_is_site_tail():
@@ -662,3 +665,4 @@ def test_is_site_tail():
     assert is_site_tail("wichita falls distribution center".split())
     assert not is_site_tail("commercial airplane group".split())
     assert not is_site_tail("knit products".split())
+    assert not is_site_tail(["center"])
