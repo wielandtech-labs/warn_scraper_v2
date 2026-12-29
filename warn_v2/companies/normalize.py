@@ -13,6 +13,7 @@ from __future__ import annotations
 import html
 import re
 import unicodedata
+from functools import cache
 from urllib.parse import urlsplit
 
 # True legal-entity suffixes only. Order doesn't matter; matched token-wise after
@@ -74,6 +75,19 @@ _STORE_NO_TAIL = re.compile(
     r"[\s,-]+(?:store|unit|department|dept)\.?\s*(?:no\.?|number|#)?\s*:?\s*#?\s*\d+\b(?P<seg>.*)$",
     re.IGNORECASE,
 )
+# "Arch Coal, Inc.            ICG Hazard, LLC": a run of blanks is a lost line
+# break or column gap (Kentucky's list); the company comes first.
+_BLANK_RUN = re.compile(r"(?<=\w\w|\w\.)[ \u00a0]{4,}.*$", re.DOTALL)
+# "Teleflex 2025 Maple Grove Manufacturing": Minnesota appends year, city, sector.
+_YEAR_CITY_SECTOR = re.compile(
+    r"[\s-]+20[12]\d(?:-\d+)?\s+[A-Z0-9].{0,40}\b(?:Manufacturing|Retail|Information|"
+    r"Warehousing|Utilities|(?:Other|Professional) Services|Admin & Support(?: Services)?|"
+    r"Social Assist)\s*$"
+)
+# "Regulus Group LLC's Tampa Facility": what follows belongs to the entity.
+_ENTITY_POSSESSIVE = re.compile(
+    r"(?<=\w)(?P<suffix>[\s,]+(?:inc|corp|corporation|company|llc)\.?)'s?\s.*$", re.IGNORECASE
+)
 # Trailing footnote/status annotation introduced by a spaced asterisk:
 # "... *Due to COVID-19 Tampa, FL 33607". The required leading whitespace keeps
 # mid-name stars ("E*Trade") safe.
@@ -114,7 +128,7 @@ _TRAILING_ADDR_ZIP = re.compile(r"\s+\d{1,6}\s+.{0,80}?\b[A-Z]{2}\s+\d{5}(?:-\d{
 _TRAILING_ADDR_STATE = re.compile(
     r"\s+\d{1,6}\s+[^,]{0,40}?\b(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Drive|Dr|"
     r"Lane|Ln|Way|Parkway|Pkwy|Circle|Court|Ct|Place|Pl|Highway|Hwy|Center|Plaza)\b"
-    r".{0,60},\s*[A-Z]{2}\s*$"
+    r".{0,60},\s*[A-Z]{2}(?:\s+0)?\s*$"  # Virginia writes a missing ZIP as "0"
 )
 # Notes a state's list appends to the employer: "PSA Airlines COVID19",
 # "Friday Health Plans Update", "Lockheed Martin-Rev to 7/20/15 WARN".
@@ -183,6 +197,8 @@ def search_name(name: str | None) -> str:
     if not name:
         return ""
     s = html.unescape(name).translate(_SMART_QUOTES)  # "McDonald&rsquo;s" -> "McDonald's"
+    s = s.replace("_x000D_", " ")  # Excel's escaped carriage return
+    s = _BLANK_RUN.sub("", s.strip())
     # Collapse embedded newlines/runs of whitespace up front: every trailing-
     # anchored rule below uses ``.*$``, which can't cross a "\n", so a multi-line
     # stored name would silently defeat the descriptive/paren/address strips.
@@ -206,6 +222,8 @@ def search_name(name: str | None) -> str:
     s = _DBA.sub("", s)
     s = _DESCRIPTIVE_CLAUSE.sub("", s)
     s = _SUBSIDIARY_CLAUSE.sub("", s)
+    s = _ENTITY_POSSESSIVE.sub(r"\g<suffix>", s)
+    s = _YEAR_CITY_SECTOR.sub("", s)
     s = _truncate_repeated_entity(s)
     s = _truncate_entity_list(s)
     # Trailing junk stacks in layers ("... (Trumbull) 150": the count hides the
@@ -294,6 +312,10 @@ _SLASH = re.compile(r"(?<!\b\w)\s*/\s*(?!\w\b)")
 _GLUED_SITE_DASH = re.compile(r"^(?P<head>.*[A-Za-z.)])\s?-\s?(?P<tail>[A-Z0-9][\w .']*)$")
 # "Pappasito's 09" -> a zero-padded store number.
 _PADDED_STORE_NO = re.compile(r"\s+0\d$")
+# "KV Pharmaceutical Company" finds nothing, "KV Pharmaceutical" does.
+_TRAILING_COMPANY = re.compile(
+    r"[\s,]+(?:company|co)\b\.?(?:,?\s*(?:inc|llc|ltd)\.?)?$", re.IGNORECASE
+)
 # Retries per company: each is a full provider lookup against the daily cap.
 _MAX_ALT_QUERIES = 2
 
@@ -358,6 +380,9 @@ def alt_queries(name: str | None) -> list[str]:
         )
     candidates.append(_glued_site_head(primary))
     candidates.append(_PADDED_STORE_NO.sub("", primary))
+    if not any(c and search_name(c).lower() != primary.lower() for c in candidates):
+        bare = _TRAILING_COMPANY.sub("", primary)
+        candidates.append(bare if len(bare.split()) > 1 else None)  # not "Kodak" alone
 
     out: list[str] = []
     seen = {primary.lower()}
@@ -372,6 +397,62 @@ def alt_queries(name: str | None) -> list[str]:
         if len(out) == _MAX_ALT_QUERIES:
             break
     return out
+
+
+def legal_head(name: str | None) -> str | None:
+    """The legal entity a site or unit is appended to ("BASF Corporation Orrville"
+    -> "BASF Corporation"), or None."""
+    q = search_name(name)
+    m = _LEGAL_HEAD.match(q)
+    if not m or _only_legal_suffixes(q[m.end():]):
+        return None
+    head = m.group("head")
+    return head if _significant_tokens(head) - _GENERIC_MATCH_TOKENS else None
+
+
+# Words that name a site, not a business line: "Macy's Logistics" is not here
+# because a division may be a different company with its own industry.
+_SITE_WORDS: frozenset[str] = frozenset(
+    "store stores plant plants facility facilities warehouse office offices site sites "
+    "location locations branch terminal distribution center centre ctr dc unit department "
+    "dept building bldg floor suite mall airport downtown north south east west northeast "
+    "northwest southeast southwest central region regional area county city corporate "
+    "headquarters hq hdq retail manufacturing mfg assembly production call operations "
+    "operation no number street st avenue ave road rd blvd boulevard drive dr pkwy parkway "
+    "hwy highway lane ln way and the at of in".split()
+) | _LEGAL_SUFFIXES
+
+
+@cache
+def _place_names() -> frozenset[str]:
+    """Lowercase US city, county and state names and state codes."""
+    from warn_v2.geo import city_centroids, county_centroids
+    from warn_v2.states import STATE_NAMES
+
+    keys = [*city_centroids._load(), *county_centroids._load()]
+    names = {canonical_name(k.split("|", 1)[1]) for k in keys}
+    return frozenset(
+        names
+        | {k.split("|", 1)[0].lower() for k in keys}
+        | {n.lower() for n in STATE_NAMES.values()}
+    )
+
+
+def is_site_tail(tokens: list[str]) -> bool:
+    """True when ``tokens`` (from ``cleaned_key``) only say where or what kind of
+    site: "12 cypress", "corporate office", "wichita falls store"."""
+    i = 0
+    while i < len(tokens):
+        if tokens[i] in _SITE_WORDS or tokens[i].isdigit():
+            i += 1
+            continue
+        for n in range(min(4, len(tokens) - i), 0, -1):
+            if " ".join(tokens[i : i + n]) in _place_names():
+                i += n
+                break
+        else:
+            return False
+    return True
 
 
 def _strip_tail(pattern: re.Pattern[str], s: str) -> str:

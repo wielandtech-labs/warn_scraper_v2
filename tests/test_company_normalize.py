@@ -6,7 +6,9 @@ from warn_v2.companies.normalize import (
     canonical_name,
     cleaned_key,
     dba_name,
+    is_site_tail,
     is_unsearchable,
+    legal_head,
     match_is_consistent,
     search_name,
     website_domain,
@@ -494,11 +496,10 @@ def test_alt_queries_leave_real_names_alone():
     for name in [
         "Ritz-Carlton", "The Ritz-Carlton Key Biscayne, Miami", "Coca-Cola Bottling",
         "Kerr-McGee Chemical LLC", "Save-A-Lot", "Mercedes-Benz USA", "Jo-Ann Stores",
-        "Harley-Davidson Motor Co", "Hewlett-Packard Co", "Motel 6", "Pier 1 Imports",
+        "Hewlett-Packard Co", "Motel 6", "Pier 1 Imports",
         "Toys R Us", "E*Trade", "Acme Inc",
         # Only more suffixes after the first one: nothing new to search.
-        "ColoWyo Coal Company LP", "Grandpa's Bus Co., Inc.",
-        "Proterra Operating Company, Inc.",
+        "ColoWyo Coal Company LP",
         # A hyphenated word, not a site.
         "GE Healthcare Bio-Sciences Corp.",
         None, "",
@@ -613,3 +614,51 @@ def test_search_name_folds_accents_and_inverted_the():
     assert search_name("Acme\u2122 Widgets") == "Acme\u2122 Widgets"  # not "AcmeTM"
     assert cleaned_key("Bon App&eacute;tit") == cleaned_key("Bon Appetit")
     assert search_name("Cheesecake Factory Express, The") == "Cheesecake Factory Express"
+
+
+def test_search_name_cuts_blank_runs_and_excel_returns():
+    assert search_name("Arch Coal, Inc." + " " * 40 + "ICG Hazard, LLC") == "Arch Coal, Inc."
+    assert search_name("Cinemark 14 Wichita_x000D_\nFalls") == "Cinemark 14 Wichita Falls"
+    assert search_name("Acme  Widget Works") == "Acme Widget Works"
+
+
+def test_search_name_strips_minnesota_year_city_sector():
+    assert search_name("Teleflex 2025 Maple Grove Manufacturing") == "Teleflex"
+    assert search_name("Equiniti Trust Co 2025 Mendota Heights Admin & Support Services") == (
+        "Equiniti Trust Co"
+    )
+    assert search_name("BLST Operating Company, LLC - 2023 Eden Prairie Information") == (
+        "BLST Operating Company, LLC"
+    )
+    assert search_name("Vision 2020 Partners") == "Vision 2020 Partners"
+
+
+def test_search_name_keeps_the_entity_a_unit_belongs_to():
+    assert search_name("Regulus Group LLC's Tampa Facility") == "Regulus Group LLC"
+    assert search_name("EATON CORPORATION'S SANTA ANA FACILITY") == "EATON CORPORATION"
+    assert search_name("Macy's Home Store") == "Macy's Home Store"
+
+
+def test_search_name_strips_address_with_zero_zip():
+    assert search_name("Comcast 5401 Staples Mill Road Henrico, VA 0") == "Comcast"
+
+
+def test_alt_queries_drop_trailing_company():
+    assert alt_queries("KV PHARMACEUTICAL COMPANY") == ["KV PHARMACEUTICAL"]
+    assert alt_queries("Swiss Tool Co., Inc.") == ["Swiss Tool"]
+    assert alt_queries("Grandpa's Bus Co., Inc.") == ["Grandpa's Bus"]
+    assert alt_queries("Eastman Kodak Company Office 12") == ["Eastman Kodak Company"]
+    assert alt_queries("Kodak Company") == []  # one word is too little to search on
+
+
+def test_legal_head():
+    assert legal_head("RUSSELL CORP.-WETUMPKA") == "RUSSELL CORP."
+    assert legal_head("Acme Widgets, Inc.") is None
+    assert legal_head("National Company of Ohio") is None  # nothing distinctive before it
+
+
+def test_is_site_tail():
+    assert is_site_tail("12 cypress".split())
+    assert is_site_tail("wichita falls distribution center".split())
+    assert not is_site_tail("commercial airplane group".split())
+    assert not is_site_tail("knit products".split())

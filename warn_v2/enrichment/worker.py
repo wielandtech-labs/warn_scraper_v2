@@ -10,6 +10,7 @@ from __future__ import annotations
 import csv
 import json
 import logging
+import re
 import signal
 import threading
 import time
@@ -27,7 +28,9 @@ from warn_v2.companies.normalize import (
     alt_queries,
     cleaned_key,
     differs_only_in_spacing,
+    is_site_tail,
     is_unsearchable,
+    legal_head,
     match_is_consistent,
     search_name,
 )
@@ -257,9 +260,16 @@ def _spaceless(cleaned: str) -> str:
     return "~" + cleaned.replace(" ", "")
 
 
+# WARN covers US worksites, but the provider used to accept foreign namesakes:
+# "Sprint" is stored as a 12-person firm in Mumbai. Never spread those.
+_US_ADDRESS = re.compile(r"\b(?:United States|Puerto Rico)\s*$", re.IGNORECASE)
+
+
 def _add_donor(donors: dict, donor: Company) -> None:
     """Register a provider-enriched company as a propagation donor, under its
     cleaned name and under the same name without spaces."""
+    if donor.hq_address and not _US_ADDRESS.search(donor.hq_address):
+        return
     cleaned = cleaned_key(donor.name)
     if not cleaned or is_unsearchable(cleaned) or cleaned in _NOT_SIBLINGS:
         return
@@ -302,10 +312,35 @@ def _spelling_fixes() -> dict[str, str]:
         return {r["filed_as"]: r["known_as"] for r in csv.DictReader(f)}
 
 
-def _find_donor(donors: dict, name: str) -> Company | None:
-    """The enriched company ``name`` is another spelling of, if unambiguous.
+@cache
+def _site_brands() -> frozenset[str]:
+    """Cleaned names of companies whose sites file under "<name> <place>".
 
-    Tries the exact cleaned name, then ignoring spaces, then the reviewed list.
+    A reviewed list, because a shared first word proves little: "United Regional
+    Medical" is not United. Left out on purpose: franchises and licensees
+    (McDonald's, YMCA, Blue Cross), generic words, and names whose enriched
+    record is a different company ("Adventist Health" is the Florida system,
+    the unmatched sites belong to the California one)."""
+    path = Path(__file__).parent / "_data" / "site_brands.txt"
+    return frozenset(path.read_text(encoding="utf-8").split("\n")) - {""}
+
+
+def _site_donor(donors: dict, cleaned: str) -> Company | None:
+    """The brand ``cleaned`` is a site of ("cinemark 12 cypress" -> Cinemark)."""
+    tokens = cleaned.split()
+    for n in range(len(tokens) - 1, 0, -1):
+        head = " ".join(tokens[:n])
+        if head in _site_brands() and is_site_tail(tokens[n:]):
+            donor = donors.get(head)
+            return None if donor is _DONOR_CONFLICT else donor
+    return None
+
+
+def _find_donor(donors: dict, name: str) -> Company | None:
+    """The enriched company ``name`` is another spelling or a site of, if unambiguous.
+
+    Tries the exact cleaned name, then ignoring spaces, then the reviewed
+    spellings, then the legal entity a site is appended to, then known brands.
     The first key that exists decides, so "Delta Air Lines" keeps its own donor
     even though "Delta Airlines" has another unique id.
     """
@@ -322,6 +357,8 @@ def _find_donor(donors: dict, name: str) -> Company | None:
             )
             return donor if same else None
     donor = donors.get(_spelling_fixes().get(cleaned, ""))
+    if donor is None:
+        donor = donors.get(cleaned_key(legal_head(name))) or _site_donor(donors, cleaned)
     return None if donor is _DONOR_CONFLICT else donor
 
 
