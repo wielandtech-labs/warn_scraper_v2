@@ -38,9 +38,9 @@ spec:
                 - --skip
                 - {{ .Values.scraper.skipStates | quote }}
                 {{- end }}
-                {{- if .Values.scraper.tolerateFailures }}
+                {{- with compact (list .Values.scraper.tolerateFailures .Values.scraper.offlineStates) }}
                 - --tolerate
-                - {{ .Values.scraper.tolerateFailures | quote }}
+                - {{ join "," . | quote }}
                 {{- end }}
               env:
                 {{- include "warn-v2.envSecrets" . | nindent 16 }}
