@@ -128,7 +128,7 @@ export function AlertSignup({
         className="mt-2 text-sm text-sky-700 underline dark:text-sky-400"
         onClick={() => setShowFilters((v) => !v)}
       >
-        {showFilters ? "Hide options" : "Narrow by state, industry, size or employer"}
+        {showFilters ? "Hide options" : `Narrow by ${state ? "" : "state, "}industry, size or employer`}
       </button>
       {showFilters && (
         <div className="mt-3">

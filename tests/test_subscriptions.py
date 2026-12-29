@@ -541,7 +541,7 @@ def test_unverified_share_is_labelled_or_dropped_when_implausible(db, sent, doub
 
     run_digest(db, EPOCH + 2 * DAY)
     text = {m["to"]: m["text"] for m in sent}
-    assert "5.0% of county jobs (county not confirmed)" in text["impact@example.com"]
+    assert "5.0% of county jobs, county not confirmed" in text["impact@example.com"]
     assert "30.0% of county jobs)" in text["impact@example.com"]
     assert "Co wild" not in text["impact@example.com"]
     # An ordinary alert still lists the notice, just without the figure.

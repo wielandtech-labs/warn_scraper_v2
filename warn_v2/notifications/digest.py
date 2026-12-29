@@ -108,7 +108,7 @@ def _county_shares(
         if verified[n.notice_id]:
             labels[n.notice_id] = f"{pct:.1f}% of county jobs"
         elif pct <= MAX_SHARE_PCT:
-            labels[n.notice_id] = f"{pct:.1f}% of county jobs (county not confirmed)"
+            labels[n.notice_id] = f"{pct:.1f}% of county jobs, county not confirmed"
     return labels
 
 
