@@ -152,6 +152,17 @@ def test_run_writes_json_and_archives_the_current_reports(db, tmp_path):
         "archive", "forecasts.json", "industries.json", "outlook.json", "payloads.json",
     ]
     assert len(list(tmp_path.glob("archive/*/*.md"))) == 72
+
+
+def test_run_archives_the_figures_it_replaces(db, tmp_path):
+    old = '{"as_of": "2026-01-05"}'
+    for name in ("payloads.json", "forecasts.json", "outlook.json"):
+        (tmp_path / name).write_text(old, encoding="utf-8")
+    result = _run(tmp_path)
+    assert result.exit_code == 0, result.output
+    for name in ("payloads.json", "forecasts.json", "outlook.json"):
+        assert (tmp_path / "archive/2026-01-05" / name).read_text(encoding="utf-8") == old
+        assert (tmp_path / name).read_text(encoding="utf-8") != old
     # 51 states + national + 20 sectors.
     assert "payloads=72" in result.output
 

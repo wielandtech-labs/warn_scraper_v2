@@ -2,7 +2,8 @@
 
 A new set of reports overwrites the last one in warn_v2/reports/published/, so
 the weekly sentiment-report CronJob first copies the current set to
-<reports volume>/archive/<date>/. Editions from before the archive existed ship
+<reports volume>/archive/<date>/, along with the last run's JSON figures, which
+that run is about to replace. Editions from before the archive existed ship
 in the image under backfill/<date>/ (restored from git history).
 
 Forecasts are read back from the reports' own Outlook tables rather than from
@@ -10,6 +11,7 @@ forecasts.json, so what gets scored is exactly what readers were shown.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 from calendar import monthrange
@@ -20,6 +22,8 @@ from pathlib import Path
 PUBLISHED_DIR = Path(__file__).resolve().parent / "published"
 BACKFILL_DIR = Path(__file__).resolve().parent / "backfill"
 ARCHIVE_SUBDIR = "archive"
+# industries.json is left out: payloads.json holds the same scores.
+FIGURE_FILES = ("payloads.json", "forecasts.json", "outlook.json")
 
 # States post notices late, so a month's count keeps rising after it ends.
 # Before this many days have passed, a comparison is only preliminary.
@@ -54,6 +58,35 @@ def generated_on(markdown: str) -> date | None:
         return None
 
 
+def _keep(reports_dir: Path, day: date, name: str, content: str) -> bool:
+    """Write one file into archive/<day>/; False if it is already there."""
+    dest = reports_dir / ARCHIVE_SUBDIR / day.isoformat() / name
+    if dest.is_file() and dest.read_text(encoding="utf-8") == content:
+        return False
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".tmp")
+    tmp.write_text(content, encoding="utf-8")
+    os.replace(tmp, dest)
+    return True
+
+
+def archive_figures(reports_dir: Path) -> int:
+    """Copy the last run's JSON files into the archive, each under its own
+    as_of date; returns how many were written. An unreadable file is skipped."""
+    written = 0
+    for name in FIGURE_FILES:
+        path = reports_dir / name
+        if not path.is_file():
+            continue
+        content = path.read_text(encoding="utf-8")
+        try:
+            day = date.fromisoformat(json.loads(content)["as_of"])
+        except (ValueError, KeyError, TypeError):
+            continue
+        written += _keep(reports_dir, day, name, content)
+    return written
+
+
 def archive_published(reports_dir: Path, published_dir: Path = PUBLISHED_DIR) -> int:
     """Copy the current reports into the archive; returns how many were
     written. Files already archived unchanged are skipped, so every weekly run
@@ -64,14 +97,7 @@ def archive_published(reports_dir: Path, published_dir: Path = PUBLISHED_DIR) ->
         day = generated_on(content)
         if day is None:
             continue
-        dest = reports_dir / ARCHIVE_SUBDIR / day.isoformat() / path.name
-        if dest.is_file() and dest.read_text(encoding="utf-8") == content:
-            continue
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        tmp = dest.with_name(dest.name + ".tmp")
-        tmp.write_text(content, encoding="utf-8")
-        os.replace(tmp, dest)
-        written += 1
+        written += _keep(reports_dir, day, path.name, content)
     return written
 
 

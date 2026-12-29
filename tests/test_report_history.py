@@ -11,6 +11,7 @@ from warn_v2.db.models import Notice
 from warn_v2.reports.history import (
     BACKFILL_DIR,
     PUBLISHED_DIR,
+    archive_figures,
     archive_published,
     generated_on,
     month_status,
@@ -82,6 +83,17 @@ def test_archive_keeps_replaced_reports_and_is_idempotent(tmp_path):
     assert archive_published(volume, published) == 1
     assert "2026-02-02" in (volume / "archive/2026-02-02/US.md").read_text(encoding="utf-8")
     assert "2026-02-09" in (volume / "archive/2026-02-09/US.md").read_text(encoding="utf-8")
+
+
+def test_figures_are_kept_under_their_own_date(tmp_path):
+    """forecasts.json keeps an older date when its last build failed."""
+    (tmp_path / "payloads.json").write_text('{"as_of": "2026-02-09"}', encoding="utf-8")
+    (tmp_path / "forecasts.json").write_text('{"as_of": "2026-02-02"}', encoding="utf-8")
+    (tmp_path / "outlook.json").write_text("{truncated", encoding="utf-8")
+    assert archive_figures(tmp_path) == 2
+    assert archive_figures(tmp_path) == 0
+    kept = sorted(str(p.relative_to(tmp_path)) for p in tmp_path.glob("archive/*/*"))
+    assert kept == ["archive/2026-02-02/forecasts.json", "archive/2026-02-09/payloads.json"]
 
 
 def test_editions_listed_newest_first_and_served_by_date(client, tmp_path):
