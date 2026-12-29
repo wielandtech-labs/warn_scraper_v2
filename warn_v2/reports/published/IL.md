@@ -17,7 +17,7 @@ Illinois job losses fell sharply in the current 90 days, to 1,956 workers from 6
 
 ## Analysis
 
-The quarter looks calmer than both comparison points, yet the trailing 12 months remain well above the preceding 12. That gap reflects a very heavy prior window rather than a quiet current one.
+The quarter looks calmer than both comparison points, yet the trailing 12 months remain well above the preceding 12.
 
 Manufacturing shows the sharpest swing: 159 workers in the current window against 3,105 in the prior window. Administrative, Support & Waste Management and Retail Trade moved the other way, rising to 702 and 154 workers.
 
@@ -25,7 +25,7 @@ What to watch:
 
 - Whether late filings lift the current-window total.
 - Whether Lake County's single large notice is followed by others.
-- How 2026-12, a partial month so far, compares with the model band once it closes.
+- How 2026-12, which has no recorded notices yet, compares with the model band once it closes.
 
 ## Where layoffs are shifting — by county
 
