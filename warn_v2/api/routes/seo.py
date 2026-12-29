@@ -44,7 +44,12 @@ _HTTP_DATE = "%a, %d %b %Y %H:%M:%S GMT"
 
 @router.get("/robots.txt", response_class=PlainTextResponse)
 def robots_txt() -> str:
-    return f"User-agent: *\nAllow: /\nSitemap: {site_base_url()}/sitemap.xml\n"
+    return (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /api/\n"
+        f"Sitemap: {site_base_url()}/sitemap.xml\n"
+    )
 
 
 def _xml(root: Element) -> Response:
