@@ -7,7 +7,7 @@ from decimal import Decimal
 import pytest
 
 from warn_v2.db.models import CountyEmployment, Location, Notice
-from warn_v2.geo import geocoder, zip_centroids
+from warn_v2.geo import city_centroids, geocoder, zip_centroids
 from warn_v2.social import format
 from warn_v2.social.county_share import postable_share
 
@@ -19,7 +19,11 @@ JOBS = 69_000
 @pytest.fixture(autouse=True)
 def census(monkeypatch: pytest.MonkeyPatch) -> dict:
     """Stands in for the Census geocoder: answers by point or street address,
-    else Rock Island."""
+    else Rock Island. Seeds the place tables too: other tests leave them empty,
+    which failed three of these on main after #575."""
+    monkeypatch.setattr(city_centroids, "_cache", {"IL|hillsdale": (41.61, -90.17)})
+    monkeypatch.setattr(
+        zip_centroids, "_cache", {"61257": (41.59, -90.18), "60601": (41.89, -87.62)})
     answers: dict = {}
     monkeypatch.setattr(
         geocoder, "county_from_coords",
