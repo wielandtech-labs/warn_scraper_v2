@@ -54,7 +54,7 @@ def test_route_headers_win():
 def test_api_and_feeds_are_noindexed_but_pages_are_not():
     for path in ("/api/notices", "/feed.rss", "/states/VA/feed.rss"):
         assert _client().get(path).headers["x-robots-tag"] == "noindex", path
-    for path in ("/", "/notices/abc", "/api-docs", "/sitemap.xml"):
+    for path in ("/", "/notices/abc", "/api-docs", "/sitemap.xml", "/api/notices/abc/pdf"):
         assert "x-robots-tag" not in _client().get(path).headers, path
 
 

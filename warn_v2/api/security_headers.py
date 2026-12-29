@@ -11,10 +11,10 @@ the rest therefore live here, where the path is known:
   and notice PDFs, which send ``PDF_CSP`` (routes/notices.py).
   Enforced since a Report-Only soak found no violations (w_homelab#1648).
 
-- ``X-Robots-Tag: noindex`` on the API (notice PDFs too: a search result should
-  land on the notice page) and RSS feeds. Crawlers fetch them
-  (the SPA needs the API to render), and with no canonical tag each one counts
-  as an indexable duplicate. Not a robots.txt rule: that would block rendering.
+- ``X-Robots-Tag: noindex`` on the API and RSS feeds. Crawlers fetch them (the
+  SPA needs the API to render), and with no canonical tag each one counts as an
+  indexable duplicate. Not a robots.txt rule: that would block rendering.
+  Notice PDFs stay indexable: they are documents, and Google recrawls them.
 
 ``setdefault`` throughout, so a route that sets one of these keeps its value.
 """
@@ -102,7 +102,10 @@ class SecurityHeadersMiddleware:
             return
 
         policy = _policy_for(scope["path"])
-        noindex = scope["path"].startswith("/api/") or scope["path"].endswith("/feed.rss")
+        path = scope["path"]
+        noindex = path.endswith("/feed.rss") or (
+            path.startswith("/api/") and not path.endswith("/pdf")
+        )
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":
