@@ -180,6 +180,7 @@ def test_robots_txt(api_client):
     assert resp.status_code == 200
     assert "Sitemap:" in resp.text
     assert "/sitemap.xml" in resp.text
+    assert "Disallow: /api/" in resp.text
 
 
 def test_sitemap_lists_all_states_and_content(api_client):
