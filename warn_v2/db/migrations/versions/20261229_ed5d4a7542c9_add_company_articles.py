@@ -33,6 +33,9 @@ def upgrade() -> None:
     sa.Column('published_on', sa.Date(), nullable=False),
     sa.Column('found_at', sa.DateTime(timezone=True), server_default=sa.text('now()'),
               nullable=False),
+    sa.Column('hidden_at', sa.DateTime(timezone=True), nullable=True),
+    sa.Column('hidden_by', sa.BigInteger(), nullable=True),
+    sa.ForeignKeyConstraint(['hidden_by'], ['users.id'], ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['company_id'], ['companies.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),
     sa.UniqueConstraint('company_id', 'url', name='uq_company_articles_company_url')

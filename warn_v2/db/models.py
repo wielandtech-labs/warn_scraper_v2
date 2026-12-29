@@ -154,12 +154,18 @@ class CompanyArticle(Base):
     title: Mapped[str] = mapped_column(String(512), nullable=False)
     # One of warn_v2.news.relevance.TOPICS.
     topic: Mapped[str] = mapped_column(String(16), nullable=False)
-    # 'company' (its own website) | 'news' (found through GDELT)
+    # 'company' (its own website) | 'news' (found through GDELT) | 'sec' (its 8-K)
     source: Mapped[str] = mapped_column(String(16), nullable=False)
     source_name: Mapped[str] = mapped_column(String(256), nullable=False)
     published_on: Mapped[date] = mapped_column(Date, nullable=False)
     found_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    # An admin hid a wrong match. Kept, so that the next search can't add it back.
+    hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    hidden_by: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("users.id", ondelete="SET NULL")
     )
 
     __table_args__ = (

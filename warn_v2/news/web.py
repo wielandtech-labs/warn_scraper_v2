@@ -4,12 +4,13 @@ from __future__ import annotations
 import re
 import time
 from datetime import UTC, date, datetime
+from typing import Any
 from urllib.parse import urljoin, urlsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
 from bs4 import BeautifulSoup
-from dateutil import parser as dateparser
+from dateutil import parser as dateparser  # type: ignore[import-untyped]
 
 from warn_v2.api.logo_fetch import _host_is_public
 
@@ -118,11 +119,12 @@ def page_text(html: str) -> str:
 def published_date(html: str) -> date | None:
     """When an article says it was published: meta tags, JSON-LD, then <time>."""
     soup = BeautifulSoup(html, "lxml")
-    for attrs in (
+    metas: tuple[dict[str, Any], ...] = (
         {"property": "article:published_time"},
         {"itemprop": "datePublished"},
         {"name": re.compile(r"^(date|pubdate|publish-?date|dc\.date(\.issued)?)$", re.I)},
-    ):
+    )
+    for attrs in metas:
         tag = soup.find("meta", attrs=attrs)
         found = parse_date(str(tag.get("content") or "")) if tag else None
         if found:

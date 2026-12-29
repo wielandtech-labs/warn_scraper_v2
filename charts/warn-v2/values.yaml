@@ -246,7 +246,7 @@ bls:
     limits:   { cpu: 500m, memory: 512Mi }
 
 # News that may explain recent notices (warn-v2 fetch-news): each company's own
-# newsroom plus GDELT's news index. Shown on the notice pages. No API key.
+# newsroom and SEC filings plus GDELT's news index. Shown on the notice pages. No API key.
 news:
   enabled: false          # flip on in HelmRelease
   schedule: "40 10 * * *" # daily 10:40, after the scrape and the morning jobs

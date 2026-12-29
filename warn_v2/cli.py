@@ -1533,7 +1533,7 @@ def fetch_news_cmd(
     """Find news that may explain recent notices: layoffs, closures,
     relocations, new facilities, restructuring, mergers, bankruptcies.
 
-    Reads each company's own newsroom and searches GDELT's news index, and
+    Reads each company's own newsroom and SEC filings, searches GDELT's news index, and
     stores headlines and links for the notice pages. Fails only when GDELT
     answered no search at all: it throttles often, and a company it skipped
     is searched again on the next run.

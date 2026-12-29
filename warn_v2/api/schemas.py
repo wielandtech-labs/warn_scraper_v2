@@ -202,10 +202,11 @@ class ArticleOut(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+    id: int
     url: str
     title: str
     topic: str
-    source: str  # 'company' | 'news'
+    source: str  # 'company' | 'news' | 'sec'
     source_name: str
     published_on: date
 

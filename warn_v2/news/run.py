@@ -20,6 +20,7 @@ from warn_v2.news.relevance import (
     search_names,
     title_is_enough,
 )
+from warn_v2.news.sec import Sec, SecUnavailable
 from warn_v2.news.web import Web, page_text
 
 logger = logging.getLogger(__name__)
@@ -67,14 +68,22 @@ def pending(
 
 def find_for_company(
     company: Company, website: str | None, places: set[str], start: date, end: date,
-    *, web: Web, gdelt: Gdelt,
-) -> tuple[list[tuple[str, Article]], bool]:
-    """([(topic, article)], whether GDELT answered)."""
+    *, web: Web, gdelt: Gdelt, sec: Sec,
+) -> tuple[list[tuple[str, Article]], bool, bool]:
+    """([(topic, article)], whether GDELT answered, whether SEC did)."""
     names = search_names(company.name, company.parent_company_name)
     if not names:
-        return [], True
+        return [], True, True
     found = site.find_articles(web, website, names, start, end)
-    answered = True
+    answered = sec_answered = True
+    try:
+        found += sec.find_filings(
+            web, company.name, [company.parent_company_name, company.global_ultimate_name],
+            website, start, end,
+        )
+    except SecUnavailable as exc:
+        logger.warning("sec unavailable for company_id=%d: %s", company.id, exc)
+        sec_answered = False
     try:
         news = gdelt.search(names, start, end)
     except Throttled as exc:
@@ -99,8 +108,8 @@ def find_for_company(
     return [
         (topic, a) for a in found
         if a.url.startswith(("https://", "http://")) and len(a.url) <= MAX_URL
-        and (topic := classify(a.title))
-    ], answered
+        and (topic := a.topic or classify(a.title))
+    ], answered, sec_answered
 
 
 def fetch_news(
@@ -113,11 +122,12 @@ def fetch_news(
     dry_run: bool = False,
     web: Web | None = None,
     gdelt: Gdelt | None = None,
+    sec: Sec | None = None,
     today: date | None = None,
     echo: Callable[[str], None] = logger.info,
 ) -> Stats:
     """Search for each due company, committing after each one."""
-    web, gdelt = web or Web(), gdelt or Gdelt()
+    web, gdelt, sec = web or Web(), gdelt or Gdelt(), sec or Sec()
     today = today or datetime.now(UTC).date()
     since = today - timedelta(days=since_days)
     stats = Stats()
@@ -152,25 +162,26 @@ def fetch_news(
         start = min(n.notice_date for n in notices if n.notice_date) - BEFORE
         session.commit()  # don't sit in a transaction while waiting on the network
         try:
-            found, answered = find_for_company(
-                company, website, places_of(notices), start, today, web=web, gdelt=gdelt
+            found, answered, sec_answered = find_for_company(
+                company, website, places_of(notices), start, today,
+                web=web, gdelt=gdelt, sec=sec,
             )
         except Exception:
             # One odd page must not cost everyone else their search, nor keep
             # this company at the head of the queue: it gets stamped below.
             logger.exception("news search failed for company_id=%d", company.id)
             stats.failed += 1
-            found, answered = [], True
+            found, answered, sec_answered = [], True, True
         for topic, a in found:
             echo(f"{company.name} | {topic} | {a.published_on} | {a.source_name} | {a.title}")
             stats.found.append((company.name, topic, a))
         stats.companies_with_news += bool(found)
         if not dry_run:
             stats.articles += _store(session, company, found)
-            if answered:
+            if answered and sec_answered:
                 company.news_checked_at = datetime.now(UTC)
             session.commit()
-        if answered:
+        if answered:  # an SEC outage only means this company is searched again
             stats.checked += 1
             in_a_row = 0
         else:

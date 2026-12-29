@@ -1,8 +1,10 @@
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { api } from "../api/client";
-import type { NoticeOut } from "../api/types";
+import type { ArticleOut, NoticeOut } from "../api/types";
+import { useAuth } from "../hooks/useAuth";
 import { fmtDate } from "../lib/format";
 
 const TOPIC_LABEL: Record<string, string> = {
@@ -30,6 +32,7 @@ export function NoticeNews({ notice }: { notice: NoticeOut }) {
     queryFn: () => api.getNoticeNews(notice.notice_id),
   });
   const articles = news.data ?? [];
+  const isAdmin = useAuth().data?.role === "admin";
 
   return (
     <section className="card">
@@ -48,28 +51,12 @@ export function NoticeNews({ notice }: { notice: NoticeOut }) {
         <>
           <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
             {articles.map((a) => (
-              <li key={a.url} className="py-3 first:pt-0">
-                <a
-                  className="font-medium text-slate-900 hover:underline dark:text-slate-100"
-                  href={a.url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {a.title}
-                </a>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  {[
-                    TOPIC_LABEL[a.topic] ?? a.topic,
-                    a.source === "company" ? `${a.source_name} (company website)` : a.source_name,
-                    fmtDate(a.published_on),
-                  ].join(" · ")}
-                </p>
-              </li>
+              <Story key={a.id} article={a} isAdmin={isAdmin} />
             ))}
           </ul>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Matched automatically by name and date, so a story may concern another site.
-            News index:{" "}
+            Company websites, SEC filings and the{" "}
             <a
               className="underline"
               href="https://www.gdeltproject.org/"
@@ -77,8 +64,8 @@ export function NoticeNews({ notice }: { notice: NoticeOut }) {
               rel="noreferrer"
             >
               GDELT Project
-            </a>
-            .{" "}
+            </a>{" "}
+            news index.{" "}
             <Link to="/methodology" hash="news" className="underline">
               How we find these
             </Link>
@@ -92,5 +79,52 @@ export function NoticeNews({ notice }: { notice: NoticeOut }) {
         )
       )}
     </section>
+  );
+}
+
+function Story({ article: a, isAdmin }: { article: ArticleOut; isAdmin: boolean }) {
+  // Stays in the list until the page is reloaded, so a slip can be undone.
+  const [hidden, setHidden] = useState(false);
+  const hide = useMutation({
+    mutationFn: (next: boolean) => api.adminSetArticleHidden(a.id, next),
+    onSuccess: (saved) => setHidden(saved.hidden),
+  });
+
+  return (
+    <li className="flex items-start justify-between gap-3 py-3 first:pt-0">
+      <div className={hidden ? "min-w-0 opacity-50" : "min-w-0"}>
+        <a
+          className="font-medium text-slate-900 hover:underline dark:text-slate-100"
+          href={a.url}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {a.title}
+        </a>
+        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+          {[
+            TOPIC_LABEL[a.topic] ?? a.topic,
+            a.source === "company" ? `${a.source_name} (company website)` : a.source_name,
+            fmtDate(a.published_on),
+          ].join(" · ")}
+        </p>
+        {hide.isError && (
+          <p className="mt-0.5 text-xs text-red-600 dark:text-red-400">
+            Could not save. Try again.
+          </p>
+        )}
+      </div>
+      {isAdmin && (
+        <button
+          type="button"
+          className="shrink-0 text-xs font-medium text-sky-700 hover:underline disabled:opacity-50 dark:text-sky-400"
+          disabled={hide.isPending}
+          aria-label={`${hidden ? "Undo hiding" : "Hide"}: ${a.title}`}
+          onClick={() => hide.mutate(!hidden)}
+        >
+          {hidden ? "Undo" : "Hide"}
+        </button>
+      )}
+    </li>
   );
 }

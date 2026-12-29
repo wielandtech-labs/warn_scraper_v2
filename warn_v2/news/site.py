@@ -156,7 +156,7 @@ def _feed_items(body: str) -> list[tuple[str, str, date | None]]:
 
 
 def _page_links(html: str, base: str) -> list[tuple[str, str, date | None]]:
-    out = []
+    out: list[tuple[str, str, date | None]] = []
     for a in BeautifulSoup(html, "lxml").find_all("a", href=True):
         # A card's link wraps date, headline and teaser: take its heading.
         heading = a.find(re.compile(r"^h[1-6]$"))

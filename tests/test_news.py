@@ -9,7 +9,7 @@ from click.testing import CliRunner
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from warn_v2.db.models import Company, CompanyArticle, Location, Notice
+from warn_v2.db.models import Company, CompanyArticle, Location, Notice, User
 from warn_v2.news import web as web_module
 from warn_v2.news.gdelt import Article, Gdelt, Throttled, clean_title
 from warn_v2.news.notice import articles_for_notice
@@ -21,6 +21,7 @@ from warn_v2.news.relevance import (
     title_is_enough,
 )
 from warn_v2.news.run import fetch_news, pending
+from warn_v2.news.sec import Sec, SecUnavailable
 from warn_v2.news.site import belongs_to, find_articles
 from warn_v2.news.web import Web, parse_date, published_date
 
@@ -218,7 +219,96 @@ def test_clean_title():
         "Weil, Gotshal & Manges (NY): what next?")
 
 
+# --- SEC ---------------------------------------------------------------------
+
+
+def _sec(filings: list[tuple[str, str, str]], status: int = 200) -> Sec:
+    """A Sec whose every filer has these (form, date, items)."""
+    tickers = {str(i): {"cik_str": cik, "title": t} for i, (cik, t) in enumerate([
+        (1, "STRYKER CORP"), (2, "Victoria's Secret & Co."), (3, "Acme Corp"), (4, "ACME INC"),
+        (5, "Archer Aviation Inc."), (6, "Target Corp"),
+    ])}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("company_tickers.json"):
+            return httpx.Response(status, json=tickers)
+        return httpx.Response(status, json={"filings": {"recent": {
+            "form": [f[0] for f in filings], "filingDate": [f[1] for f in filings],
+            "items": [f[2] for f in filings],
+            "accessionNumber": [f"0001-26-{i}" for i in range(len(filings))],
+            "primaryDocument": ["d8k.htm"] * len(filings),
+        }}})
+
+    return Sec(httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda s: None)
+
+
+EXIT_COSTS = [("8-K", "2026-11-09", "2.05,9.01")]
+
+
+def test_sec_picks_items_and_dates():
+    sec = _sec([
+        ("8-K", "2026-11-09", "2.05,9.01"),
+        ("8-K", "2026-11-08", "2.02,9.01"),  # results
+        ("8-K", "2026-10-01", "1.03,2.05"),
+        ("8-K", "2020-10-01", "2.05"),
+        ("10-Q", "2026-10-01", ""),
+    ])
+    found = sec.find_filings(_web({}), "Archer Aviation Inc.", [None], None, START, TODAY)
+    assert [(a.topic, a.published_on, a.source) for a in found] == [
+        ("restructuring", date(2026, 11, 9), "sec"), ("bankruptcy", date(2026, 10, 1), "sec")]
+    assert found[0].url == "https://www.sec.gov/Archives/edgar/data/5/0001260/d8k.htm"
+    assert found[0].title == "Archer Aviation Inc.: costs of closing sites or cutting jobs"
+
+
+@pytest.mark.parametrize(("name", "parent", "website", "hits"), [
+    ("Stryker Employment Company", "Stryker Corporation", None, 1),  # same brand
+    ("Stryker", None, "http://www.stryker.com", 1),
+    ("Target Inc", None, None, 0),  # one word: may be a namesake
+    ("Acme Inc", "Acme Inc", None, 0),  # two filers of that name
+    ("Private Tools LLC", None, None, 0),
+])
+def test_sec_matches_filers_by_exact_name(name, parent, website, hits):
+    found = _sec(EXIT_COSTS).find_filings(_web({}), name, [parent], website, START, TODAY)
+    assert len(found) == hits
+
+
+@pytest.mark.parametrize(("text", "hits"), [
+    ("We will close the AdoreMe offices.", 1), ("We will close other offices.", 0)])
+def test_sec_parent_filing_must_name_the_subsidiary(public_hosts, text, hits):
+    web = _web({"https://www.sec.gov/Archives/edgar/data/2/0001260/d8k.htm": text})
+    found = _sec(EXIT_COSTS).find_filings(
+        web, "AdoreMe, LLC", ["Victoria's Secret & Co."], None, START, TODAY)
+    assert len(found) == hits
+
+
+def test_sec_outage_keeps_the_company_due(db, public_hosts):
+    with pytest.raises(SecUnavailable):
+        _sec([], status=503).filer("stryker")
+    company, _ = _company(db, "Archer Aviation")
+    gdelt = FakeGdelt([_news("https://n.test/3", "Archer Aviation closing")])
+    stats = fetch_news(db, limit=5, web=_web({}), gdelt=gdelt, today=TODAY,
+                       sec=_sec([], status=503))
+    assert (stats.checked, stats.articles) == (1, 1)
+    assert company.news_checked_at is None
+    fetch_news(db, limit=5, web=_web({}), gdelt=gdelt, today=TODAY, sec=_sec(EXIT_COSTS))
+    assert company.news_checked_at is not None
+    assert db.scalar(select(CompanyArticle.topic).where(CompanyArticle.source == "sec")) == (
+        "restructuring")
+
+
 # --- the run -----------------------------------------------------------------
+
+
+@pytest.fixture(autouse=True)
+def no_sec(monkeypatch, request):
+    """Runs find no filings unless a test passes its own Sec."""
+    from warn_v2.news import run
+
+    class NoFilings:
+        def find_filings(self, *args):
+            return []
+
+    monkeypatch.setattr(run, "Sec", NoFilings)
 
 
 class FakeGdelt:
@@ -364,11 +454,63 @@ def test_api(db):
     try:
         client = TestClient(app)
         assert client.get("/api/notices/n1/news").json() == [{
-            "url": "https://n.test/1", "title": "Genera Energy closing", "topic": "closure",
-            "source": "news", "source_name": "n.test",
+            "id": 1, "url": "https://n.test/1", "title": "Genera Energy closing",
+            "topic": "closure", "source": "news", "source_name": "n.test",
             "published_on": notice.notice_date.isoformat(),
         }]
         assert client.get("/api/notices/bare/news").json() == []
         assert client.get("/api/notices/nope/news").status_code == 404
     finally:
         app.dependency_overrides.clear()
+
+
+def test_hiding_a_story(db):
+    from warn_v2.api import app
+    from warn_v2.api.deps import get_db
+    from warn_v2.auth import hash_password
+
+    company, notice = _company(db)
+    _store(db, company, "https://n.test/1", "Genera Energy closing", notice.notice_date)
+    db.add_all([User(email=f"{r}@example.com", password_hash=hash_password("long password 1"),
+                     role=r) for r in ("free", "admin")])
+    db.commit()
+    app.dependency_overrides[get_db] = lambda: db
+    try:
+        client = TestClient(app, base_url="https://testserver")
+
+        def hide(hidden: bool, article: int = 1) -> int:
+            return client.put(f"/api/admin/articles/{article}/hidden",
+                              json={"hidden": hidden}).status_code
+
+        def log_in(role: str) -> None:
+            assert client.post("/api/auth/login", json={
+                "email": f"{role}@example.com", "password": "long password 1"}).is_success
+
+        def shown() -> list[str]:
+            return [a["url"] for a in client.get("/api/notices/n1/news").json()]
+
+        assert hide(True) == 401
+        log_in("free")
+        assert hide(True) == 403
+        assert shown() == ["https://n.test/1"]
+        log_in("admin")
+        assert hide(True) == 200
+        assert hide(True, article=99) == 404
+        # A copy of the same story found later stays hidden too.
+        _store(db, company, "https://m.test/1", "Genera Energy closing", notice.notice_date)
+        assert shown() == []
+        assert hide(False) == 200
+        assert len(shown()) == 1
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_two_sec_filings_with_one_title_both_show(db):
+    company, notice = _company(db)
+    for i, days in enumerate((1, 30)):
+        db.add(CompanyArticle(
+            company_id=company.id, url=f"https://www.sec.gov/{i}", title="Genera: costs",
+            topic="restructuring", source="sec", source_name="SEC filing 8-K",
+            published_on=notice.notice_date - timedelta(days=days)))
+    db.commit()
+    assert len(articles_for_notice(db, notice)) == 2

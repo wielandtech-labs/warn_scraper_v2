@@ -552,10 +552,11 @@ export interface CompanySummaryOut {
 
 /** A story that may explain a notice (GET /api/notices/{id}/news). */
 export interface ArticleOut {
+  id: number;
   url: string;
   title: string;
   topic: string;
-  source: "company" | "news";
+  source: "company" | "news" | "sec";
   source_name: string;
   published_on: string;
 }

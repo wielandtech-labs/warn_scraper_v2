@@ -40,8 +40,9 @@ class Article:
     url: str
     title: str
     source_name: str
-    source: str  # 'news' | 'company'
+    source: str  # 'news' | 'company' | 'sec'
     published_on: date
+    topic: str | None = None  # known from the source; else read from the title
 
 
 class Gdelt:
@@ -71,13 +72,13 @@ class Gdelt:
             self._sleep(max(0.0, self._last + SPACING_S - time.monotonic()))
             try:
                 resp = self._client.get(URL, params=params)
-            except httpx.HTTPError as exc:
-                resp, why = None, type(exc).__name__
-            else:
+                if resp.status_code == 200:
+                    return self._parse(resp)
                 why = f"HTTP {resp.status_code}"
-            self._last = time.monotonic()
-            if resp is not None and resp.status_code == 200:
-                return self._parse(resp)
+            except httpx.HTTPError as exc:
+                why = type(exc).__name__
+            finally:
+                self._last = time.monotonic()
             if backoff is None:
                 raise Throttled(why)
             self._sleep(backoff)

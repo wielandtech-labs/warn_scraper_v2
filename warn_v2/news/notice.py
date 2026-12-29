@@ -32,7 +32,10 @@ def places_of(notices: Iterable[Notice]) -> set[str]:
 
 def articles_for_notice(session: Session, notice: Notice, limit: int = 6) -> list[CompanyArticle]:
     """Stored articles dated near the notice: those whose headline names its
-    city or state first, then the closest in time."""
+    city or state first, then the closest in time.
+
+    Hiding a story hides every copy of its headline, also ones found later:
+    wire stories run on many sites."""
     anchor = notice.notice_date or notice.effective_date
     if notice.company is None or anchor is None:
         return []
@@ -45,13 +48,22 @@ def articles_for_notice(session: Session, notice: Notice, limit: int = 6) -> lis
             CompanyArticle.published_on.between(anchor - BEFORE, anchor + AFTER),
         )
     )
+    articles = list(rows)
+    hidden = {_key(a) for a in articles if a.hidden_at is not None}
     places = places_of([notice])
-    ranked = sorted(rows, key=lambda a: (
+    ranked = sorted(articles, key=lambda a: (
         not mentions_place(norm(a.title), places),
         abs((a.published_on - anchor).days),
         a.id,
     ))
     picked: dict[str, CompanyArticle] = {}
     for a in ranked:
-        picked.setdefault(norm(a.title), a)
+        if _key(a) not in hidden:
+            picked.setdefault(_key(a), a)
     return list(picked.values())[:limit]
+
+
+def _key(a: CompanyArticle) -> str:
+    """What makes two rows the same story. SEC titles are ours, so two
+    different filings can share one."""
+    return a.url if a.source == "sec" else norm(a.title)
