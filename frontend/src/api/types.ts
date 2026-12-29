@@ -427,6 +427,8 @@ export interface ForecastRecord {
   settled: number; // settled job-loss estimates, over all editions
   in_range: number; // how many of those fell inside their 80% range
   editions: { published_on: string; points: EstimateCheck[] }[]; // newest first
+  // Weekly forecasts recomputed from database backups; not in the tally. Newest first.
+  rebuilt: { as_of: string; points: EstimateCheck[] }[];
 }
 
 // ---------- Email alerts ----------

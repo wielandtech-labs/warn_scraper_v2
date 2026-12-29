@@ -6,6 +6,10 @@ the weekly sentiment-report CronJob first copies the current set to
 that run is about to replace. Editions from before the archive existed ship
 in the image under backfill/<date>/ (restored from git history).
 
+rebuilt/<date>/ holds the JSON figures of weekly runs that were overwritten
+before the archive existed, recomputed from database backups of those nights.
+No report was written from them, so they are never listed as editions.
+
 Forecasts are read back from the reports' own Outlook tables rather than from
 forecasts.json, so what gets scored is exactly what readers were shown.
 """
@@ -21,6 +25,7 @@ from pathlib import Path
 
 PUBLISHED_DIR = Path(__file__).resolve().parent / "published"
 BACKFILL_DIR = Path(__file__).resolve().parent / "backfill"
+REBUILT_DIR = Path(__file__).resolve().parent / "rebuilt"
 ARCHIVE_SUBDIR = "archive"
 # industries.json is left out: payloads.json holds the same scores.
 FIGURE_FILES = ("payloads.json", "forecasts.json", "outlook.json")
@@ -136,6 +141,17 @@ def parse_forecast(markdown: str) -> list[Estimate]:
     for month, *cells in _FORECAST_ROW_RE.findall(section):
         out.append(Estimate(month, *(int(c.replace(",", "")) for c in cells)))
     return out
+
+
+def rebuilt_forecasts(code: str, rebuilt_dir: Path = REBUILT_DIR) -> dict[date, list[Estimate]]:
+    """One jurisdiction's forecasts from the rebuilt weekly figures, newest first."""
+    out: dict[date, list[Estimate]] = {}
+    for path in rebuilt_dir.glob("*/forecasts.json"):
+        doc = json.loads(path.read_text(encoding="utf-8"))
+        row = doc["jurisdictions"].get(code)
+        if row is not None:
+            out[date.fromisoformat(doc["as_of"])] = [Estimate(**p) for p in row["points"]]
+    return dict(sorted(out.items(), reverse=True))
 
 
 def month_status(month: str, today: date) -> str:

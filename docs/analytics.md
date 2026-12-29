@@ -86,6 +86,13 @@ weekly CronJob computes; they ship in the image, so a report PR is a deploy.
 reports to `archive/<date>/` on the reports PVC, before the next set replaces
 them, plus the last run's `payloads.json`, `forecasts.json` and `outlook.json`
 (about 0.6 MB a week; the pages don't show these). Editions from before the archive ship in `warn_v2/reports/backfill/`.
+`warn_v2/reports/rebuilt/<date>/` holds the same three JSON files for the weekly
+runs of 2026-11-30, 12-07, 12-14 and 12-21, which had been overwritten. They were
+recomputed from point-in-time database restores with the code and BLS data of
+that date. No report was written from them, so the page labels them as rebuilt
+and leaves them out of the tally.
+The first three predate the 2026-12-17 change to how restated layoffs are counted
+(#552), which lowered November's national total by about 2.5%.
 `/api/reports/{state}/editions` lists them and `?on=<date>` serves one.
 `/api/reports/{state}/forecast-record` reads the estimates back out of each
 edition's Outlook table and sets them next to today's counts. A month counts

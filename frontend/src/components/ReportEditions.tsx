@@ -56,10 +56,10 @@ function ForecastRecord({ state, edition }: { state: string; edition: string }) 
     queryFn: () => api.getForecastRecord(state),
   });
   if (!record.data) return null;
-  const { editions, settled, in_range, settled_after_days } = record.data;
+  const { editions, rebuilt, settled, in_range, settled_after_days } = record.data;
   const points = editions.find((e) => e.published_on === edition)?.points ?? [];
   const started = points.some((p) => p.actual_layoff_total !== null);
-  if (!started && settled === 0) return null;
+  if (!started && settled === 0 && rebuilt.length === 0) return null;
   return (
     <section className="mt-6 space-y-2 border-t border-slate-200 pt-4 dark:border-slate-700">
       <h3 className="font-semibold">How our estimates turned out</h3>
@@ -70,6 +70,23 @@ function ForecastRecord({ state, edition }: { state: string; edition: string }) 
         </p>
       )}
       {started && <EstimateTable points={points} />}
+      {rebuilt.length > 0 && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">
+            Weekly forecasts with no written report ({rebuilt.length})
+          </summary>
+          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+            We recalculated these from database backups of each date. They were never part of a
+            published report, so they are not in the tally of settled estimates.
+          </p>
+          {rebuilt.map((r) => (
+            <div key={r.as_of} className="mt-3">
+              <h4 className="font-medium">{fmtDate(r.as_of)}</h4>
+              <EstimateTable points={r.points} />
+            </div>
+          ))}
+        </details>
+      )}
       <p className="text-xs text-slate-500 dark:text-slate-400">
         Recorded figures are today’s counts. States post notices late, so a month stays preliminary
         until {settled_after_days} days after it ends. A gap in our collection from a state also lowers

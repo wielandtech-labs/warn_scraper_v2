@@ -1,6 +1,7 @@
 """Past report editions and the forecast record (warn_v2.reports.history)."""
 from __future__ import annotations
 
+import json
 from datetime import date
 
 import pytest
@@ -11,11 +12,13 @@ from warn_v2.db.models import Notice
 from warn_v2.reports.history import (
     BACKFILL_DIR,
     PUBLISHED_DIR,
+    REBUILT_DIR,
     archive_figures,
     archive_published,
     generated_on,
     month_status,
     parse_forecast,
+    rebuilt_forecasts,
 )
 
 _OUTLOOK = """
@@ -49,6 +52,7 @@ def client(tmp_path, monkeypatch: pytest.MonkeyPatch, db) -> TestClient:
     monkeypatch.setattr(reports_mod, "_REPORTS_DIR", tmp_path / "volume")
     monkeypatch.setattr(reports_mod, "_PUBLISHED_DIR", published)
     monkeypatch.setattr(reports_mod, "_BACKFILL_DIR", tmp_path / "backfill")
+    monkeypatch.setattr(reports_mod, "_REBUILT_DIR", tmp_path / "rebuilt")
 
     monkeypatch.setattr(reports_mod, "_today", lambda: date(2026, 4, 10))
 
@@ -152,6 +156,36 @@ def test_forecast_record_scores_only_finished_months(client, tmp_path, db):
 def test_forecast_record_without_editions(client):
     body = client.get("/api/reports/US/forecast-record").json()
     assert (body["editions"], body["settled"]) == ([], 0)
+
+
+def test_rebuilt_forecasts_are_compared_but_never_scored(client, tmp_path, db):
+    point = {"month": "2026-01", "notices": 1, "notices_lo": 0, "notices_hi": 2,
+             "layoffs": 100, "layoffs_lo": 50, "layoffs_hi": 150}
+    for day in ("2026-01-05", "2026-01-12"):
+        folder = tmp_path / "rebuilt" / day
+        folder.mkdir(parents=True)
+        (folder / "forecasts.json").write_text(
+            json.dumps({"as_of": day, "jurisdictions": {"US": {"points": [point]}}})
+        )
+    db.add(Notice(notice_id="r1", state="CA", employer="E", notice_date=date(2026, 1, 3),
+                  layoff_count=120))
+    db.commit()
+
+    body = client.get("/api/reports/US/forecast-record").json()
+    assert [r["as_of"] for r in body["rebuilt"]] == ["2026-01-12", "2026-01-05"]
+    check = body["rebuilt"][0]["points"][0]
+    assert (check["status"], check["actual_layoff_total"], check["layoffs_in_range"]) == (
+        "settled", 120, True)
+    assert (body["editions"], body["settled"], body["in_range"]) == ([], 0, 0)
+    assert client.get("/api/reports/US/editions").json() == []
+    assert client.get("/api/reports/CA/forecast-record").json()["rebuilt"] == []
+
+
+def test_shipped_rebuilt_figures_load():
+    days = sorted(path.name for path in REBUILT_DIR.iterdir())
+    assert [d.isoformat() for d in rebuilt_forecasts("US")] == days[::-1]
+    for path in REBUILT_DIR.glob("*/*.json"):
+        assert json.loads(path.read_text(encoding="utf-8"))["as_of"] == path.parent.name, path
 
 
 @pytest.mark.parametrize(

@@ -31,11 +31,14 @@ from warn_v2.reports.generate import INDUSTRIES_JSON, PAYLOADS_JSON
 from warn_v2.reports.history import (
     BACKFILL_DIR,
     PUBLISHED_DIR,
+    REBUILT_DIR,
     SETTLED_AFTER_DAYS,
+    Estimate,
     editions,
     generated_on,
     month_status,
     parse_forecast,
+    rebuilt_forecasts,
 )
 from warn_v2.states import STATE_NAMES
 
@@ -46,6 +49,7 @@ router = APIRouter(prefix="/reports", tags=["reports"])
 _REPORTS_DIR = Path(os.getenv("REPORTS_DIR", "/var/reports"))
 _PUBLISHED_DIR = PUBLISHED_DIR
 _BACKFILL_DIR = BACKFILL_DIR
+_REBUILT_DIR = REBUILT_DIR
 
 # The report surface is the state list plus the national roll-up. "US" stays
 # out of STATE_NAMES itself — that dict feeds the sitemap/state pages.
@@ -104,6 +108,11 @@ class ForecastEdition(BaseModel):
     points: list[EstimateCheck]
 
 
+class RebuiltForecast(BaseModel):
+    as_of: date
+    points: list[EstimateCheck]
+
+
 class ForecastRecord(BaseModel):
     state: str
     settled_after_days: int
@@ -112,6 +121,9 @@ class ForecastRecord(BaseModel):
     settled: int
     in_range: int
     editions: list[ForecastEdition]  # newest first
+    # Weekly forecasts recomputed from database backups. They were in no
+    # published report, so they stay out of the tally above. Newest first.
+    rebuilt: list[RebuiltForecast]
 
 
 def _today() -> date:  # patched in tests
@@ -225,6 +237,26 @@ def list_state_editions(state: str) -> list[date]:
     return list(_editions(f"{code}.md"))
 
 
+def _check(p: Estimate, actuals: dict[str, tuple[int, int]], today: date) -> EstimateCheck:
+    status = month_status(p.month, today)
+    # No rows for a finished month means nothing was filed.
+    notices, layoffs = actuals.get(p.month, (0, 0))
+    over = status != "pending"
+    return EstimateCheck(
+        month=p.month,
+        notice_count=p.notices,
+        notice_count_lo=p.notices_lo,
+        notice_count_hi=p.notices_hi,
+        layoff_total=p.layoffs,
+        layoff_total_lo=p.layoffs_lo,
+        layoff_total_hi=p.layoffs_hi,
+        status=status,
+        actual_notice_count=notices if over else None,
+        actual_layoff_total=layoffs if over else None,
+        layoffs_in_range=p.layoffs_lo <= layoffs <= p.layoffs_hi if over else None,
+    )
+
+
 @router.get("/{state}/forecast-record", response_model=ForecastRecord)
 def get_forecast_record(state: str, db: Session = Depends(get_db)) -> ForecastRecord:
     """Every published forecast for one state (or US) next to the counts
@@ -237,9 +269,11 @@ def get_forecast_record(state: str, db: Session = Depends(get_db)) -> ForecastRe
         for day, path in _editions(f"{code}.md").items()
         if (points := parse_forecast(path.read_text(encoding="utf-8")))
     }
+    rebuilt = rebuilt_forecasts(code, _REBUILT_DIR)
     actuals: dict[str, tuple[int, int]] = {}
-    if published:
-        first = min(p.month for points in published.values() for p in points)
+    months = [p.month for points in (*published.values(), *rebuilt.values()) for p in points]
+    if months:
+        first = min(months)
         series = _monthly_series(
             db,
             None if code == NATIONAL_CODE else code,
@@ -248,30 +282,10 @@ def get_forecast_record(state: str, db: Session = Depends(get_db)) -> ForecastRe
         actuals = {month: (notices, layoffs) for month, notices, layoffs in series}
 
     today = _today()
-    out: list[ForecastEdition] = []
-    for day, points in published.items():
-        checks = []
-        for p in points:
-            status = month_status(p.month, today)
-            # No rows for a finished month means nothing was filed.
-            notices, layoffs = actuals.get(p.month, (0, 0))
-            over = status != "pending"
-            checks.append(
-                EstimateCheck(
-                    month=p.month,
-                    notice_count=p.notices,
-                    notice_count_lo=p.notices_lo,
-                    notice_count_hi=p.notices_hi,
-                    layoff_total=p.layoffs,
-                    layoff_total_lo=p.layoffs_lo,
-                    layoff_total_hi=p.layoffs_hi,
-                    status=status,
-                    actual_notice_count=notices if over else None,
-                    actual_layoff_total=layoffs if over else None,
-                    layoffs_in_range=p.layoffs_lo <= layoffs <= p.layoffs_hi if over else None,
-                )
-            )
-        out.append(ForecastEdition(published_on=day, points=checks))
+    out = [
+        ForecastEdition(published_on=day, points=[_check(p, actuals, today) for p in points])
+        for day, points in published.items()
+    ]
     settled = [c for e in out for c in e.points if c.status == "settled"]
     return ForecastRecord(
         state=code,
@@ -279,6 +293,10 @@ def get_forecast_record(state: str, db: Session = Depends(get_db)) -> ForecastRe
         settled=len(settled),
         in_range=sum(1 for c in settled if c.layoffs_in_range),
         editions=out,
+        rebuilt=[
+            RebuiltForecast(as_of=day, points=[_check(p, actuals, today) for p in points])
+            for day, points in rebuilt.items()
+        ],
     )
 
 
