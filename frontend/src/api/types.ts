@@ -96,6 +96,11 @@ export interface NoticeOut {
   // counted_layoffs is what this filing adds to worker totals.
   event_id: string | null;
   counted_layoffs: number | null;
+  // Jobs in the notice's county in county_employment_year (BLS QCEW), and
+  // layoff_count as a percentage of them. Null without a matched county.
+  county_employment: number | null;
+  county_employment_year: number | null;
+  county_impact_pct: number | null;
   address: string | null;
   source_url: string | null;
   raw_notice_url: string | null;
@@ -251,7 +256,7 @@ export interface EmployerStat {
   layoff_total: number;
 }
 
-// One county ranked by layoffs as a share of its employment base (Census CBP).
+// One county ranked by layoffs as a share of its jobs (BLS QCEW).
 export interface CountyImpactStat {
   state: string;
   county: string; // display name, legal-type suffix stripped ("Sedgwick")

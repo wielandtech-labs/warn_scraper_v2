@@ -12,7 +12,7 @@ import {
 import { api } from "../api/client";
 import type { CountyImpactStat } from "../api/types";
 import { useTheme } from "../hooks/useTheme";
-import { fmtNum } from "../lib/format";
+import { fmtNum, fmtShare } from "../lib/format";
 import { CHART_COLORS } from "../lib/themeColors";
 import { DataTable, type DataTableColumnDef } from "./DataTable";
 import { QueryError } from "./QueryError";
@@ -29,8 +29,6 @@ export interface CountyImpactQuery {
 }
 
 const CHART_ROWS = 15;
-
-const fmtPct = (v: number) => `${v.toFixed(2)}%`;
 
 const columns: DataTableColumnDef<CountyImpactStat>[] = [
   {
@@ -55,11 +53,11 @@ const columns: DataTableColumnDef<CountyImpactStat>[] = [
   {
     header: "% of employment",
     accessorKey: "impact_pct",
-    cell: (info) => fmtPct(info.getValue() as number),
+    cell: (info) => fmtShare(info.getValue() as number),
   },
 ];
 
-/** Counties ranked by layoffs as a share of their CBP employment base. */
+/** Counties ranked by layoffs as a share of the county's jobs (BLS QCEW). */
 export function CountyImpact({
   title,
   query,
@@ -80,8 +78,8 @@ export function CountyImpact({
     ...r,
     label: `${r.county}, ${r.state}`,
   }));
-  const empYear = rows[0]?.employment_year;
-  const empSource = rows[0]?.employment_source;
+  // Usually one year; Connecticut has no figures before 2024 (see /methodology).
+  const empYears = [...new Set(rows.map((r) => r.employment_year))].sort().join(" and ");
 
   return (
     <div className="card">
@@ -106,7 +104,7 @@ export function CountyImpact({
                 <XAxis
                   type="number"
                   tick={{ fontSize: 12, fill: chart.axis }}
-                  tickFormatter={fmtPct}
+                  tickFormatter={fmtShare}
                 />
                 <YAxis
                   dataKey="label"
@@ -115,7 +113,7 @@ export function CountyImpact({
                   width={170}
                 />
                 <Tooltip
-                  formatter={(v: number) => fmtPct(v)}
+                  formatter={(v: number) => fmtShare(v)}
                   contentStyle={chart.tooltip}
                   labelStyle={chart.tooltipLabel}
                   cursor={{ fill: chart.cursor }}
@@ -124,13 +122,14 @@ export function CountyImpact({
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <DataTable data={rows} columns={columns} />
+          <DataTable
+            data={rows}
+            columns={columns}
+            defaultSort={{ id: "impact_pct", desc: true }}
+          />
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Share of {empYear ?? "latest"} county employment (
-            {empSource === "CBP"
-              ? "Census County Business Patterns"
-              : "BLS Quarterly Census of Employment and Wages"}
-            ) over the selected period — the trailing 12 months when no start
+            Share of {empYears} county employment (
+            BLS Quarterly Census of Employment and Wages) over the selected period — the trailing 12 months when no start
             date is chosen. Only notices with a reported layoff count are
             included, so shares understate true impact; counties without an
             employment match or with fewer than 10 reported layoffs are omitted.

@@ -76,6 +76,24 @@ export function MethodologyPage() {
         rejected.
       </p>
 
+      <h2 id="county-jobs">Share of county jobs</h2>
+      <p>
+        For each notice with a worker count and a known county, we show the affected
+        workers as a percentage of <strong>all jobs in that county the year before the
+        notice</strong>. The job figures are annual averages from the Bureau of Labor
+        Statistics' Quarterly Census of Employment and Wages, which reaches back to 1990.
+        Using the year before keeps the layoff itself out of the figure it is compared
+        with. BLS publishes each year the following summer; until then, new notices use
+        the latest year available, and are updated when it arrives. Each notice shows
+        which year it uses.
+      </p>
+      <p>
+        Two limits. A state sometimes files one notice for workers at many sites under a
+        single county, which overstates that county's share. And BLS has reported
+        Connecticut by its nine planning regions only since 2024, so older Connecticut
+        notices are measured against 2024 jobs.
+      </p>
+
       <h2>Corrections</h2>
       <p>
         Found something wrong? The original state filing linked on each notice is the

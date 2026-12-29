@@ -26,6 +26,7 @@ _SORT_COLUMNS = {
     "state": Notice.state,
     "employer": Notice.employer,
     "layoff_count": Notice.layoff_count,
+    "county_impact_pct": Notice.county_impact_pct,  # share of the county's jobs
     "effective_date": Notice.effective_date,
     "scraped_at": Notice.scraped_at,  # first seen by the pipeline
 }
@@ -69,7 +70,8 @@ def list_notices(
     sort_by: str | None = Query(
         None,
         description=(
-            "Column: notice_date, state, employer, layoff_count, effective_date, scraped_at"
+            "Column: notice_date, state, employer, layoff_count, county_impact_pct, "
+            "effective_date, scraped_at"
         ),
     ),
     sort_dir: str | None = Query("desc", description="asc or desc"),

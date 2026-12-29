@@ -16,6 +16,13 @@ export function fmtNum(n: number | null | undefined): string {
   return new Intl.NumberFormat().format(n);
 }
 
+/** A percentage that may be tiny: "12.3%", "0.45%", "<0.01%". */
+export function fmtShare(pct: number | null | undefined): string {
+  if (pct == null) return "—";
+  if (pct > 0 && pct < 0.01) return "<0.01%";
+  return `${pct.toFixed(pct >= 10 ? 1 : 2)}%`;
+}
+
 const compactFmt = new Intl.NumberFormat(undefined, {
   notation: "compact",
   maximumFractionDigits: 1,

@@ -33,6 +33,14 @@ is ~225 series. With a key it is 50 series, 20 years and 500 requests. Supply it
 via the `warn-v2-bls` SealedSecret; the key is scoped to this CronJob, not to
 the API pods.
 
+The same job then refreshes **county jobs** (BLS QCEW annual averages), the base
+of "% of county jobs" on notices and of the hardest-hit counties. History since
+1990 is bundled (`warn_v2/geo/_data/county_employment.json.gz`, built by
+`python -m warn_v2.scripts.fetch_county_employment`); the job upserts the newest
+two years into the `county_employment` table, which wins, and recomputes every
+notice's base. A year's averages come out the following June. If last year's are
+still missing in October the job fails, so the data can't go stale unnoticed.
+
 Not included: LISEP's True Rate of Unemployment. Their terms of use forbid
 redistributing it, and it ships only as a monthly spreadsheet on a rotating CDN
 path. U-6 is the closest public-domain equivalent.

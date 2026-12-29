@@ -175,6 +175,12 @@ class NoticeOut(BaseModel):
     # restatement). See warn_v2.pipeline.events.
     event_id: str | None
     counted_layoffs: int | None
+    # Jobs in the notice's county in county_employment_year (BLS QCEW annual
+    # average, normally the year before the notice), and layoff_count as a
+    # percentage of them. Null without a matched county (or a count).
+    county_employment: int | None
+    county_employment_year: int | None
+    county_impact_pct: float | None
     address: str | None
     source_url: str | None
     raw_notice_url: str | None

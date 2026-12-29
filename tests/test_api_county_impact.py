@@ -6,10 +6,13 @@ from datetime import date
 import pytest
 from fastapi.testclient import TestClient
 
-from warn_v2.db.models import Location, Notice
+from warn_v2.db.models import CountyEmployment, Location, Notice
 from warn_v2.geo import county_employment
+from warn_v2.pipeline.county_impact import assign_county_employment
+from warn_v2.scripts import fetch_county_employment
 from warn_v2.scripts.fetch_county_employment import (
-    _parse_cbp,
+    NotPublished,
+    _county_total_lines,
     _parse_gazetteer,
     _parse_qcew,
 )
@@ -38,19 +41,14 @@ def _fixed_today(monkeypatch):
 
 
 @pytest.fixture()
-def cbp():
-    """Seed the county employment table with a small fake dataset."""
-    county_employment.reload_for_testing(
-        {
-            "KS|sedgwick": 200_000,
-            "KS|riley": 30_000,
-            "TX|loving": 500,
-        },
-        year=2025,
-        source="QCEW",
-    )
-    yield
-    county_employment.reload_for_testing({}, year=None, source=None)
+def jobs(monkeypatch):
+    """Replace the bundled history with a small fake one."""
+    history = {
+        "KS|sedgwick": {2008: 160_000, 2025: 200_000},
+        "KS|riley": {2025: 30_000},
+        "TX|loving": {2025: 500},
+    }
+    monkeypatch.setattr(county_employment, "bundled", lambda: history)
 
 
 def _notice(
@@ -85,14 +83,14 @@ def _notice(
 # /stats/county-impact
 # ---------------------------------------------------------------------------
 
-def test_empty(api_client, db, cbp):
+def test_empty(api_client, db, jobs):
     db.commit()
     resp = api_client.get("/api/stats/county-impact")
     assert resp.status_code == 200
     assert resp.json() == []
 
 
-def test_ratio_math_and_ordering(api_client, db, cbp):
+def test_ratio_math_and_ordering(api_client, db, jobs):
     # Riley: 300 / 30 000 = 1% — smaller absolute count, bigger local impact.
     # Sedgwick: 1 000 / 200 000 = 0.5%.
     _notice(db, state="KS", county="Sedgwick", layoff_count=600)
@@ -113,7 +111,7 @@ def test_ratio_math_and_ordering(api_client, db, cbp):
     assert sedgwick["employment_source"] == "QCEW"
 
 
-def test_suffix_variants_merge(api_client, db, cbp):
+def test_suffix_variants_merge(api_client, db, jobs):
     # Scrapers report the same county with and without the legal-type suffix.
     _notice(db, state="KS", county="Sedgwick", layoff_count=600)
     _notice(db, state="KS", county="Sedgwick County", layoff_count=400, employer="Beta")
@@ -126,7 +124,7 @@ def test_suffix_variants_merge(api_client, db, cbp):
     assert body[0]["notice_count"] == 2
 
 
-def test_superseded_and_null_county_excluded(api_client, db, cbp):
+def test_superseded_and_null_county_excluded(api_client, db, jobs):
     _notice(db, state="KS", county="Sedgwick", layoff_count=500)
     _notice(
         db, state="KS", county="Sedgwick", layoff_count=900,
@@ -141,7 +139,7 @@ def test_superseded_and_null_county_excluded(api_client, db, cbp):
     assert body[0]["notice_count"] == 1
 
 
-def test_county_without_cbp_match_omitted(api_client, db, cbp):
+def test_county_without_employment_match_omitted(api_client, db, jobs):
     _notice(db, state="KS", county="Sedgwick", layoff_count=100)
     _notice(db, state="KS", county="Atlantis", layoff_count=9999, employer="Beta")
     db.commit()
@@ -150,7 +148,7 @@ def test_county_without_cbp_match_omitted(api_client, db, cbp):
     assert [r["county"] for r in body] == ["Sedgwick"]
 
 
-def test_min_layoffs_floor(api_client, db, cbp):
+def test_min_layoffs_floor(api_client, db, jobs):
     # 5 reported layoffs in tiny Loving TX is a 1% share, but below the
     # default floor of 10 — visible only when the floor is lowered.
     _notice(db, state="TX", county="Loving", layoff_count=5)
@@ -164,7 +162,7 @@ def test_min_layoffs_floor(api_client, db, cbp):
     assert [r["county"] for r in body] == ["Loving", "Sedgwick"]
 
 
-def test_state_and_date_filters_and_limit(api_client, db, cbp):
+def test_state_and_date_filters_and_limit(api_client, db, jobs):
     _notice(db, state="KS", county="Sedgwick", layoff_count=100, notice_date=date(2026, 3, 1))
     _notice(db, state="KS", county="Riley", layoff_count=100, notice_date=date(2025, 1, 1))
     _notice(db, state="TX", county="Loving", layoff_count=100)
@@ -182,7 +180,7 @@ def test_state_and_date_filters_and_limit(api_client, db, cbp):
     assert body[0]["county"] == "Loving"  # 100/500 = 20%, the top impact
 
 
-def test_default_window_is_trailing_year(api_client, db, cbp):
+def test_default_window_is_trailing_year(api_client, db, jobs):
     # Layoffs are a flow against a point-in-time employment stock: without a
     # window, decades of notices accumulate into >100% shares. The default
     # window is the 12 months before _today() (pinned to 2026-07-01 here).
@@ -197,7 +195,7 @@ def test_default_window_is_trailing_year(api_client, db, cbp):
     assert len(body) == 2
 
 
-def test_null_layoff_counts_do_not_crash(api_client, db, cbp):
+def test_null_layoff_counts_do_not_crash(api_client, db, jobs):
     # Counties where every notice lacks a layoff count sum to 0 and fall
     # under the min_layoffs floor rather than erroring.
     _notice(db, state="KS", county="Sedgwick", layoff_count=None)
@@ -254,12 +252,102 @@ def test_label_variants_normalize(state, raw, key, name):
     assert county_employment.canonical_name(state, raw) == name
 
 
-def test_lookup_uses_seeded_data(cbp):
-    assert county_employment.lookup("KS", "Sedgwick County") == 200_000
-    assert county_employment.lookup("KS", "sedgwick") == 200_000
-    assert county_employment.lookup("KS", "Nowhere") is None
-    assert county_employment.data_year() == 2025
-    assert county_employment.data_source() == "QCEW"
+def test_lookup_takes_the_last_published_year():
+    table = county_employment.CountyJobs({"KS|riley": {2000: 10, 2001: 11, 2005: 15}}, {})
+    assert table.lookup("KS|riley", 2001) == (11, 2001)
+    assert table.lookup("KS|riley", 2004) == (11, 2001)  # never a later year if avoidable
+    assert table.lookup("KS|riley", 2030) == (15, 2005)
+    assert table.lookup("KS|riley", 1989) == (10, 2000)  # before the series starts
+    assert table.lookup("KS|nowhere", 2001) is None
+    assert table.lookup(None, 2001) is None
+
+
+def test_table_rows_override_the_bundled_history(db, jobs):
+    db.add_all([
+        CountyEmployment(county_key="KS|sedgwick", year=2025, employment=201_000),  # revised
+        CountyEmployment(county_key="KS|sedgwick", year=2026, employment=205_000),  # new
+    ])
+    db.commit()
+    table = county_employment.load(db)
+    assert table.lookup("KS|sedgwick", 2008) == (160_000, 2008)
+    assert table.lookup("KS|sedgwick", 2025) == (201_000, 2025)
+    assert table.lookup("KS|sedgwick", 2026) == (205_000, 2026)
+
+
+def test_bundled_file_covers_1990_on():
+    table = county_employment.CountyJobs(county_employment.bundled(), {})
+    for key in ("TX|harris", "SD|oglala lakota", "NM|do\u00f1a ana", "FL|miami-dade"):
+        assert table.lookup(key, 1990)[1] == 1990, key
+        assert table.lookup(key, 2025)[1] == 2025, key
+    # BLS switched Connecticut from counties to planning regions in 2024.
+    assert table.lookup("CT|capitol planning region", 1998)[1] == 2024
+
+
+def test_past_window_uses_the_jobs_of_its_time(api_client, db, jobs):
+    _notice(db, state="KS", county="Sedgwick", layoff_count=1600, notice_date=date(2009, 2, 1))
+    db.commit()
+    body = api_client.get(
+        "/api/stats/county-impact?after=2009-01-01&before=2009-12-31"
+    ).json()
+    assert (body[0]["employment_year"], body[0]["impact_pct"]) == (2008, 1.0)
+
+
+# ---------------------------------------------------------------------------
+# Per-notice share
+# ---------------------------------------------------------------------------
+
+def test_notice_share_uses_the_year_before(api_client, db, jobs):
+    old = _notice(db, state="KS", county="Sedgwick County", layoff_count=1600,
+                  notice_date=date(2009, 2, 1))
+    new = _notice(db, state="KS", county="Riley", layoff_count=300)
+    unmatched = _notice(db, state="KS", county="Atlantis", layoff_count=50)
+    uncounted = _notice(db, state="KS", county="Riley", layoff_count=None)
+    ids = [n.notice_id for n in (old, new, unmatched, uncounted)]
+    stats = assign_county_employment(db)
+    db.commit()
+
+    assert stats == {"notices": 4, "matched": 3, "updated": 3}
+    got = [api_client.get(f"/api/notices/{i}").json() for i in ids]
+    assert [
+        (n["county_employment"], n["county_employment_year"], n["county_impact_pct"]) for n in got
+    ] == [(160_000, 2008, 1.0), (30_000, 2025, 1.0), (None, None, None), (30_000, 2025, None)]
+
+
+def test_assign_follows_changes_and_is_idempotent(db, jobs):
+    n = _notice(db, state="KS", county="Riley", layoff_count=300)
+    db.commit()
+    assert assign_county_employment(db, ["TX"])["notices"] == 0
+    assert assign_county_employment(db, ["ks"])["updated"] == 1
+    assert assign_county_employment(db)["updated"] == 0
+
+    n.location.county = "Sedgwick"  # a corrected location
+    db.flush()
+    assign_county_employment(db)
+    assert n.county_employment == 200_000
+
+    n.location.county = "Atlantis"
+    db.flush()
+    assign_county_employment(db)
+    assert (n.county_employment, n.county_impact_pct) == (None, None)
+
+
+def test_notices_sort_by_county_share(api_client, db, jobs):
+    _notice(db, state="KS", county="Sedgwick", layoff_count=600)  # 0.3%
+    _notice(db, state="KS", county="Riley", layoff_count=300)  # 1%
+    _notice(db, state="KS", county="Atlantis", layoff_count=9_000)  # unknown: always last
+    _notice(db, state="KS", county="Riley", layoff_count=-3)  # a source typo: no share
+    assign_county_employment(db)
+    db.commit()
+
+    def counts(direction: str) -> list[int]:
+        body = api_client.get(
+            f"/api/notices?sort_by=county_impact_pct&sort_dir={direction}"
+        ).json()
+        assert {n["county_impact_pct"] for n in body["items"][2:]} == {None}
+        return [n["layoff_count"] for n in body["items"][:2]]
+
+    assert counts("desc") == [300, 600]
+    assert counts("asc") == [600, 300]
 
 
 # ---------------------------------------------------------------------------
@@ -271,23 +359,6 @@ _GAZ_TSV = (
     "KS\t20173\t00485011\tSedgwick County\t2603719624\t29360221\t1005.3\t11.3\t37.68\t-97.46\n"
     "LA\t22071\t00558118\tOrleans Parish\t438804517\t468060911\t169.4\t180.7\t30.03\t-89.93\n"
 )
-
-_CBP_CSV = (
-    '"fipstate","fipscty","naics","emp_nf","emp","qp1_nf","qp1","ap_nf","ap","est"\n'
-    '"20","173","------","G",237173,"G",1,"G",1,968\n'
-    '"20","173","31----","G",30000,"G",1,"G",1,100\n'  # sector row: skipped
-    '"22","071","------","G",177086,"G",1,"G",1,500\n'
-    '"99","999","------","G",123,"G",1,"G",1,1\n'  # no gazetteer match
-    '"20","174","------","D",0,"D",0,"D",0,1\n'  # withheld: emp 0
-)
-
-
-def test_fetch_parsers():
-    geo = _parse_gazetteer(_GAZ_TSV)
-    assert geo["20173"] == ("KS", "Sedgwick County")
-
-    counties = _parse_cbp(_CBP_CSV, geo)
-    assert counties == {"KS|sedgwick": 237173, "LA|orleans": 177086}
 
 
 # A QCEW annual industry slice carries far more than counties. Only
@@ -311,7 +382,7 @@ US000,0,10,10,,150000000
 
 def test_parse_qcew_keeps_county_totals_only():
     geo = _parse_gazetteer(_GAZ_TSV)
-    counties = _parse_qcew(_QCEW_CSV, geo)
+    counties = _parse_qcew(_QCEW_CSV.splitlines(), geo)
     assert counties == {"KS|sedgwick": 260000, "LA|orleans": 180000}
 
 
@@ -322,4 +393,49 @@ _BAD_QCEW_CSV = """area_fips,own_code
 
 def test_parse_qcew_rejects_unexpected_columns():
     with pytest.raises(RuntimeError, match="missing"):
-        _parse_qcew(_BAD_QCEW_CSV, {})
+        _parse_qcew(_BAD_QCEW_CSV.splitlines(), {})
+
+
+def test_parse_qcew_follows_renamed_counties():
+    # Shannon County, SD (46113) became Oglala Lakota (46102) in 2015.
+    header = _QCEW_CSV.splitlines()[0]
+    geo = {"46102": ("SD", "Oglala Lakota County")}
+    assert _parse_qcew([header, "46113,0,10,70,,3165"], geo) == {"SD|oglala lakota": 3165}
+
+
+def test_singlefile_filter_keeps_header_and_county_totals():
+    lines = [
+        '"area_fips","own_code","industry_code","agglvl_code"\n',
+        '"20173","0","10","70"\n',
+        '"20173","5","10","71"\n',
+        '"20173","5","1011","73"\n',
+    ]
+    assert list(_county_total_lines(lines)) == lines[:2]
+
+
+def _publish(monkeypatch, published: dict[int, dict[str, int]]) -> None:
+    def fetch_year(year, geo):
+        if year not in published:
+            raise NotPublished(str(year))
+        return published[year]
+
+    monkeypatch.setattr(fetch_county_employment, "fetch_gazetteer", dict)
+    monkeypatch.setattr(fetch_county_employment, "fetch_year", fetch_year)
+
+
+def test_refresh_adds_new_years_and_revisions(db, monkeypatch):
+    refresh = fetch_county_employment.refresh
+    _publish(monkeypatch, {2025: {"KS|riley": 30_000}})
+    assert refresh(db, today=date(2027, 3, 1)) == [2025]  # 2026 comes out in June
+
+    _publish(monkeypatch, {2025: {"KS|riley": 30_500}, 2026: {"KS|riley": 31_000}})
+    assert refresh(db, today=date(2027, 7, 1)) == [2025, 2026]
+    rows = db.query(CountyEmployment).order_by(CountyEmployment.year).all()
+    assert [(r.year, r.employment) for r in rows] == [(2025, 30_500), (2026, 31_000)]
+
+
+def test_refresh_fails_when_a_release_is_overdue(db, monkeypatch):
+    """The job must go red rather than let the data go stale unnoticed."""
+    _publish(monkeypatch, {2025: {"KS|riley": 30_000}})
+    with pytest.raises(NotPublished):
+        fetch_county_employment.refresh(db, today=date(2027, 10, 1))

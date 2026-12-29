@@ -21,7 +21,7 @@ import { Sparkline } from "../components/Sparkline";
 import { StateSilhouette } from "../components/StateSilhouette";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useTheme } from "../hooks/useTheme";
-import { daysAgoIso, fmtDate, fmtNum } from "../lib/format";
+import { daysAgoIso, fmtDate, fmtNum, fmtShare } from "../lib/format";
 import { EstimatedMark } from "../components/EstimatedMark";
 import { CHART_COLORS } from "../lib/themeColors";
 import type { NoticeOut } from "../api/types";
@@ -227,6 +227,26 @@ export function NoticesPage() {
                 </span>
               )}
               <span className="font-medium">{fmtNum(v)}</span>
+            </span>
+          );
+        },
+      },
+      {
+        header: "% of county jobs",
+        accessorKey: "county_impact_pct",
+        meta: { align: "right" },
+        cell: (info) => {
+          const n = info.row.original;
+          return (
+            <span
+              className="tabular-nums"
+              title={
+                n.county_impact_pct != null
+                  ? `${fmtNum(n.county_employment)} jobs in the county, ${n.county_employment_year} average`
+                  : undefined
+              }
+            >
+              {fmtShare(n.county_impact_pct)}
             </span>
           );
         },

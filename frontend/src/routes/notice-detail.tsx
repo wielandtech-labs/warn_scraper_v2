@@ -17,7 +17,7 @@ import { SkeletonBlock, SkeletonRows } from "../components/Skeleton";
 import { StateSilhouette } from "../components/StateSilhouette";
 import { IndustryLabel } from "../components/IndustryLabel";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
-import { fmtDate, fmtNum, fmtRelativeDays, stateName } from "../lib/format";
+import { fmtDate, fmtNum, fmtRelativeDays, fmtShare, stateName } from "../lib/format";
 import { ESTIMATED_TITLE } from "../components/EstimatedMark";
 
 const OTHER_FILINGS = 5;
@@ -167,9 +167,15 @@ export function NoticeDetail() {
           value={fmtNum(n.layoff_count)}
           accent
           note={
-            n.layoff_count != null && n.counted_layoffs != null && n.counted_layoffs < n.layoff_count
-              ? `${fmtNum(n.counted_layoffs)} new in totals`
-              : undefined
+            [
+              n.county_impact_pct != null && `${fmtShare(n.county_impact_pct)} of county jobs`,
+              n.layoff_count != null &&
+                n.counted_layoffs != null &&
+                n.counted_layoffs < n.layoff_count &&
+                `${fmtNum(n.counted_layoffs)} new in totals`,
+            ]
+              .filter(Boolean)
+              .join(" · ") || undefined
           }
         />
         <Figure label="Filed" value={fmtDate(n.notice_date)} note={fmtRelativeDays(n.notice_date) ?? undefined} />
@@ -297,6 +303,25 @@ export function NoticeDetail() {
                 <Item label="State" value={stateName(loc.state)} />
                 <Item label="ZIP" value={loc.zip ?? "—"} />
               </dl>
+              {n.county_employment != null && (
+                <dl className="mt-3 text-sm">
+                  <Item
+                    label="Jobs in county"
+                    value={
+                      <>
+                        {fmtNum(n.county_employment)} ({n.county_employment_year} average).{" "}
+                        <Link
+                          to="/methodology"
+                          hash="county-jobs"
+                          className="text-sky-700 hover:underline dark:text-sky-400"
+                        >
+                          About this figure
+                        </Link>
+                      </>
+                    }
+                  />
+                </dl>
+              )}
               {n.address && (
                 <dl className="mt-3 text-sm">
                   <Item label="Address as filed" value={n.address} />
