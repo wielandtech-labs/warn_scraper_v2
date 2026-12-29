@@ -76,8 +76,8 @@ class Matcher:
             )
         )
         for company_id, filed, state, city in rows:
-            employer = employers.get(root[company_id])
-            if employer is not None:
+            employer = employers.get(root[company_id]) if company_id is not None else None
+            if employer is not None and filed is not None:
                 places = {norm(state_name(state) or state), norm(city or "")} - {""}
                 employer.notices.append((filed, places))
         self._by_word: dict[str, list[tuple[str, _Employer]]] = defaultdict(list)
