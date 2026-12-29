@@ -40,6 +40,12 @@ export function ActiveFilters({
   }
   if (values.min_layoffs)
     chips.push({ key: "min", label: `≥ ${fmtNum(values.min_layoffs)} workers`, clear: { min_layoffs: undefined } });
+  if (values.min_county_pct)
+    chips.push({
+      key: "min-county",
+      label: `≥ ${values.min_county_pct}% of county jobs`,
+      clear: { min_county_pct: undefined },
+    });
   if (values.after && values.after !== ALL_TIME)
     chips.push({ key: "after", label: `From ${fmtDate(values.after)}`, clear: { after: undefined } });
   if (values.before) chips.push({ key: "before", label: `To ${fmtDate(values.before)}`, clear: { before: undefined } });

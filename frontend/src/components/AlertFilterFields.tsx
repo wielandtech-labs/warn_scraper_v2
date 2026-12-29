@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api/client";
 import type { AlertFilters } from "../api/types";
 import { stateName, US_STATES } from "../lib/format";
+import { CountyShareSelect } from "./CountyShareSelect";
 
 const CLOSURE_TYPES = ["Closure", "Layoff", "Non-WARN"] as const;
 
@@ -128,6 +129,16 @@ export function AlertFilterFields({
       </label>
 
       <label className="flex flex-col gap-1">
+        <span className={LABEL}>Local impact</span>
+        <CountyShareSelect
+          anyLabel="Any impact"
+          className={INPUT}
+          value={values.min_county_pct}
+          onChange={(pct) => update({ min_county_pct: pct ?? null })}
+        />
+      </label>
+
+      <label className="flex flex-col gap-1">
         <span className={LABEL}>Employer contains</span>
         <input
           type="search"
@@ -153,7 +164,7 @@ export function AlertFilterFields({
 
       <p className="text-xs text-slate-400 sm:col-span-2 dark:text-slate-400">
         A minimum size only matches notices that report a headcount — many
-        don&apos;t. An industry filter only matches notices we&apos;ve linked to a
+        don&apos;t. Local impact also needs a known county. An industry filter only matches notices we&apos;ve linked to a
         company with a NAICS code.
       </p>
     </div>

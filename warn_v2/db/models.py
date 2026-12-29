@@ -545,6 +545,9 @@ class Subscription(Base):
     # notice with no reported count never matches (see apply_notice_filters).
     min_layoffs: Mapped[int | None] = mapped_column(Integer)
     closure_category: Mapped[str | None] = mapped_column(String(16))  # Closure | Layoff | Non-WARN
+    # "High-impact": the layoff is at least this percentage of the county's jobs
+    # (Notice.county_impact_pct). Never matches a notice without that figure.
+    min_county_pct: Mapped[float | None] = mapped_column(Float)
     frequency: Mapped[str] = mapped_column(
         String(16), nullable=False, default="daily", server_default="daily"
     )  # 'daily' | 'weekly' — see warn_v2.notifications.digest.is_due
@@ -566,6 +569,23 @@ class Subscription(Base):
     last_notified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+
+class SubscriptionNotice(Base):
+    """A notice already emailed to a subscription, so no digest repeats it.
+
+    The watermark alone can't tell: county-share alerts look back past it for
+    notices whose county arrived late (notifications.digest.new_notices_for).
+    """
+
+    __tablename__ = "subscription_notices"
+
+    subscription_id: Mapped[int] = mapped_column(
+        BigIntPK, ForeignKey("subscriptions.id", ondelete="CASCADE"), primary_key=True
+    )
+    notice_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("notices.notice_id", ondelete="CASCADE"), primary_key=True
     )
 
 

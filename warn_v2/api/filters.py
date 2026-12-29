@@ -40,6 +40,7 @@ def apply_notice_filters(
     industry: str | None = None,
     subsector: str | None = None,
     min_layoffs: int | None = None,
+    min_county_pct: float | None = None,
     after: date | None = None,
     before: date | None = None,
     geocoded_only: bool = False,
@@ -60,6 +61,9 @@ def apply_notice_filters(
     ``min_layoffs`` likewise excludes notices with **no reported headcount** —
     ``layoff_count IS NULL`` fails ``>=``, and many states file notices without
     a number. Callers that surface this filter should say so.
+
+    ``min_county_pct`` (percent of the county's jobs) excludes notices with no
+    share in the same way: no headcount, or no known county.
 
     ``supplemental`` is ``"only"`` (just supplemental filings) or
     ``"exclude"`` (none of them); anything else, including None, keeps all.
@@ -86,6 +90,8 @@ def apply_notice_filters(
         stmt = stmt.where(industry_filter)
     if min_layoffs:
         stmt = stmt.where(Notice.layoff_count >= min_layoffs)
+    if min_county_pct:
+        stmt = stmt.where(Notice.county_impact_pct >= min_county_pct)
     if after:
         stmt = stmt.where(Notice.notice_date >= after)
     if before:

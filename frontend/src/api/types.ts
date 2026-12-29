@@ -424,6 +424,8 @@ export interface AlertFilters {
   employer_query?: string | null;
   min_layoffs?: number | null;
   closure_category?: string | null;
+  /** At least this percentage of the county's jobs ("high-impact"). */
+  min_county_pct?: number | null;
   frequency?: "daily" | "weekly";
 }
 

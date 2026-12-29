@@ -428,6 +428,7 @@ def _breadcrumb_json_ld(crumbs: list[tuple[str, str]]) -> dict[str, Any]:
 _LIST_DEFAULT_SORT = {"/notices": "notice_date", "/companies": "layoff_total"}
 _LIST_VIEW_PARAMS = frozenset({
     "state", "employer", "closure_category", "industry", "subsector", "min_layoffs",
+    "min_county_pct",
     "after", "before", "view", "enriched", "unique_id",
 })
 

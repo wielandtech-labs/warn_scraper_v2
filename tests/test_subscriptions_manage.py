@@ -83,8 +83,10 @@ def test_signup_stores_every_filter(api_client, db, sent):
         employer_query="  Acme  ",
         min_layoffs=100,
         closure_category="Closure",
+        min_county_pct=1,
         frequency="weekly",
     )
+    assert sub.min_county_pct == 1
     assert (sub.state, sub.subsector, sub.employer_query) == ("CA", "311", "Acme")
     assert (sub.min_layoffs, sub.closure_category, sub.frequency) == (100, "Closure", "weekly")
     # The subsector implies its sector, so the stored row and the digest's deep
@@ -102,6 +104,8 @@ def test_signup_stores_every_filter(api_client, db, sent):
         {"frequency": "hourly"},
         {"min_layoffs": 0},
         {"min_layoffs": 10_000_000},
+        {"min_county_pct": 0},
+        {"min_county_pct": 101},
     ],
 )
 def test_signup_rejects_bad_filters(api_client, db, sent, payload):

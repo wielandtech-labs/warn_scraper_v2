@@ -46,6 +46,7 @@ export function NoticesPage() {
     search.industry,
     search.subsector,
     search.min_layoffs,
+    search.min_county_pct,
     search.after,
     search.before,
   ].filter(Boolean).length;
@@ -60,6 +61,7 @@ export function NoticesPage() {
     industry: search.industry,
     subsector: search.subsector,
     min_layoffs: search.min_layoffs,
+    min_county_pct: search.min_county_pct,
     after: search.after,
     before: search.before,
     sort_by: sortBy,
@@ -74,10 +76,10 @@ export function NoticesPage() {
   });
 
   // Monthly trend for the filters in force. The over-time endpoint takes
-  // every filter here except employer, minimum size and supplemental, so the
+  // every filter here except employer, the two minimums and supplemental, so the
   // strip hides when one is set rather than show a trend for a different population.
   const { resolved } = useTheme();
-  const trendable = !search.employer && !search.min_layoffs && !search.supplemental;
+  const trendable = !search.employer && !search.min_layoffs && !search.min_county_pct && !search.supplemental;
   const trendParams = {
     bucket: "month" as const,
     state: search.state,
@@ -317,6 +319,7 @@ export function NoticesPage() {
           onChange={handleFilterChange}
           industries={industriesQuery.data}
           showSupplemental
+          showCountyShare
         />
       </div>
 
@@ -343,6 +346,7 @@ export function NoticesPage() {
               industry: search.industry,
               subsector: search.subsector,
               min_layoffs: search.min_layoffs,
+              min_county_pct: search.min_county_pct,
               after: search.after,
               before: search.before,
             }}
@@ -361,6 +365,7 @@ export function NoticesPage() {
             employer_query: search.employer,
             closure_category: search.closure_category,
             min_layoffs: search.min_layoffs,
+            min_county_pct: search.min_county_pct,
           }}
           defaultOpen
         />

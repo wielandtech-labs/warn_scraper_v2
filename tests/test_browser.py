@@ -310,6 +310,26 @@ def test_notice_shows_its_share_of_county_jobs(ui: Ui) -> None:
     expect(ui.page.get_by_text("30,000 (2024 average)")).to_be_visible()
 
 
+def test_high_impact_alert_can_be_limited_to_a_state(ui: Ui) -> None:
+    ui.page.goto("/")
+    form = ui.page.locator(".card", has_text="layoff alerts")
+    form.get_by_label("Only high-impact layoffs").check()
+    form.get_by_label("State").select_option("TX")
+    form.get_by_placeholder("you@example.com").fill("me@example.com")
+    with ui.page.expect_request("**/api/subscriptions") as request:
+        form.get_by_role("button", name="Subscribe").click()
+    body = request.value.post_data_json
+    assert (body["min_county_pct"], body["state"]) == (1, "TX")
+
+
+def test_notices_filter_by_share_of_county_jobs(ui: Ui) -> None:
+    ui.page.goto("/notices?min_county_pct=1")
+    expect(ui.page.locator("tbody tr")).to_have_count(1)
+    expect(ui.page.get_by_label("Minimum share of county jobs")).to_have_value("1")
+    ui.page.get_by_label("Remove filter ≥ 1% of county jobs").click()
+    expect(ui.page).not_to_have_url(re.compile("min_county_pct"))
+
+
 def test_hardest_hit_counties_show_their_sort(ui: Ui, seeded: Session) -> None:
     """The table arrives sorted by share, but its phone sort menu said "County"."""
     seeded.get(Location, 1).county = "Dallas"

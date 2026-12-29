@@ -6,6 +6,9 @@ tests can drive it directly. A digest contains the notices discovered
 watermark is advanced to ``now`` after a successful send. Notices dated more
 than ~6 months before the run are left out, so a historical backfill (fresh
 ``scraped_at``, old ``notice_date``) doesn't email subscribers about old filings.
+
+Each notice shows its share of county jobs. One that can't be verified says so,
+or is dropped when it is also implausibly large (see ``_county_shares``).
 """
 from __future__ import annotations
 
@@ -19,7 +22,7 @@ from sqlalchemy.orm import Session
 from warn_v2.alerts import describe_scope, is_due, manage_url, notices_url, unsubscribe_url
 from warn_v2.api.filters import apply_notice_filters
 from warn_v2.api.seo import site_base_url
-from warn_v2.db.models import Notice, Subscription
+from warn_v2.db.models import Notice, Subscription, SubscriptionNotice
 from warn_v2.notifications.email import send_email
 from warn_v2.notifications.templates import (
     FONT,
@@ -34,26 +37,40 @@ from warn_v2.notifications.templates import (
     kicker,
     render_shell,
 )
+from warn_v2.social.county_share import MAX_SHARE_PCT, MIN_SHARE_PCT, share_doubt
 from warn_v2.states import state_name
 
 log = logging.getLogger(__name__)
 
 _MAX_PER_DIGEST = 50
 _MAX_NOTICE_AGE = timedelta(days=183)
+# A notice's county and headcount can arrive days after the notice (geocoding,
+# PDF extraction), so county-share alerts look this far back past the watermark.
+_LATE_DATA_WINDOW = timedelta(days=14)
 
 
 def new_notices_for(db: Session, sub: Subscription, now: datetime) -> list[Notice]:
     """Non-superseded notices discovered since the subscription's watermark.
 
     Undated notices still count; dated ones older than ``_MAX_NOTICE_AGE`` don't.
+    A county-share alert also gets earlier ones it hasn't been sent, from up to
+    ``_LATE_DATA_WINDOW`` before the watermark but never from before it began.
     """
     since = sub.last_notified_at or sub.created_at
+    if sub.min_county_pct:
+        since -= _LATE_DATA_WINDOW
     cutoff = (now - _MAX_NOTICE_AGE).date()
     stmt = (
         select(Notice)
         .where(
             Notice.is_superseded.is_(False),
             Notice.scraped_at > since,
+            Notice.scraped_at > (sub.confirmed_at or sub.created_at),
+            Notice.notice_id.not_in(
+                select(SubscriptionNotice.notice_id).where(
+                    SubscriptionNotice.subscription_id == sub.id
+                )
+            ),
             or_(Notice.notice_date.is_(None), Notice.notice_date >= cutoff),
         )
         .order_by(Notice.notice_date.desc().nullslast(), Notice.scraped_at.desc())
@@ -66,11 +83,36 @@ def new_notices_for(db: Session, sub: Subscription, now: datetime) -> list[Notic
         subsector=sub.subsector,
         min_layoffs=sub.min_layoffs,
         closure_category=sub.closure_category,
+        min_county_pct=sub.min_county_pct,
     )
     return list(db.scalars(stmt.limit(_MAX_PER_DIGEST)))
 
 
-def _notice_row(x: Notice, base: str) -> str:
+def _county_shares(
+    db: Session, sub: Subscription, notices: list[Notice], verified: dict[str, bool]
+) -> dict[str, str]:
+    """``notice_id`` -> "3.6% of county jobs", for the shares worth showing.
+
+    Skips small shares, and any too large to believe without verification: those
+    are nearly always a wrong county. ``verified`` memoizes the check (Census
+    API calls) across the subscriptions of one run.
+    """
+    floor = min(sub.min_county_pct or MIN_SHARE_PCT, MIN_SHARE_PCT)
+    labels = {}
+    for n in notices:
+        pct = n.county_impact_pct
+        if pct is None or pct < floor:
+            continue
+        if n.notice_id not in verified:
+            verified[n.notice_id] = share_doubt(db, n) is None
+        if verified[n.notice_id]:
+            labels[n.notice_id] = f"{pct:.1f}% of county jobs"
+        elif pct <= MAX_SHARE_PCT:
+            labels[n.notice_id] = f"{pct:.1f}% of county jobs, county not confirmed"
+    return labels
+
+
+def _notice_row(x: Notice, base: str, share: str | None) -> str:
     """One row per notice, laid out like the site's notice list: employer
     (linked) + badge over state · date, and the worker count on the right."""
     url = escape(f"{base}/notices/{x.notice_id}")
@@ -80,6 +122,7 @@ def _notice_row(x: Notice, base: str) -> str:
         for part in (
             escape(state_name(x.state) or x.state) if x.state else "",
             fmt_date(x.notice_date),
+            share,
         )
         if part
     )
@@ -104,8 +147,12 @@ def _notice_row(x: Notice, base: str) -> str:
     )
 
 
-def render_digest(sub: Subscription, notices: list[Notice]) -> tuple[str, str, str]:
-    """Return (subject, text_body, html_body) for a digest email."""
+def render_digest(
+    sub: Subscription, notices: list[Notice], shares: dict[str, str] | None = None
+) -> tuple[str, str, str]:
+    """Return (subject, text_body, html_body) for a digest email. ``shares`` is
+    each notice's county-share label, where it has one (``_county_shares``)."""
+    shares = shares or {}
     base = site_base_url()
     scope = describe_scope(sub)
     n = len(notices)
@@ -117,7 +164,8 @@ def render_digest(sub: Subscription, notices: list[Notice]) -> tuple[str, str, s
     text_lines = [f"{n} new WARN notice{plural} ({scope}):", ""]
     for x in notices:
         loc = f" — {x.state}" if x.state else ""
-        affected = f" ({x.layoff_count:,} affected)" if x.layoff_count else ""
+        share = f", {shares[x.notice_id]}" if x.notice_id in shares else ""
+        affected = f" ({x.layoff_count:,} affected{share})" if x.layoff_count else ""
         when = x.notice_date.isoformat() if x.notice_date else ""
         text_lines.append(f"- {x.employer}{loc}{affected} {when}\n  {base}/notices/{x.notice_id}")
     text_lines += ["", f"Manage your alerts: {manage}", f"Unsubscribe: {unsub}"]
@@ -128,7 +176,7 @@ def render_digest(sub: Subscription, notices: list[Notice]) -> tuple[str, str, s
     affected_frag = (
         f" &#183; {total_affected:,} workers affected (where reported)" if total_affected else ""
     )
-    rows = "".join(_notice_row(x, base) for x in notices)
+    rows = "".join(_notice_row(x, base, shares.get(x.notice_id)) for x in notices)
     if n == _MAX_PER_DIGEST:
         # The query is LIMITed, so the true total is unknown — don't claim one.
         rows += (
@@ -165,7 +213,9 @@ def render_digest(sub: Subscription, notices: list[Notice]) -> tuple[str, str, s
     return subject, "\n".join(text_lines), html_body
 
 
-def send_digest(db: Session, sub: Subscription, now: datetime) -> int:
+def send_digest(
+    db: Session, sub: Subscription, now: datetime, verified: dict[str, bool] | None = None
+) -> int:
     """Send one subscription's digest if it has new matches; advance watermark.
 
     Commits on success so each subscriber's watermark is durable independently —
@@ -173,9 +223,12 @@ def send_digest(db: Session, sub: Subscription, now: datetime) -> int:
     Returns the number of notices sent (0 = nothing new, no email sent).
     """
     notices = new_notices_for(db, sub, now)
+    shares = _county_shares(db, sub, notices, {} if verified is None else verified)
+    if sub.min_county_pct:
+        notices = [n for n in notices if n.notice_id in shares]
     if not notices:
         return 0
-    subject, text_body, html_body = render_digest(sub, notices)
+    subject, text_body, html_body = render_digest(sub, notices, shares)
     send_email(
         sub.email,
         subject,
@@ -184,6 +237,9 @@ def send_digest(db: Session, sub: Subscription, now: datetime) -> int:
         unsubscribe_url=unsubscribe_url(sub, site_base_url()),
     )
     sub.last_notified_at = now
+    db.add_all(
+        SubscriptionNotice(subscription_id=sub.id, notice_id=n.notice_id) for n in notices
+    )
     db.commit()
     return len(notices)
 
@@ -201,12 +257,13 @@ def run_digest(db: Session, now: datetime) -> dict[str, int]:
     notices_total = 0
     failed = 0
     not_due = 0
+    verified: dict[str, bool] = {}
     for sub in subs:
         if not is_due(sub, now):
             not_due += 1
             continue
         try:
-            count = send_digest(db, sub, now)
+            count = send_digest(db, sub, now, verified)
         except Exception:
             db.rollback()
             failed += 1

@@ -844,6 +844,19 @@ def test_notices_min_layoffs_filter(api_client, db):
     assert api_client.get("/api/notices?min_layoffs=0").status_code == 422
 
 
+def test_notices_min_county_pct_filter(api_client, db):
+    for employer, count, jobs in (("Big", 300, 10_000), ("Small", 50, 10_000), ("None", 300, None)):
+        n = _notice(db, employer=employer, notice_date=date(2026, 1, 1), layoff_count=count)
+        n.county_employment = jobs
+    db.commit()
+
+    body = api_client.get("/api/notices?min_county_pct=1").json()
+    assert (body["total"], [i["employer"] for i in body["items"]]) == (1, ["Big"])
+    rows = api_client.get("/api/notices/export?format=json&min_county_pct=1").json()
+    assert [r["employer"] for r in rows] == ["Big"]
+    assert api_client.get("/api/notices?min_county_pct=0").status_code == 422
+
+
 def test_companies_industry_filter(api_client, db):
     _company(db, name="Mfg Co", naics_code="332710")
     _company(db, name="Ret Co", naics_code="448140")

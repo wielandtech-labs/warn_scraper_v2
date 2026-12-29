@@ -66,6 +66,7 @@ const validateNoticesSearch = (
   industry?: string;
   subsector?: string;
   min_layoffs?: number;
+  min_county_pct?: number;
   after?: string;
   before?: string;
   page?: number;
@@ -82,6 +83,7 @@ const validateNoticesSearch = (
   industry: (search.industry as string) || undefined,
   subsector: (search.subsector as string) || undefined,
   min_layoffs: search.min_layoffs ? Number(search.min_layoffs) : undefined,
+  min_county_pct: numParam(search.min_county_pct),
   after: (search.after as string) || undefined,
   before: (search.before as string) || undefined,
   page: search.page ? Number(search.page) : undefined,

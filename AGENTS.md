@@ -200,6 +200,10 @@ never the bundled file alone: the table holds the newer years.
 
 Social posts show the share only when `warn_v2/social/county_share.py` can verify
 the county; the site and the exports show every share.
+Alert emails use the same check, but label an unverified share "county not
+confirmed" and drop it only above 25%. High-impact alerts
+(`subscriptions.min_county_pct`) look back 14 days, because a county can arrive
+after the notice; `subscription_notices` keeps them from repeating one.
 
 ---
 
