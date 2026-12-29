@@ -1,10 +1,10 @@
 # Professional, Scientific & Technical Services (NAICS 54) — Industry Scorecard
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Scorecard
 
-**Score: 51/100 — Grade C (stable)**
+**Score: 65/100 — Grade B (easing)**
 
 _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20% notice momentum — each measured against this sector's own recent baseline. Higher is healthier: A = layoffs easing sharply, F = surging._
 
@@ -14,67 +14,71 @@ _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20%
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 77 | 43 | 85 | 305 | 347 |
-| Workers affected | 4,125 | 4,978 | 6,982 | 19,367 | 26,932 |
+| Notices | 49 | 78 | 52 | 315 | 309 |
+| Workers affected | 4,069 | 6,460 | 3,953 | 21,681 | 24,709 |
 
-**Job losses vs prior window: -17.1% · vs same window last year: -40.9% · trailing 12 months vs prior 12: -28.1%**
+**Job losses vs prior window: -37.0% · vs same window last year: 2.9% · trailing 12 months vs prior 12: -12.3%**
 
 ## Sentiment
 
-Job losses in Professional, Scientific & Technical Services eased to 4,125 in the current 90-day window, down 17.1% from 4,978 in the prior window and 40.9% below the 6,982 of the same window last year. Trailing-12-month job losses of 19,367 were 28.1% below the 26,932 of the prior twelve months.
+Job losses in Professional, Scientific & Technical Services eased against the prior window but edged higher than a year ago. They fell to 4,069 from 6,460 in the prior window, while the same window last year stood at 3,953, so the current figure is slightly higher. The trailing 12 months declined to 21,681 from 24,709. Recent weeks may rise as late filings arrive, since states post notices with a delay.
 
-Geography moved in both directions. Washington worsened to 791 from 170 (365.3%) and Virginia rose 24.4% to 509, while Florida recorded 307 with no comparable activity in the prior window. California eased 60.9% to 621.
+By state, New York leads with 968 workers, down from 1,761. California had 692, down from 765, and North Carolina had 536 where no comparable activity was recorded in the prior window. Virginia rose to 535 from 362.
 
-All recorded losses fall in the single 3-digit subsector, Professional, Scientific, and Technical Services.
+The sector reports a single subsector, Professional, Scientific, and Technical Services, so the state view is the more informative one.
 
-BLS reports Professional and business services payrolls fell in each month from 2026-07 through 2026-09, by 9 thousand in the latest month. These WARN figures cover only NAICS-enriched notices and are directional.
+BLS reports that payroll changes in Professional and business services (the closest BLS industry, broader than this sector) were positive in most months from 2025-12 through 2026-11.
+
+These figures cover only NAICS-enriched notices and are directional.
 
 ## Analysis
 
-All three comparisons point to easing, but notices climbed to 77 from 43 in the prior window even as job losses fell, which suggests more, smaller filings. The monthly path ran close to last year until 2026-09, which recorded 1,738 against 4,572 a year earlier.
+The momentum reading shows relief while the seasonal reading is roughly flat, so the current window is lower than the prior one without being unusually light for the time of year.
 
-- Washington and Virginia, where losses rose against the trend.
-- The rising notice count alongside lower job losses.
-- The partial 2026-10 month, which holds only the days so far.
+Losses are spread across several states, with New York, California, North Carolina and Virginia each with several hundred workers. The monthly path shows 2026-09 at 3,611 workers, the largest month in the series. The 2026-12 row is partial and should not be read as a trend.
+
+- Whether New York continues to ease.
+- Whether North Carolina and Virginia keep rising.
+- Whether late filings lift the current-window total.
 
 ## Where this sector is shedding jobs — by state
 
 | State | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Washington | 4 | 791 | 170 | +621 | 365.3% |
-| California | 37 | 621 | 1,589 | -968 | -60.9% |
-| Virginia | 6 | 509 | 409 | +100 | 24.4% |
-| Florida | 2 | 307 | 0 | +307 | new |
-| Texas | 3 | 253 | 320 | -67 | -20.9% |
-| Illinois | 2 | 175 | 187 | -12 | -6.4% |
-| Michigan | 1 | 168 | 573 | -405 | -70.7% |
-| New York | 2 | 164 | 165 | -1 | -0.6% |
-| Indiana | 1 | 151 | 586 | -435 | -74.2% |
-| Wisconsin | 2 | 147 | 69 | +78 | 113.0% |
+| New York | 4 | 968 | 1,761 | -793 | -45.0% |
+| California | 16 | 692 | 765 | -73 | -9.5% |
+| North Carolina | 1 | 536 | 0 | +536 | new |
+| Virginia | 5 | 535 | 362 | +173 | 47.8% |
+| Wisconsin | 1 | 196 | 144 | +52 | 36.1% |
+| Florida | 3 | 193 | 181 | +12 | 6.6% |
+| Texas | 3 | 168 | 243 | -75 | -30.9% |
+| Maryland | 2 | 135 | 89 | +46 | 51.7% |
+| Arizona | 1 | 126 | 90 | +36 | 40.0% |
+| New Jersey | 1 | 113 | 0 | +113 | new |
 
 ## Subsector detail — 3-digit NAICS
 
 | Subsector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Professional, Scientific, and Technical Services | 77 | 4,125 | 4,978 | -853 | -17.1% |
+| Professional, Scientific, and Technical Services | 49 | 4,069 | 6,460 | -2,391 | -37.0% |
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 13 | 1,585 | 900 |
-| 2025-12 | 12 | 700 | 3,125 |
-| 2026-01 | 23 | 979 | 2,111 |
-| 2026-02 | 43 | 1,839 | 4,105 |
-| 2026-03 | 46 | 2,019 | 2,629 |
-| 2026-04 | 43 | 2,520 | 2,031 |
-| 2026-05 | 10 | 1,544 | 2,190 |
-| 2026-06 | 19 | 2,279 | 1,629 |
+| 2026-01 | 23 | 979 | 1,958 |
+| 2026-02 | 44 | 1,876 | 3,606 |
+| 2026-03 | 46 | 1,948 | 2,629 |
+| 2026-04 | 43 | 2,521 | 2,031 |
+| 2026-05 | 10 | 1,468 | 2,190 |
+| 2026-06 | 19 | 2,284 | 1,498 |
 | 2026-07 | 17 | 1,588 | 1,049 |
-| 2026-08 | 19 | 1,445 | 1,395 |
-| 2026-09 | 42 | 1,738 | 4,572 |
-| 2026-10 | 16 | 942 | 1,385 |
+| 2026-08 | 18 | 1,373 | 1,395 |
+| 2026-09 | 46 | 3,611 | 4,725 |
+| 2026-10 | 18 | 1,079 | 1,385 |
+| 2026-11 | 20 | 1,819 | 1,585 |
+| 2026-12 | 10 | 1,111 | 632 |
 
 ---
 
-_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

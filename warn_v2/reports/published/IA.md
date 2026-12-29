@@ -1,94 +1,96 @@
 # Iowa (IA) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 18 | 19 | 31 | 96 | 136 |
-| Workers affected | 578 | 1,140 | 1,042 | 3,810 | 6,060 |
+| Notices | 14 | 25 | 29 | 93 | 144 |
+| Workers affected | 544 | 875 | 1,029 | 3,704 | 6,144 |
 
-**Job losses vs prior window: -49.3% · vs same window last year: -44.5% · trailing 12 months vs prior 12: -37.1%**
+**Job losses vs prior window: -37.8% · vs same window last year: -47.1% · trailing 12 months vs prior 12: -39.7%**
 
 ## Sentiment
 
-Iowa's layoff picture eased on both comparisons. Job losses in the current 90-day window fell to 578 from 1,140 in the prior window (-49.3%) and were 44.5% below the 1,042 recorded in the same window last year. The long-run picture points the same way: 3,810 workers affected over the trailing 12 months, down 37.1% from 6,060. Recent weeks may rise as late filings arrive.
-
-Geographically, losses are spread thinly. Polk eased sharply to 118 from 590, while Winnebago (117) and Woodbury (104) recorded losses where no comparable activity was recorded in the prior window, and Linn rose to 110 from 49.
-
-By industry, Manufacturing remains the largest source at 165, down from 385. Wholesale Trade (94) and Retail Trade (79) appeared with no comparable prior activity, while Public Administration fell to 0 from 192.
-
-The model projects 536 workers affected in 2026-10 (164–908) and 510 in 2026-11 (138–882).
+Job losses in Iowa eased on every comparison: 544 workers in the current 90 days against 875 in the prior window and 1,029 in the same window a year earlier. The trailing 12 months, at 3,704 workers, also declined from 6,144 in the 12 months before. Polk County held the largest share at 204 workers, down from 387, while Linn eased to 51 from 159. Harrison and Jefferson counties recorded 79 and 67 workers with no comparable activity in the prior window. By sector, Finance & Insurance led with 145 workers, Retail Trade followed at 79, and Administrative, Support & Waste Management and Wholesale Trade each recorded 51. The model projects 281 workers affected in 2026-12 (range 0–632) and 440 in 2027-02 (range 89–791).
 
 ## Analysis
 
-Both momentum and the seasonal comparison agree that pressure has eased, and the trailing-12-month decline confirms it is not a single-window artifact. The monthly path shows 2026-09 at 130 against 263 a year earlier, one of the softer months in the series.
+The momentum and seasonal comparisons agree: both point to lower losses than a quarter ago and than a year ago. States post WARN notices late, so recent weeks may rise as late filings arrive.
 
-Concentration is low: no county accounts for more than 118 workers in the current window, which reduces the risk from any single site.
+The sector picture shows where the relief came from. Health Care & Social Assistance and Manufacturing recorded no current-window workers after 275 and 198 in the prior window, while several smaller sectors, including Construction and Professional, Scientific & Technical Services, appeared with no prior-window activity.
 
-- Whether late filings lift the current window toward the prior level.
-- Whether Manufacturing keeps easing after falling to 165 from 385.
-- The model's 2027-03 projection of 685 (313–1,057), the highest in the outlook.
+What to watch:
+
+- Whether the Polk County total keeps easing as late filings arrive.
+- Whether the new activity in Harrison, Jefferson and Black Hawk counties repeats.
+- How the coming spring months compare with the model band, which is wide relative to its central estimates.
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Polk | 6 | 118 | 590 | -472 | -80.0% |
-| Winnebago | 3 | 117 | 0 | +117 | new |
-| Linn | 4 | 110 | 49 | +61 | 124.5% |
-| Woodbury | 2 | 104 | 0 | +104 | new |
+| Polk | 5 | 204 | 387 | -183 | -47.3% |
 | Harrison | 1 | 79 | 0 | +79 | new |
-| Dubuque | 1 | 45 | 1 | +44 | 4400.0% |
-| Buchanan | 1 | 5 | 41 | -36 | -87.8% |
+| Jefferson | 2 | 67 | 0 | +67 | new |
+| Dubuque | 1 | 53 | 46 | +7 | 15.2% |
+| Linn | 2 | 51 | 159 | -108 | -67.9% |
+| Winnebago | 1 | 51 | 117 | -66 | -56.4% |
+| Black Hawk | 1 | 31 | 0 | +31 | new |
+| Johnson | 1 | 8 | 0 | +8 | new |
 | Appanoose | 0 | 0 | 19 | -19 | -100.0% |
-| Cedar | 0 | 0 | 77 | -77 | -100.0% |
-| Iowa | 0 | 0 | 288 | -288 | -100.0% |
+| Buchanan | 0 | 0 | 46 | -46 | -100.0% |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Manufacturing | 6 | 165 | 385 | -220 | -57.1% |
-| Finance & Insurance | 6 | 118 | 122 | -4 | -3.3% |
-| Wholesale Trade | 2 | 94 | 0 | +94 | new |
+| Finance & Insurance | 4 | 145 | 158 | -13 | -8.2% |
 | Retail Trade | 1 | 79 | 0 | +79 | new |
-| Administrative, Support & Waste Management | 1 | 54 | 0 | +54 | new |
-| Public Administration | 0 | 0 | 192 | -192 | -100.0% |
+| Administrative, Support & Waste Management | 1 | 51 | 54 | -3 | -5.6% |
+| Wholesale Trade | 1 | 51 | 94 | -43 | -45.7% |
+| Construction | 1 | 34 | 0 | +34 | new |
+| Professional, Scientific & Technical Services | 1 | 20 | 0 | +20 | new |
+| Other Services (except Public Administration) | 1 | 8 | 0 | +8 | new |
+| Health Care & Social Assistance | 0 | 0 | 275 | -275 | -100.0% |
+| Manufacturing | 0 | 0 | 198 | -198 | -100.0% |
 | Transportation & Warehousing | 0 | 0 | 49 | -49 | -100.0% |
 
-_NAICS coverage: 88.9% of current-window notices have an enriched company._
+_NAICS coverage: 71.4% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 9 | 288 | 248 |
-| 2025-12 | 9 | 326 | 210 |
-| 2026-01 | 7 | 276 | 580 |
-| 2026-02 | 5 | 485 | 110 |
-| 2026-03 | 4 | 145 | 540 |
-| 2026-04 | 25 | 572 | 941 |
-| 2026-05 | 4 | 91 | 548 |
-| 2026-06 | 7 | 665 | 1,108 |
-| 2026-07 | 8 | 384 | 733 |
-| 2026-08 | 13 | 448 | 364 |
+| 2026-01 | 7 | 297 | 580 |
+| 2026-02 | 5 | 662 | 220 |
+| 2026-03 | 4 | 83 | 488 |
+| 2026-04 | 25 | 547 | 900 |
+| 2026-05 | 4 | 65 | 548 |
+| 2026-06 | 9 | 631 | 1,039 |
+| 2026-07 | 8 | 384 | 689 |
+| 2026-08 | 13 | 440 | 413 |
 | 2026-09 | 5 | 130 | 263 |
+| 2026-10 | 8 | 282 | 415 |
+| 2026-11 | 3 | 96 | 288 |
+| 2026-12 | 2 | 87 | 301 |
+
+_The 2026-12 row is a partial month._
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 10 (4–16) | 536 (164–908) |
-| 2026-11 | 8 (2–15) | 510 (138–882) |
-| 2026-12 | 7 (1–14) | 242 (0–614) |
-| 2027-01 | 7 (0–13) | 259 (0–631) |
-| 2027-02 | 9 (2–15) | 310 (0–682) |
-| 2027-03 | 8 (2–14) | 685 (313–1,057) |
+| 2026-12 | 7 (1–13) | 281 (0–632) |
+| 2027-01 | 7 (1–13) | 253 (0–604) |
+| 2027-02 | 9 (3–15) | 440 (89–791) |
+| 2027-03 | 8 (2–14) | 652 (301–1,002) |
+| 2027-04 | 14 (7–20) | 579 (228–930) |
+| 2027-05 | 12 (6–18) | 472 (121–823) |
 
-_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-11); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

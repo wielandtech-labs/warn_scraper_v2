@@ -1,48 +1,54 @@
 # District of Columbia (DC) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 5 | 5 | 7 | 18 | 37 |
-| Workers affected | 459 | 1,566 | 184 | 3,207 | 3,993 |
+| Notices | 1 | 10 | 2 | 19 | 36 |
+| Workers affected | 107 | 2,025 | 76 | 3,314 | 3,960 |
 
-**Job losses vs prior window: -70.7% · vs same window last year: +149.5% · trailing 12 months vs prior 12: -19.7%**
+**Job losses vs prior window: -94.7% · vs same window last year: 40.8% · trailing 12 months vs prior 12: -16.3%**
 
 ## Sentiment
 
-Job losses in the District of Columbia eased 70.7% against the prior window, to 459 workers from 1,566, but worsened 149.5% from 184 in the same window last year. The comparisons point different ways: momentum shows relief, while the seasonal picture is worse. Trailing 12-month losses of 3,207 are 19.7% below the prior 12 months. Recent weeks may rise as late filings arrive.
+The District of Columbia shows diverging comparisons. Job losses fell to 107 workers in the current 90-day window from 2,025 in the prior window (-94.7%), with notices dropping to 1 from 10. Against the same window last year, however, losses rose to 107 from 76 (40.8%). Over the trailing 12 months, losses declined to 3,314 from 3,960 (-16.3%).
 
-All activity is recorded in the District itself.
+The single current notice is in the District itself, so there is no wider geographic spread to report.
 
-Other Services (except Public Administration) accounts for 318 workers, with no comparable activity in the prior window. Administrative, Support & Waste Management rose 120.3% to 141.
+By industry, Professional, Scientific & Technical Services recorded 107 workers with no comparable prior activity. Other Services (except Public Administration) fell to no recorded losses from 380, and Administrative, Support & Waste Management fell to none from 205.
 
-The model projects 175 job losses for 2026-10 (range 0–558) and 198 for 2026-11 (range 0–581).
+The model projects 547 workers affected in 2027-03 (range 168–927).
 
 ## Analysis
 
-The prior window was dominated by 2026-07, when 1,566 workers were affected against 51 a year earlier, so the momentum decline mostly reflects that single month falling out of view. 2026-09 recorded 318 workers where no comparable activity was recorded a year earlier.
+The large drop against the prior window reflects a prior window that held an unusually heavy July, when 1,566 workers were recorded. States post WARN notices late, so recent weeks may rise as late filings arrive.
 
-- Whether the seasonal worsening continues.
-- Other Services, the largest current sector.
+The year-earlier base is very small, which magnifies the percentage rise. The monthly table has gaps for months with no notices. The 2026-12 month does not appear in the table.
+
+What to watch:
+
+- Whether late filings lift the current window.
+- Whether the 2027-03 forecast peak is realized; its band is wide.
+- Whether Professional, Scientific & Technical Services keeps filing.
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| District of Columbia | 5 | 459 | 1,566 | -1,107 | -70.7% |
+| District of Columbia | 1 | 107 | 2,025 | -1,918 | -94.7% |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Other Services (except Public Administration) | 2 | 318 | 0 | +318 | new |
-| Administrative, Support & Waste Management | 2 | 141 | 64 | +77 | +120.3% |
-| Finance & Insurance | 0 | 0 | 85 | -85 | -100% |
+| Professional, Scientific & Technical Services | 1 | 107 | 0 | +107 | new |
+| Administrative, Support & Waste Management | 0 | 0 | 205 | -205 | -100.0% |
+| Finance & Insurance | 0 | 0 | 170 | -170 | -100.0% |
+| Other Services (except Public Administration) | 0 | 0 | 380 | -380 | -100.0% |
 
-_NAICS coverage: 80% of current-window notices have an enriched company._
+_NAICS coverage: 100.0% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
@@ -55,20 +61,21 @@ _NAICS coverage: 80% of current-window notices have an enriched company._
 | 2026-07 | 5 | 1,566 | 51 |
 | 2026-08 | 2 | 141 | 202 |
 | 2026-09 | 3 | 318 | 0 |
+| 2026-11 | 1 | 107 | 0 |
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 2 (1–4) | 175 (0–558) |
-| 2026-11 | 2 (0–3) | 198 (0–581) |
-| 2026-12 | 1 (0–3) | 166 (0–550) |
-| 2027-01 | 2 (0–4) | 172 (0–556) |
-| 2027-02 | 2 (0–4) | 455 (72–839) |
-| 2027-03 | 4 (2–6) | 550 (167–934) |
+| 2026-12 | 0 (0–2) | 160 (0–539) |
+| 2027-01 | 1 (0–3) | 166 (0–545) |
+| 2027-02 | 1 (0–3) | 449 (70–829) |
+| 2027-03 | 4 (2–6) | 547 (168–927) |
+| 2027-04 | 2 (0–4) | 333 (0–713) |
+| 2027-05 | 2 (0–4) | 312 (0–692) |
 
-_Statistical projection (ets-seasonal, fit on 67 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 69 months of history through 2026-11); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

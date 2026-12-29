@@ -1,10 +1,10 @@
 # Agriculture, Forestry, Fishing & Hunting (NAICS 11) — Industry Scorecard
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Scorecard
 
-**Score: 11/100 — Grade F (surging)**
+**Score: 77/100 — Grade B (easing)**
 
 _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20% notice momentum — each measured against this sector's own recent baseline. Higher is healthier: A = layoffs easing sharply, F = surging._
 
@@ -14,51 +14,49 @@ _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20%
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 22 | 6 | 16 | 47 | 29 |
-| Workers affected | 5,090 | 492 | 5,564 | 8,391 | 6,488 |
+| Notices | 9 | 21 | 12 | 46 | 32 |
+| Workers affected | 1,253 | 4,629 | 4,108 | 6,895 | 8,328 |
 
-**Job losses vs prior window: +934.6% · vs same window last year: -8.5% · trailing 12 months vs prior 12: +29.3%**
+**Job losses vs prior window: -72.9% · vs same window last year: -69.5% · trailing 12 months vs prior 12: -17.2%**
 
 ## Sentiment
 
-Job losses in Agriculture, Forestry, Fishing & Hunting worsened sharply against the prior window, rising 934.6% to 5,090 workers across 22 notices from 492. Against the same window last year the picture is milder: losses were 8.5% below the 5,564 recorded then. Over the trailing 12 months losses climbed 29.3% to 8,391 from 6,488.
+Job losses in agriculture, forestry, fishing and hunting eased sharply in the current 90-day window, to 1,253 workers from 4,629 in the prior window and 4,108 in the same window a year earlier. Momentum and the seasonal comparison agree. Over the trailing 12 months, job losses fell to 6,895 from 8,328, although notices numbered 46 against 32. Recent weeks may rise as late filings arrive. These figures cover only NAICS-enriched notices and are directional.
 
-Washington accounts for 4,261 workers, with no comparable activity in the prior window; Ohio (145) and Arizona (140) also recorded no comparable prior activity.
+Geographically, Washington accounts for the largest block at 688 workers, down from 3,573. California worsened, with 501 workers against 257, and Alabama recorded 64 workers where no comparable activity was recorded in the prior window.
 
-Crop Production dominates at 4,607 workers, up 1227.7%, and Support Activities for Agriculture and Forestry rose to 353 from 1. Animal Production and Aquaculture fell 100.0% to 0.
-
-These figures cover only NAICS-enriched notices and are directional.
+By subsector, Crop Production eased to 747 workers from 4,341, while Support Activities for Agriculture and Forestry rose to 506 from 14.
 
 ## Where this sector is shedding jobs — by state
 
 | State | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Washington | 11 | 4,261 | 0 | +4,261 | new |
-| Ohio | 1 | 145 | 0 | +145 | new |
-| Arizona | 2 | 140 | 0 | +140 | new |
-| Kentucky | 1 | 127 | 0 | +127 | new |
-| California | 3 | 110 | 254 | -144 | -56.7% |
-| Georgia | 1 | 110 | 0 | +110 | new |
-| South Carolina | 1 | 73 | 0 | +73 | new |
+| Washington | 3 | 688 | 3,573 | -2,885 | -80.7% |
+| California | 4 | 501 | 257 | +244 | 94.9% |
 | Alabama | 1 | 64 | 0 | +64 | new |
-| Colorado | 1 | 60 | 0 | +60 | new |
-| Michigan | 0 | 0 | 94 | -94 | -100.0% |
+| Minnesota | 1 | 0 | 0 | 0 | — |
+| Arizona | 0 | 0 | 140 | -140 | -100.0% |
+| Colorado | 0 | 0 | 60 | -60 | -100.0% |
+| Georgia | 0 | 0 | 110 | -110 | -100.0% |
+| Kentucky | 0 | 0 | 127 | -127 | -100.0% |
+| New York | 0 | 0 | 47 | -47 | -100.0% |
+| Ohio | 0 | 0 | 145 | -145 | -100.0% |
 
 ## Subsector detail — 3-digit NAICS
 
 | Subsector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Crop Production | 16 | 4,607 | 347 | +4,260 | +1227.7% |
-| Support Activities for Agriculture and Forestry | 5 | 353 | 1 | +352 | +35200.0% |
-| Forestry and Logging | 1 | 130 | 0 | +130 | new |
+| Crop Production | 5 | 747 | 4,341 | -3,594 | -82.8% |
+| Support Activities for Agriculture and Forestry | 4 | 506 | 14 | +492 | 3514.3% |
 | Animal Production and Aquaculture | 0 | 0 | 144 | -144 | -100.0% |
+| Forestry and Logging | 0 | 0 | 130 | -130 | -100.0% |
 
 ## Monthly trend (last 12 months)
 
+The 2026-12 row is partial (days so far only).
+
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 4 | 377 | 0 |
-| 2025-12 | 1 | 1,514 | 51 |
 | 2026-01 | 2 | 47 | 627 |
 | 2026-02 | 1 | 3 | 26 |
 | 2026-03 | 8 | 694 | 101 |
@@ -67,8 +65,10 @@ These figures cover only NAICS-enriched notices and are directional.
 | 2026-07 | 4 | 397 | 4 |
 | 2026-08 | 7 | 1,445 | 10 |
 | 2026-09 | 10 | 2,787 | 3,337 |
-| 2026-10 | 5 | 858 | 2,217 |
+| 2026-10 | 7 | 1,021 | 2,217 |
+| 2026-11 | 1 | 4 | 377 |
+| 2026-12 | 1 | 228 | 1,514 |
 
 ---
 
-_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

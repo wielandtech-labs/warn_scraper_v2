@@ -1,67 +1,69 @@
 # Alabama (AL) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 11 | 3 | 10 | 31 | 34 |
-| Workers affected | 758 | 547 | 1,025 | 2,729 | 4,255 |
+| Notices | 8 | 9 | 9 | 33 | 31 |
+| Workers affected | 1,864 | 559 | 990 | 4,026 | 3,514 |
 
-**Job losses vs prior window: +38.6% · vs same window last year: -26% · trailing 12 months vs prior 12: -35.9%**
+**Job losses vs prior window: 233.5% · vs same window last year: 88.3% · trailing 12 months vs prior 12: 14.6%**
 
 ## Sentiment
 
-Job losses in Alabama worsened against the prior window, rising 38.6% to 758 workers from 547, but they remain 26.0% below the 1,025 recorded in the same window last year. The two comparisons point different ways: momentum has turned up while the seasonal picture is still better than a year ago. Over the longer run, trailing 12-month losses of 2,729 are 35.9% below the prior 12 months.
+Job losses in Alabama rose to 1,864 workers in the current 90-day window from 559 in the prior window, a 233.5% increase, even though notices slipped to 8 from 9. Against the same window last year, losses also rose, to 1,864 from 990. Over the trailing 12 months, losses climbed to 4,026 from 3,514, so momentum, the seasonal comparison and the long-run picture all point the same way.
 
-The current-window losses are spread across counties where no comparable activity was recorded in the prior window, led by Lauderdale (144), Montgomery (117) and Houston (98).
+Losses were concentrated in a few large notices. Jefferson County recorded 716 workers affected against 47 in the prior window. DeKalb County recorded 593, and no comparable activity was recorded there in the prior window. Tuscaloosa County recorded 171 across 2 notices, also with no comparable prior activity.
 
-Manufacturing remains the largest sector at 291 workers, though it eased 38.9% from 476. Construction (144) and Professional, Scientific & Technical Services (143) had no comparable activity in the prior window.
+By industry, Construction accounted for 144 workers with no comparable prior activity. Manufacturing eased to 136 from 317. Professional, Scientific & Technical Services rose to 88 from 55.
 
-The model projects 185 job losses for 2026-10 (range 0–477), easing to 34 in 2026-11 (range 0–327).
+The model projects 373 workers affected in 2026-12 (range 51–696), with 2027-01 at 325 (range 2–647).
 
 ## Analysis
 
-The rise against the prior window comes from a broader spread of smaller notices rather than one large event: 11 notices this window against 3 in the prior. Monthly figures are uneven, with 357 workers in 2026-08 against 132 a year earlier and 52 in 2026-09 against 201. The 2026-10 row is partial and should not be read as a trend.
+The headline rise rests on a small number of notices rather than a broad increase in filings: notice counts were nearly flat between windows. One Jefferson County notice alone accounts for 716 workers in 2026-12, and that month is partial, so it should not be read as a trend or compared with its year-earlier figure.
 
-- Whether new-county activity in Lauderdale, Montgomery and Houston repeats or stays one-off.
-- Whether Manufacturing continues to ease.
-- The wide forecast band, which spans 0 to 477 for 2026-10.
+Several counties that filed in the prior window, among them Houston, Baldwin, Butler and Blount, recorded no notices in the current one. Because states post notices late, recent weeks may be revised as late filings arrive.
+
+What to watch:
+
+- Whether the large Jefferson and DeKalb notices are followed by further filings in the same counties.
+- Manufacturing, which eased but still carries the most notices among enriched sectors.
+- The width of the forecast band, which is wide relative to its central estimates.
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
+| Jefferson | 1 | 716 | 47 | +669 | 1423.4% |
+| DeKalb | 1 | 593 | 0 | +593 | new |
+| Tuscaloosa | 2 | 171 | 0 | +171 | new |
 | Lauderdale | 1 | 144 | 0 | +144 | new |
+| Chambers | 1 | 123 | 0 | +123 | new |
 | Montgomery | 2 | 117 | 0 | +117 | new |
-| Houston | 1 | 98 | 0 | +98 | new |
-| Tuscaloosa | 1 | 88 | 0 | +88 | new |
-| Baldwin | 1 | 66 | 0 | +66 | new |
-| Madison | 1 | 55 | 0 | +55 | new |
-| Butler | 1 | 52 | 0 | +52 | new |
-| Blount | 1 | 50 | 0 | +50 | new |
-| Jefferson | 1 | 47 | 0 | +47 | new |
-| Mobile | 1 | 41 | 0 | +41 | new |
+| Baldwin | 0 | 0 | 66 | -66 | -100.0% |
+| Blount | 0 | 0 | 50 | -50 | -100.0% |
+| Butler | 0 | 0 | 52 | -52 | -100.0% |
+| Houston | 0 | 0 | 98 | -98 | -100.0% |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Manufacturing | 5 | 291 | 476 | -185 | -38.9% |
 | Construction | 1 | 144 | 0 | +144 | new |
-| Professional, Scientific & Technical Services | 2 | 143 | 0 | +143 | new |
-| Administrative, Support & Waste Management | 2 | 116 | 0 | +116 | new |
+| Manufacturing | 2 | 136 | 317 | -181 | -57.1% |
+| Professional, Scientific & Technical Services | 1 | 88 | 55 | +33 | 60.0% |
 | Agriculture, Forestry, Fishing & Hunting | 1 | 64 | 0 | +64 | new |
+| Administrative, Support & Waste Management | 0 | 0 | 116 | -116 | -100.0% |
 
-_NAICS coverage: 100% of current-window notices have an enriched company._
+_NAICS coverage: 62.5% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 1 | 90 | 248 |
-| 2025-12 | 1 | 128 | 711 |
 | 2026-01 | 1 | 79 | 362 |
 | 2026-02 | 7 | 515 | 521 |
 | 2026-03 | 3 | 337 | 600 |
@@ -70,21 +72,23 @@ _NAICS coverage: 100% of current-window notices have an enriched company._
 | 2026-07 | 2 | 150 | 82 |
 | 2026-08 | 6 | 357 | 132 |
 | 2026-09 | 1 | 52 | 201 |
-| 2026-10 | 4 | 349 | 772 |
+| 2026-10 | 5 | 472 | 772 |
+| 2026-11 | 2 | 676 | 90 |
+| 2026-12 | 1 | 716 | 128 |
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 2 (0–4) | 185 (0–477) |
-| 2026-11 | 2 (0–4) | 34 (0–327) |
-| 2026-12 | 2 (0–4) | 204 (0–499) |
-| 2027-01 | 3 (1–5) | 313 (17–609) |
-| 2027-02 | 4 (2–6) | 348 (51–646) |
-| 2027-03 | 3 (1–5) | 260 (0–558) |
+| 2026-12 | 2 (0–4) | 373 (51–696) |
+| 2027-01 | 4 (2–6) | 325 (2–647) |
+| 2027-02 | 4 (2–6) | 262 (0–585) |
+| 2027-03 | 3 (1–5) | 167 (0–490) |
+| 2027-04 | 4 (2–6) | 428 (105–750) |
+| 2027-05 | 3 (1–5) | 332 (10–655) |
 
-_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-11); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

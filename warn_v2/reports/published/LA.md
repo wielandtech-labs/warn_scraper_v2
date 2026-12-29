@@ -1,65 +1,60 @@
 # Louisiana (LA) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 5 | 4 | 6 | 21 | 20 |
-| Workers affected | 639 | 597 | 1,754 | 2,584 | 4,619 |
+| Notices | 7 | 4 | 4 | 21 | 24 |
+| Workers affected | 620 | 766 | 412 | 2,575 | 5,031 |
 
-**Job losses vs prior window: +7.0% · vs same window last year: -63.6% · trailing 12 months vs prior 12: -44.1%**
+**Job losses vs prior window: -19.1% · vs same window last year: 50.5% · trailing 12 months vs prior 12: -48.8%**
 
 ## Sentiment
 
-Louisiana's signals diverge. Current-window job losses rose 7.0% to 639 from 597 in the prior window, but were 63.6% below the 1,754 in the same window last year. The long-run picture has eased: 2,584 workers affected over the trailing 12 months, down 44.1% from 4,619.
-
-Geographically, Jefferson (216), St. James (206) and Lafayette (189) recorded losses where no comparable activity was recorded in the prior window, while Orleans fell to 0 from 344.
-
-By industry, Finance & Insurance (216), Health Care & Social Assistance (208) and Accommodation & Food Services (189) all appeared with no comparable prior activity, while Transportation & Warehousing fell to 0 from 344.
-
-The model projects 95 workers affected in 2026-10 (0–487) and 120 in 2026-11 (0–512).
+Louisiana job losses eased against the prior window, at 620 workers against 766, but worsened against the same window a year earlier, when 412 workers were affected. Momentum and the seasonal comparison therefore point in different directions. The trailing 12 months, at 2,575 workers, declined from 5,031 in the 12 months before. Lafayette led at 450 workers across three notices, with no comparable activity in the prior window. Ouachita recorded 89 workers and Jefferson 53, down from 216. By sector, Accommodation & Food Services recorded 278 workers and Manufacturing 175, both with no comparable activity before. The model projects 122 workers affected in 2026-12 (range 0–484).
 
 ## Analysis
 
-Momentum is slightly worse, but the seasonal and 12-month comparisons both show relief. With only 5 notices in the current window, a single filing can swing the totals considerably, and the location of losses rotated almost entirely between windows.
+The current window is made up of more notices than the prior one, but spread across smaller counts of workers, with Lafayette the main concentration. Transportation & Warehousing and Finance & Insurance recorded no current-window workers after 344 and 216 in the prior window.
 
-The 2026-10 row (217) is partial.
+The monthly path shows 2026-10 with five notices and 359 workers, above its same month a year earlier at 140. The model band is wide relative to its central estimates, with lower bounds of 0 in four of six months.
 
-- Whether the new concentrations in Jefferson and St. James persist.
-- The very wide forecast bands, each with a lower bound of 0.
+What to watch:
+
+- Whether Lafayette notices continue beyond the current window.
+- Whether Accommodation & Food Services notices recur.
+- Whether the seasonal gap against last year persists.
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Jefferson | 1 | 216 | 0 | +216 | new |
-| St. James | 1 | 206 | 0 | +206 | new |
-| Lafayette | 1 | 189 | 0 | +189 | new |
+| Lafayette | 3 | 450 | 0 | +450 | new |
+| Ouachita | 1 | 89 | 0 | +89 | new |
+| Jefferson | 1 | 53 | 216 | -163 | -75.5% |
 | St. John the Baptist | 1 | 26 | 0 | +26 | new |
-| Unknown | 1 | 2 | 27 | -25 | -92.6% |
+| Unknown | 1 | 2 | 0 | +2 | new |
 | Orleans | 0 | 0 | 344 | -344 | -100.0% |
-| Richland | 0 | 0 | 226 | -226 | -100.0% |
+| St. James | 0 | 0 | 206 | -206 | -100.0% |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Finance & Insurance | 1 | 216 | 0 | +216 | new |
-| Health Care & Social Assistance | 2 | 208 | 0 | +208 | new |
-| Accommodation & Food Services | 1 | 189 | 0 | +189 | new |
-| Manufacturing | 1 | 26 | 226 | -200 | -88.5% |
-| Information | 0 | 0 | 27 | -27 | -100.0% |
+| Accommodation & Food Services | 2 | 278 | 0 | +278 | new |
+| Manufacturing | 2 | 175 | 0 | +175 | new |
+| Health Care & Social Assistance | 1 | 2 | 206 | -204 | -99.0% |
+| Finance & Insurance | 0 | 0 | 216 | -216 | -100.0% |
 | Transportation & Warehousing | 0 | 0 | 344 | -344 | -100.0% |
 
-_NAICS coverage: 100.0% of current-window notices have an enriched company._
+_NAICS coverage: 71.4% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-12 | 3 | 272 | 0 |
 | 2026-01 | 2 | 146 | 107 |
 | 2026-02 | 2 | 352 | 570 |
 | 2026-03 | 2 | 82 | 125 |
@@ -68,21 +63,22 @@ _NAICS coverage: 100.0% of current-window notices have an enriched company._
 | 2026-07 | 2 | 344 | 177 |
 | 2026-08 | 1 | 206 | 1,698 |
 | 2026-09 | 1 | 216 | 56 |
-| 2026-10 | 3 | 217 | 140 |
+| 2026-10 | 5 | 359 | 140 |
+| 2026-11 | 2 | 261 | 0 |
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 1 (0–3) | 95 (0–487) |
-| 2026-11 | 1 (0–3) | 120 (0–512) |
-| 2026-12 | 1 (0–3) | 221 (0–613) |
-| 2027-01 | 1 (0–3) | 82 (0–474) |
-| 2027-02 | 1 (0–3) | 324 (0–716) |
-| 2027-03 | 2 (0–4) | 216 (0–608) |
+| 2026-12 | 1 (0–3) | 122 (0–484) |
+| 2027-01 | 1 (0–3) | 176 (0–537) |
+| 2027-02 | 2 (0–4) | 461 (99–823) |
+| 2027-03 | 2 (0–4) | 429 (67–790) |
+| 2027-04 | 2 (0–4) | 277 (0–639) |
+| 2027-05 | 2 (0–4) | 338 (0–700) |
 
-_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 69 months of history through 2026-11); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

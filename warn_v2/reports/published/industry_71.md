@@ -1,10 +1,10 @@
 # Arts, Entertainment & Recreation (NAICS 71) — Industry Scorecard
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Scorecard
 
-**Score: 52/100 — Grade C (stable)**
+**Score: 5/100 — Grade F (surging)**
 
 _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20% notice momentum — each measured against this sector's own recent baseline. Higher is healthier: A = layoffs easing sharply, F = surging._
 
@@ -14,44 +14,48 @@ _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20%
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 4 | 4 | 3 | 14 | 20 |
-| Workers affected | 289 | 598 | 428 | 3,059 | 1,769 |
+| Notices | 6 | 3 | 0 | 18 | 16 |
+| Workers affected | 496 | 273 | 0 | 3,377 | 1,622 |
 
-**Job losses vs prior window: -51.7% · vs same window last year: -32.5% · trailing 12 months vs prior 12: 72.9%**
+**Job losses vs prior window: 81.7% · vs same window last year: new · trailing 12 months vs prior 12: 108.2%**
 
 ## Sentiment
 
-Job losses in Arts, Entertainment & Recreation eased to 289 in the current 90-day window, down 51.7% from 598 in the prior window and 32.5% below the 428 of the same window last year. The long-run picture points the other way: trailing-12-month job losses of 3,059 were 72.9% above the 1,769 of the prior twelve months.
+Job losses in Arts, Entertainment & Recreation worsened against the prior window and the trailing 12 months. They rose to 496 from 273 in the prior window, and no comparable activity was recorded in the same window last year. The trailing 12 months climbed to 3,377 from 1,622.
 
-Pennsylvania recorded 159 with no comparable activity in the prior window, and California eased 11.0% to 130. Illinois and New York, active in the prior window, recorded none.
+By state, California accounts for 448 workers, with no comparable activity recorded in the prior window. Pennsylvania eased to 48 from 111, and New York recorded no notices in the current window.
 
-Amusement, Gambling, and Recreation Industries rose to 289 from 69 (318.8%), while Performing Arts, Spectator Sports & Related Industries recorded none after 529.
+By subsector, Amusement, Gambling, and Recreation Industries rose to 337 from 111. Performing Arts, Spectator Sports & Related Industries held near its prior level at 159 against 162.
 
-BLS reports Leisure and hospitality payrolls rose in 2026-08 and 2026-09, by 10 thousand in the latest month. These WARN figures cover only NAICS-enriched notices and are directional.
+BLS reports that payroll changes in Leisure and hospitality (the closest BLS industry, broader than this sector) were mixed from 2025-12 through 2026-11, with several negative months.
+
+These figures cover only NAICS-enriched notices and are directional.
 
 ## Analysis
 
-The 90-day comparisons ease while the 12-month total is markedly worse, so the C grade reflects that split. With just 4 notices in the current window, the figures are small and swing easily. States post WARN notices with a lag, so recent weeks may rise as late filings arrive.
+Volumes are small, so the sector's grade moves on a handful of filings. Even so, the prior-window and 12-month comparisons point the same way, and California carries nearly all of the current-window total.
 
-- Whether the 12-month total starts to ease.
-- Amusement, Gambling, and Recreation Industries, where losses climbed.
+The monthly path is dominated by 2026-02 at 2,066 workers, which lifts the trailing 12-month figure well above the prior 12. The 2026-12 row is partial and should not be read as a trend.
+
+- Whether California's filing is a one-off.
+- Whether Amusement, Gambling, and Recreation Industries keeps rising.
 
 ## Where this sector is shedding jobs — by state
 
 | State | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Pennsylvania | 2 | 159 | 0 | +159 | new |
-| California | 1 | 130 | 146 | -16 | -11.0% |
-| Hawaii | 1 | 0 | 0 | 0 | — |
-| Illinois | 0 | 0 | 290 | -290 | -100.0% |
+| California | 4 | 448 | 0 | +448 | new |
+| Pennsylvania | 1 | 48 | 111 | -63 | -56.8% |
+| Maryland | 1 | 0 | 0 | 0 | — |
+| Hawaii | 0 | 0 | 0 | 0 | — |
 | New York | 0 | 0 | 162 | -162 | -100.0% |
 
 ## Subsector detail — 3-digit NAICS
 
 | Subsector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Amusement, Gambling, and Recreation Industries | 4 | 289 | 69 | +220 | 318.8% |
-| Performing Arts, Spectator Sports & Related Industries | 0 | 0 | 529 | -529 | -100.0% |
+| Amusement, Gambling, and Recreation Industries | 3 | 337 | 111 | +226 | 203.6% |
+| Performing Arts, Spectator Sports & Related Industries | 3 | 159 | 162 | -3 | -1.9% |
 
 ## Monthly trend (last 12 months)
 
@@ -64,8 +68,10 @@ The 90-day comparisons ease while the 12-month total is markedly worse, so the C
 | 2026-07 | 1 | 162 | 0 |
 | 2026-08 | 1 | 0 | 183 |
 | 2026-09 | 1 | 111 | 245 |
-| 2026-10 | 2 | 178 | 0 |
+| 2026-10 | 4 | 418 | 0 |
+| 2026-11 | 1 | 78 | 0 |
+| 2026-12 | 1 | 0 | 0 |
 
 ---
 
-_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

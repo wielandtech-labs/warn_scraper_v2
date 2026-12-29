@@ -1,67 +1,70 @@
 # Arizona (AZ) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 15 | 12 | 12 | 56 | 56 |
-| Workers affected | 1,004 | 1,893 | 4,226 | 5,818 | 11,376 |
+| Notices | 12 | 12 | 10 | 58 | 57 |
+| Workers affected | 871 | 878 | 3,739 | 5,883 | 11,554 |
 
-**Job losses vs prior window: -47% · vs same window last year: -76.2% · trailing 12 months vs prior 12: -48.9%**
+**Job losses vs prior window: -0.8% · vs same window last year: -76.7% · trailing 12 months vs prior 12: -49.1%**
 
 ## Sentiment
 
-Job losses in Arizona eased on both comparisons: 1,004 workers in the current window, 47.0% below the prior window's 1,893 and 76.2% below the 4,226 recorded a year earlier. Trailing 12-month losses of 5,818 are 48.9% below the prior 12 months. Recent weeks may rise as late filings arrive.
+Job losses in Arizona were essentially flat against the prior window, easing to 871 workers from 878 (-0.8%) on an unchanged 12 notices. Against the same window last year the picture is much better: losses fell to 871 from 3,739 (-76.7%). Over the trailing 12 months, losses declined to 5,883 from 11,554 (-49.1%).
 
-Maricopa accounts for most current losses at 840 workers, down 15.7% from 997. Pinal fell to 0 from 705, and Pima declined 94.3% to 10. Coconino recorded 130 with no comparable activity in the prior window.
+Maricopa County held the largest share, with 527 workers affected, down from 616. Gila County recorded 106 with no comparable prior activity. Notices with an unknown county rose to 132 workers from 23.
 
-Manufacturing eased 76.1% to 196, and Administrative, Support & Waste Management declined 62.6% to 183. Finance & Insurance moved the other way, rising to 143 from 12.
+By industry, Administrative, Support & Waste Management rose to 319 workers from 75. Professional, Scientific & Technical Services rose to 126 from 90, while Manufacturing eased to 122 from 196.
 
-The model projects 652 job losses for 2026-10 (range 0–1,386) and 747 for 2026-11 (range 13–1,481).
+The model projects 792 workers affected in 2026-12 (range 27–1,557).
 
 ## Analysis
 
-Both comparisons and the 12-month picture point to easing. Concentration is high: Maricopa holds 11 of the 15 current-window notices. The monthly path sits below last year in 2026-09 (522 against 838); the 2026-10 row is partial.
+The seasonal comparison and the long-run total both show relief, while the momentum comparison shows little change. The year-earlier window held a very large October (3,158 workers), which sets a high bar for the comparison.
 
-- Late filings that could revise the current window upward.
-- Finance & Insurance, the one sector rising sharply.
-- Forecast levels above the recent monthly run rate, with a wide band.
+Several sectors that filed in the prior window, including Finance & Insurance, Agriculture, Forestry, Fishing & Hunting and Health Care & Social Assistance, recorded no notices in the current one. The 2026-12 month is partial and should not be compared with its year-earlier figure.
+
+What to watch:
+
+- Whether Administrative, Support & Waste Management keeps rising after its jump.
+- The share of notices with no recorded county.
+- The forecast band, which is wide in every month.
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Maricopa | 11 | 840 | 997 | -157 | -15.7% |
-| Coconino | 1 | 130 | 0 | +130 | new |
-| Unknown | 2 | 24 | 15 | +9 | +60% |
-| Pima | 1 | 10 | 176 | -166 | -94.3% |
-| Pinal | 0 | 0 | 705 | -705 | -100% |
+| Maricopa | 6 | 527 | 616 | -89 | -14.4% |
+| Unknown | 3 | 132 | 23 | +109 | 473.9% |
+| Gila | 1 | 106 | 0 | +106 | new |
+| Pima | 1 | 75 | 109 | -34 | -31.2% |
+| Yuma | 1 | 31 | 0 | +31 | new |
+| Coconino | 0 | 0 | 130 | -130 | -100.0% |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Manufacturing | 2 | 196 | 821 | -625 | -76.1% |
-| Administrative, Support & Waste Management | 2 | 183 | 489 | -306 | -62.6% |
-| Finance & Insurance | 2 | 143 | 12 | +131 | +1091.7% |
-| Agriculture, Forestry, Fishing & Hunting | 2 | 140 | 0 | +140 | new |
-| Professional, Scientific & Technical Services | 1 | 90 | 77 | +13 | +16.9% |
-| Wholesale Trade | 1 | 53 | 75 | -22 | -29.3% |
+| Administrative, Support & Waste Management | 4 | 319 | 75 | +244 | 325.3% |
+| Professional, Scientific & Technical Services | 1 | 126 | 90 | +36 | 40.0% |
+| Manufacturing | 1 | 122 | 196 | -74 | -37.8% |
+| Construction | 1 | 76 | 0 | +76 | new |
 | Retail Trade | 1 | 9 | 0 | +9 | new |
-| Health Care & Social Assistance | 0 | 0 | 99 | -99 | -100% |
-| Information | 0 | 0 | 3 | -3 | -100% |
-| Other Services (except Public Administration) | 0 | 0 | 66 | -66 | -100% |
+| Other Services (except Public Administration) | 1 | 5 | 0 | +5 | new |
+| Agriculture, Forestry, Fishing & Hunting | 0 | 0 | 140 | -140 | -100.0% |
+| Finance & Insurance | 0 | 0 | 143 | -143 | -100.0% |
+| Health Care & Social Assistance | 0 | 0 | 99 | -99 | -100.0% |
+| Wholesale Trade | 0 | 0 | 53 | -53 | -100.0% |
 
-_NAICS coverage: 73.3% of current-window notices have an enriched company._
+_NAICS coverage: 75.0% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 5 | 498 | 402 |
-| 2025-12 | 1 | 83 | 7 |
 | 2026-01 | 6 | 309 | 789 |
 | 2026-02 | 4 | 163 | 1,117 |
 | 2026-03 | 2 | 90 | 687 |
@@ -71,21 +74,23 @@ _NAICS coverage: 73.3% of current-window notices have an enriched company._
 | 2026-07 | 1 | 99 | 2,718 |
 | 2026-08 | 6 | 364 | 230 |
 | 2026-09 | 6 | 522 | 838 |
-| 2026-10 | 3 | 118 | 3,158 |
+| 2026-10 | 4 | 123 | 3,158 |
+| 2026-11 | 5 | 459 | 498 |
+| 2026-12 | 2 | 182 | 83 |
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 4 (1–6) | 652 (0–1,386) |
-| 2026-11 | 5 (2–8) | 747 (13–1,481) |
-| 2026-12 | 4 (2–7) | 570 (0–1,305) |
-| 2027-01 | 5 (2–8) | 1,004 (268–1,739) |
-| 2027-02 | 6 (3–9) | 582 (0–1,319) |
-| 2027-03 | 5 (2–8) | 818 (79–1,557) |
+| 2026-12 | 4 (2–7) | 792 (27–1,557) |
+| 2027-01 | 5 (3–8) | 722 (0–1,487) |
+| 2027-02 | 6 (4–9) | 769 (4–1,535) |
+| 2027-03 | 5 (2–8) | 507 (0–1,273) |
+| 2027-04 | 6 (3–8) | 492 (0–1,260) |
+| 2027-05 | 6 (3–8) | 581 (0–1,351) |
 
-_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 70 months of history through 2026-11); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

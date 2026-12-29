@@ -1,68 +1,66 @@
 # Missouri (MO) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 7 | 12 | 7 | 39 | 48 |
-| Workers affected | 387 | 934 | 385 | 3,603 | 5,399 |
+| Notices | 12 | 11 | 8 | 41 | 49 |
+| Workers affected | 1,297 | 983 | 474 | 4,230 | 4,783 |
 
-**Job losses vs prior window: -58.6% · vs same window last year: 0.5% · trailing 12 months vs prior 12: -33.3%**
+**Job losses vs prior window: 31.9% · vs same window last year: 173.6% · trailing 12 months vs prior 12: -11.6%**
 
 ## Sentiment
 
-Job losses reported in Missouri WARN notices eased to 387 in the current 90-day window, down 58.6% from 934 in the prior window. Against the same window last year the level is essentially flat, 0.5% above 385. The long-run picture shows relief: trailing-12-month job losses fell 33.3% to 3,603 from 5,399. Recent weeks may rise as late filings arrive.
+Job losses in Missouri worsened in the current 90-day window: 1,297 workers affected across 12 notices, up from 983 across 11 in the prior window (31.9%) and well above the 474 recorded in the same window last year (173.6%). Momentum and the seasonal comparison therefore point the same way, toward more job losses. The longer view is milder: the trailing 12 months total 4,230 workers affected, down from 4,783 in the 12 months before (-11.6%).
 
-St. Louis still holds the largest share of current losses at 263, though that eased 69.9% from 874. Clay (61), Greene (53) and Taney (10) recorded losses where no comparable activity was recorded in the prior window.
+Losses are concentrated in a few places. Clay County recorded 586 workers affected, up from 61, and Macon County recorded 442 where no comparable activity was recorded in the prior window. St. Louis County eased to 245 from 824. By sector, Manufacturing led with 611 workers affected, up from 406, and Health Care & Social Assistance recorded 524 where no comparable activity was recorded before. Transportation & Warehousing declined to 84 from 143.
 
-By sector, Manufacturing remains the largest at 168 job losses, down 64.3% from 470, and Transportation & Warehousing eased 41.3% to 84. Accommodation & Food Services recorded 69 with no comparable prior activity.
-
-The model projects 258 job losses for 2026-10 (range 0–795) and 466 for 2027-02 (range 0–1,003).
+The model projects 109 workers affected for 2026-12 (range 0–660) and 186 for 2027-01 (range 0–736), a wide band.
 
 ## Analysis
 
-Momentum and the seasonal comparison point in different directions: the sharp drop against the prior window contrasts with a level that matches last year's. The prior window was lifted by 2026-07, which recorded 797 job losses against 310 a year earlier. Since then, 2026-08 recorded 61 against 66 and 2026-09 recorded 209 against 318. The 2026-10 row is partial.
+The rise rests on a small number of large notices rather than broad activity: notices increased only from 11 to 12, while workers affected climbed from 983 to 1,297, driven by two counties. Clay and Macon together account for most of the current-window total, so a single filing can swing the figure.
 
-The forecast bands start at 0 every month, so the model offers little precision at this volume.
+The monthly path shows the same lumpiness. November recorded 1,080 workers affected against 12 in November last year, while December so far is partial, with 5 workers affected, and should not be read as a trend.
 
-- St. Louis, still the largest county despite easing.
-- Manufacturing, the largest current sector.
-- Whether late filings revise the current window upward.
+- Whether Clay and Macon remain isolated or are followed by further large notices.
+- Whether St. Louis County, which eased, stays below its prior-window level.
+- How the forecast band, which starts at 0 for most months, narrows as more data arrives.
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| St. Louis | 4 | 263 | 874 | -611 | -69.9% |
-| Clay | 1 | 61 | 0 | +61 | new |
-| Greene | 1 | 53 | 0 | +53 | new |
+| Clay | 3 | 586 | 61 | +525 | 860.7% |
+| Macon | 1 | 442 | 0 | +442 | new |
+| St. Louis | 4 | 245 | 824 | -579 | -70.3% |
+| Unknown | 3 | 14 | 45 | -31 | -68.9% |
 | Taney | 1 | 10 | 0 | +10 | new |
-| St. Charles | 0 | 0 | 6 | -6 | -100.0% |
-| Unknown | 0 | 0 | 54 | -54 | -100.0% |
+| Greene | 0 | 0 | 53 | -53 | -100.0% |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Manufacturing | 2 | 168 | 470 | -302 | -64.3% |
+| Manufacturing | 3 | 611 | 406 | +205 | 50.5% |
+| Health Care & Social Assistance | 2 | 524 | 0 | +524 | new |
 | Transportation & Warehousing | 1 | 84 | 143 | -59 | -41.3% |
-| Accommodation & Food Services | 1 | 69 | 0 | +69 | new |
-| Construction | 1 | 53 | 0 | +53 | new |
+| Finance & Insurance | 1 | 51 | 45 | +6 | 13.3% |
+| Other Services (except Public Administration) | 1 | 11 | 0 | +11 | new |
 | Retail Trade | 1 | 10 | 64 | -54 | -84.4% |
-| Information | 1 | 3 | 118 | -115 | -97.5% |
-| Finance & Insurance | 0 | 0 | 46 | -46 | -100.0% |
-| Professional, Scientific & Technical Services | 0 | 0 | 93 | -93 | -100.0% |
+| Information | 1 | 3 | 110 | -107 | -97.3% |
+| Professional, Scientific & Technical Services | 1 | 1 | 93 | -92 | -98.9% |
+| Accommodation & Food Services | 0 | 0 | 69 | -69 | -100.0% |
+| Construction | 0 | 0 | 53 | -53 | -100.0% |
 
-_NAICS coverage: 100.0% of current-window notices have an enriched company._
+_NAICS coverage: 91.7% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 4 | 12 | 941 |
-| 2025-12 | 2 | 364 | 33 |
 | 2026-01 | 3 | 246 | 761 |
 | 2026-02 | 3 | 171 | 623 |
 | 2026-03 | 2 | 604 | 395 |
@@ -72,21 +70,23 @@ _NAICS coverage: 100.0% of current-window notices have an enriched company._
 | 2026-07 | 7 | 797 | 310 |
 | 2026-08 | 1 | 61 | 66 |
 | 2026-09 | 4 | 209 | 318 |
-| 2026-10 | 2 | 117 | 98 |
+| 2026-10 | 3 | 128 | 98 |
+| 2026-11 | 6 | 1,080 | 12 |
+| 2026-12 | 2 | 5 | 364 |
 
 ## Outlook — next 6 months (model estimate)
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 4 (2–6) | 258 (0–795) |
-| 2026-11 | 4 (2–5) | 294 (0–830) |
-| 2026-12 | 2 (0–4) | 152 (0–688) |
-| 2027-01 | 4 (2–6) | 289 (0–825) |
-| 2027-02 | 4 (2–6) | 466 (0–1,003) |
-| 2027-03 | 4 (1–6) | 356 (0–892) |
+| 2026-12 | 3 (1–5) | 109 (0–660) |
+| 2027-01 | 4 (2–6) | 186 (0–736) |
+| 2027-02 | 4 (2–6) | 468 (0–1,018) |
+| 2027-03 | 4 (2–6) | 364 (0–915) |
+| 2027-04 | 4 (2–6) | 422 (0–972) |
+| 2027-05 | 4 (2–6) | 480 (0–1,030) |
 
-_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-11); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

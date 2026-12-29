@@ -1,61 +1,50 @@
 # Utah (UT) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 2 | 3 | 5 | 18 | 20 |
-| Workers affected | 898 | 314 | 355 | 2,312 | 3,026 |
+| Notices | 0 | 5 | 6 | 14 | 20 |
+| Workers affected | 0 | 1,212 | 564 | 1,869 | 2,428 |
 
-**Job losses vs prior window: +186.0% · vs same window last year: +153.0% · trailing 12 months vs prior 12: -23.6%**
+**Job losses vs prior window: -100.0% · vs same window last year: -100.0% · trailing 12 months vs prior 12: -23.0%**
 
 ## Sentiment
 
-Utah job losses worsened to 898 in the current 90-day window from 314 in the prior window, a 186.0% rise, and rose 153.0% from 355 in the same window last year. Both comparisons point to a worsening, though the 12-month view is calmer: trailing-12-month job losses of 2,312 are 23.6% below the 3,026 of the prior 12 months.
-
-Geographically, every current-window job loss falls in Utah County, at 898 against 3 in the prior window. Notices without a reported county eased to 0 from 303.
-
-By sector, Manufacturing rose to 723 from 8, and Information recorded 175 where no comparable activity was recorded in the prior window. Health Care & Social Assistance eased to 0 from 303.
-
-The model projects 406 job losses for 2026-11 (range 135–678) and 241 for 2026-12 (range 0–512).
+Utah recorded no notices in the current 90-day window, so job losses fell to 0 from 1,212 in the prior window (-100.0%) and from 564 in the same window last year (-100.0%). Both comparisons point the same way, and the trailing 12 months declined to 1,869 from 2,428 (-23.0%). Recent weeks may rise as late filings arrive, since states post notices late. Geographically, Utah county eased to 0 from 901, Unknown eased to 0 from 303, and Davis eased to 0 from 8. By sector, Manufacturing eased to 0 from 731, Health Care & Social Assistance eased to 0 from 303, and Information eased to 0 from 175. NAICS-enriched figures cover only a minority of notices here, so the sector view is thin. The model projects 259 job losses in December (range 28–490).
 
 ## Analysis
 
-The current window rests on only 2 notices, both in Utah County, so the rise reflects a small number of filings rather than a broad shift. The 2026-08 month carried 723 job losses against 74 a year earlier.
+The entire decline reflects an empty current window rather than a gradual easing. The monthly path shows notices in January through April and July through September, with no rows for the other months.
 
-The long-run comparison still shows relief, which suggests the recent window is a concentrated episode within an easing year. No notices appear for 2026-10 so far.
-
-- Whether Utah County filings continue.
-- Manufacturing, which accounts for most of the current window.
-- Whether the 12-month easing holds as the window rolls forward.
+- Watch whether notices resume as late filings arrive.
+- Watch the forecast band, which the model sets at 28–490 for December and which does not include 0.
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Utah | 2 | 898 | 3 | +895 | 29833.3% |
 | Davis | 0 | 0 | 8 | -8 | -100.0% |
 | Unknown | 0 | 0 | 303 | -303 | -100.0% |
+| Utah | 0 | 0 | 901 | -901 | -100.0% |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Manufacturing | 1 | 723 | 8 | +715 | 8937.5% |
-| Information | 1 | 175 | 0 | +175 | new |
 | Health Care & Social Assistance | 0 | 0 | 303 | -303 | -100.0% |
+| Information | 0 | 0 | 175 | -175 | -100.0% |
+| Manufacturing | 0 | 0 | 731 | -731 | -100.0% |
 | Wholesale Trade | 0 | 0 | 3 | -3 | -100.0% |
 
-_NAICS coverage: 100.0% of current-window notices have an enriched company._
+_NAICS coverage: 0.0% of current-window notices have an enriched company._
 
 ## Monthly trend (last 12 months)
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-11 | 2 | 382 | 1,041 |
-| 2025-12 | 2 | 61 | 116 |
 | 2026-01 | 2 | 60 | 208 |
 | 2026-02 | 2 | 115 | 430 |
 | 2026-03 | 3 | 372 | 227 |
@@ -68,15 +57,15 @@ _NAICS coverage: 100.0% of current-window notices have an enriched company._
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 2 (1–3) | 320 (49–591) |
-| 2026-11 | 2 (1–3) | 406 (135–678) |
-| 2026-12 | 2 (1–3) | 241 (0–512) |
-| 2027-01 | 2 (1–3) | 175 (0–446) |
-| 2027-02 | 1 (0–3) | 174 (0–445) |
-| 2027-03 | 2 (1–4) | 244 (0–515) |
+| 2026-12 | 2 (1–3) | 259 (28–490) |
+| 2027-01 | 2 (1–3) | 361 (130–591) |
+| 2027-02 | 2 (1–4) | 240 (9–470) |
+| 2027-03 | 2 (1–3) | 261 (30–492) |
+| 2027-04 | 1 (0–3) | 153 (0–384) |
+| 2027-05 | 2 (1–4) | 246 (15–477) |
 
-_Statistical projection (ets-seasonal, fit on 71 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 69 months of history through 2026-09); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

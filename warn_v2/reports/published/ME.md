@@ -1,35 +1,34 @@
 # Maine (ME) — WARN Layoff Trends
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Summary
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 3 | 1 | 0 | 8 | 7 |
-| Workers affected | 179 | 100 | 0 | 577 | 457 |
+| Notices | 1 | 2 | 1 | 7 | 7 |
+| Workers affected | 23 | 156 | 176 | 401 | 632 |
 
-**Job losses vs prior window: +79.0% · vs same window last year: no comparable activity was recorded · trailing 12 months vs prior 12: +26.3%**
+**Job losses vs prior window: -85.3% · vs same window last year: -86.9% · trailing 12 months vs prior 12: -36.6%**
 
 ## Sentiment
 
-Insufficient recent WARN activity in Maine to support a trend narrative (3 notices in the current window, 1 in the prior).
+Insufficient recent WARN activity in Maine to support a trend narrative (1 notices in the current window, 2 in the prior).
 
 ## Where layoffs are shifting — by county
 
 | County | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Cumberland | 2 | 125 | 100 | +25 | 25.0% |
-| York | 1 | 54 | 0 | +54 | new |
+| Cumberland | 1 | 23 | 102 | -79 | -77.5% |
+| York | 0 | 0 | 54 | -54 | -100.0% |
 
 ## Industry pressure — NAICS sectors
 
 | Sector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Accommodation & Food Services | 1 | 102 | 0 | +102 | new |
-| Administrative, Support & Waste Management | 1 | 54 | 0 | +54 | new |
 | Retail Trade | 1 | 23 | 0 | +23 | new |
-| Other Services (except Public Administration) | 0 | 0 | 100 | -100 | -100.0% |
+| Accommodation & Food Services | 0 | 0 | 102 | -102 | -100.0% |
+| Administrative, Support & Waste Management | 0 | 0 | 54 | -54 | -100.0% |
 
 _NAICS coverage: 100.0% of current-window notices have an enriched company._
 
@@ -37,7 +36,6 @@ _NAICS coverage: 100.0% of current-window notices have an enriched company._
 
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-12 | 1 | 176 | 1 |
 | 2026-01 | 3 | 122 | 0 |
 | 2026-06 | 1 | 100 | 114 |
 | 2026-08 | 1 | 102 | 0 |
@@ -48,15 +46,15 @@ _NAICS coverage: 100.0% of current-window notices have an enriched company._
 
 | Month | Notices (80% band) | Workers affected (80% band) |
 |---|---:|---:|
-| 2026-10 | 0 (0–1) | 0 (0–80) |
-| 2026-11 | 0 (0–1) | 0 (0–83) |
-| 2026-12 | 0 (0–1) | 28 (0–121) |
-| 2027-01 | 1 (0–2) | 18 (0–111) |
-| 2027-02 | 0 (0–1) | 40 (0–133) |
-| 2027-03 | 1 (0–2) | 62 (0–155) |
+| 2026-12 | 0 (0–1) | 0 (0–76) |
+| 2027-01 | 0 (0–1) | 23 (0–113) |
+| 2027-02 | 1 (0–2) | 8 (0–99) |
+| 2027-03 | 0 (0–1) | 35 (0–125) |
+| 2027-04 | 1 (0–2) | 55 (0–146) |
+| 2027-05 | 1 (0–2) | 46 (0–137) |
 
-_Statistical projection (ets-seasonal, fit on 63 months of history through 2026-09); not recorded data._
+_Statistical projection (ets-seasonal, fit on 64 months of history through 2026-10); not recorded data._
 
 ---
 
-_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._

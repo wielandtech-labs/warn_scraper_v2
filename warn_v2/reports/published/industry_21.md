@@ -1,6 +1,6 @@
 # Mining, Quarrying, Oil & Gas Extraction (NAICS 21) — Industry Scorecard
 
-_Generated 2026-10-30 · Current window 2026-08-02 → 2026-10-30 vs prior 2026-05-04 → 2026-08-01 · same window last year 2025-08-02 → 2025-10-30_
+_Generated 2026-12-28 · Current window 2026-09-30 → 2026-12-28 vs prior 2026-07-02 → 2026-09-29 · same window last year 2025-09-30 → 2025-12-28_
 
 ## Scorecard
 
@@ -14,41 +14,43 @@ _How this score works: 50% 90-day layoff momentum, 30% year-over-year trend, 20%
 
 | Metric | Current 90d | Prior 90d | Same 90d last yr | Trailing 12mo | Prior 12mo |
 |---|---:|---:|---:|---:|---:|
-| Notices | 2 | 1 | 4 | 9 | 14 |
-| Workers affected | 76 | 75 | 220 | 627 | 1,606 |
+| Notices | 3 | 1 | 3 | 10 | 12 |
+| Workers affected | 181 | 76 | 163 | 733 | 1,043 |
 
-**Job losses vs prior window: +1.3% · vs same window last year: -65.5% · trailing 12 months vs prior 12: -61.0%**
+**Job losses vs prior window: +138.2% · vs same window last year: +11.0% · trailing 12 months vs prior 12: -29.7%**
 
 ## Sentiment
 
-Insufficient recent WARN activity in Mining, Quarrying, Oil & Gas Extraction to support a trend narrative (2 notices in the current window, 1 in the prior).
+Insufficient recent WARN activity in Mining, Quarrying, Oil & Gas Extraction to support a trend narrative (3 notices in the current window, 1 in the prior).
 
 ## Where this sector is shedding jobs — by state
 
 | State | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Wisconsin | 1 | 76 | 0 | +76 | new |
-| West Virginia | 1 | 0 | 0 | 0 | — |
-| Pennsylvania | 0 | 0 | 75 | -75 | -100.0% |
+| Texas | 1 | 170 | 0 | +170 | new |
+| West Virginia | 2 | 11 | 0 | +11 | new |
+| Wisconsin | 0 | 0 | 76 | -76 | -100.0% |
 
 ## Subsector detail — 3-digit NAICS
 
 | Subsector | Notices | Workers affected | Prior workers | Δ workers | Δ% |
 |---|---:|---:|---:|---:|---:|
-| Support Activities for Mining | 1 | 76 | 75 | +1 | +1.3% |
-| Mining (except Oil and Gas) | 1 | 0 | 0 | 0 | — |
+| Support Activities for Mining | 1 | 170 | 76 | +94 | 123.7% |
+| Mining (except Oil and Gas) | 2 | 11 | 0 | +11 | new |
 
 ## Monthly trend (last 12 months)
 
+The 2026-12 row is partial (days so far only).
+
 | Month | Notices | Workers affected | Same month last yr |
 |---|---:|---:|---:|
-| 2025-12 | 1 | 75 | 270 |
 | 2026-02 | 4 | 401 | 0 |
 | 2026-03 | 1 | 0 | 430 |
 | 2026-05 | 1 | 75 | 0 |
 | 2026-08 | 1 | 76 | 19 |
 | 2026-10 | 1 | 0 | 88 |
+| 2026-12 | 2 | 181 | 75 |
 
 ---
 
-_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-10-30 figures._
+_Figures computed from non-superseded, NAICS-enriched WARN notices bucketed by notice date; notices without a reported worker count contribute 0 to the workers-affected sums. Written analysis by Claude from the 2026-12-28 figures._
