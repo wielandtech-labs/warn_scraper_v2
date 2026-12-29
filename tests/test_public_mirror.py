@@ -56,6 +56,8 @@ def test_frame_is_public_columns_only(db):
     assert pd.isna(df.set_index("notice_id").loc["b2", "layoff_count"])  # stays null, not 0
     assert str(df["counted_layoffs"].dtype) == "Int64"
     assert row["counted_layoffs"] == 300 and row["event_id"] == "a1"
+    assert str(df["county_employment"].dtype) == "Int64"
+    assert str(df["county_impact_pct"].dtype) == "float64"
 
 
 def test_card_tells_users_to_sum_counted_layoffs(db):

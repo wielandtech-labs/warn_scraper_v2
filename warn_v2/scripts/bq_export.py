@@ -93,6 +93,14 @@ SCHEMA_SPEC: list[tuple[str, str, str]] = [
      "Workers this notice adds to its event (often 0 for a restatement). Sum this, "
      "not layoff_count, over notices_active (or WHERE NOT is_superseded) to count each "
      "layoff once; superseded rows stand alone and carry their full count."),
+    ("county_employment", "INTEGER",
+     "All jobs in the worksite county in county_employment_year (BLS QCEW annual average)."),
+    ("county_employment_year", "INTEGER",
+     "Year of county_employment: the year before the notice, or the nearest published."),
+    ("county_impact_pct", "FLOAT",
+     "layoff_count as a percentage of county_employment. Too high when a state files one "
+     "notice for many sites under one county. Don't add it up across notices: some restate "
+     "the same layoff."),
 ]
 
 SNAPSHOT_EXTRA = ("snapshot_date", "DATE", "UTC date of the daily export run.")
@@ -138,6 +146,9 @@ def fetch_export_rows(db: Session, exported_at: datetime | None = None) -> list[
             "is_amendment": n.is_amendment,
             "event_id": n.event_id or n.notice_id,
             "counted_layoffs": n.counted_layoffs,
+            "county_employment": n.county_employment,
+            "county_employment_year": n.county_employment_year,
+            "county_impact_pct": n.county_impact_pct,
             "layoff_count": n.layoff_count,
             "closure_type": n.closure_type,
             "closure_category": n.closure_category,

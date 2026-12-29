@@ -72,9 +72,10 @@ def test_notices_export_csv(api_client, db):
     assert "attachment" in resp.headers["content-disposition"]
     rows = _rows(resp.text)
     assert rows[0][:3] == ["notice_id", "state", "employer"]
-    assert rows[0][-6:] == [
+    assert rows[0][-9:] == [
         "effective_date_estimated", "is_supplemental", "notes",
         "is_amendment", "event_id", "counted_layoffs",
+        "county_employment", "county_employment_year", "county_impact_pct",
     ]
     assert len(rows) == 3  # header + 2 notices
     assert "company_unique_id" not in rows[0]  # enriched columns hidden for anon
@@ -274,6 +275,18 @@ def test_notices_export_supplemental_filter_and_columns(api_client, db):
     assert len(api_client.get("/api/notices/export?format=json").json()) == 2
 
 
+def test_export_carries_the_county_share(api_client, db):
+    n = _notice(db, employer="Mill", layoff_count=100)
+    n.county_employment, n.county_employment_year = 3_000, 2025
+    _notice(db, employer="Nowhere", layoff_count=100, notice_date=date(2026, 1, 1))
+    db.commit()
+    rows = api_client.get("/api/notices/export?format=json").json()
+    assert {
+        r["employer"]: (r["county_employment"], r["county_employment_year"], r["county_impact_pct"])
+        for r in rows
+    } == {"Mill": (3_000, 2025, 3.3333), "Nowhere": (None, None, None)}
+
+
 def test_event_columns_come_after_paid_tier_columns(api_client, db):
     # Positions a paid script reads by index (parent_company_name...) don't move.
     _notice(db, employer="Acme Inc")
@@ -282,9 +295,10 @@ def test_event_columns_come_after_paid_tier_columns(api_client, db):
     _login(api_client, "p2@example.com")
 
     header = _rows(api_client.get("/api/notices/export").text)[0]
-    assert header[-6:] == [
+    assert header[-9:] == [
         "parent_company_name", "global_ultimate_name", "employee_count",
         "is_amendment", "event_id", "counted_layoffs",
+        "county_employment", "county_employment_year", "county_impact_pct",
     ]
 
 

@@ -64,10 +64,14 @@ def industry(notice: Notice) -> str | None:
     return _trusted_label(company) or _trusted_label(company and company.canonical)
 
 
-def render_post(notice: Notice, hashtags: tuple[str, ...] = ()) -> str:
+def render_post(
+    notice: Notice, hashtags: tuple[str, ...] = (), county_share: float | None = None
+) -> str:
     """The alert text; the notice URL is always the last line, with any
-    `hashtags` on the line before it. The employer name is truncated with an
-    ellipsis when the post would run over the limit."""
+    `hashtags` on the line before it. `county_share` must be a verified
+    percentage (county_share.postable_share), and is left out when it doesn't fit.
+    The employer name is truncated with an ellipsis when the post would still run
+    over the limit."""
     count = f"{notice.layoff_count:,}" if notice.layoff_count is not None else "Not published"
     effective = fmt_date(notice.effective_date) or "Pending"
     if notice.effective_date and notice.effective_date_estimated:
@@ -88,10 +92,11 @@ def render_post(notice: Notice, hashtags: tuple[str, ...] = ()) -> str:
         f"• Action: {closure_label(category)}\n" if category in (CLOSURE, LAYOFF) else ""
     )
 
-    def build(employer: str) -> str:
+    def build(employer: str, share_line: str = "") -> str:
         return (
             f"🚨 WARN notice: {employer} ({notice.state})\n\n"
             f"• Workers affected: {count}\n"
+            f"{share_line}"
             f"{action_line}"
             f"{industry_line}"
             f"• Location: {place(notice)}\n"
@@ -101,6 +106,10 @@ def render_post(notice: Notice, hashtags: tuple[str, ...] = ()) -> str:
         )
 
     employer = " ".join(notice.employer.split())
+    if county_share is not None:
+        text = build(employer, f"• Share of county jobs: {county_share:.1f}%\n")
+        if len(text) <= MAX_POST_CHARS:
+            return text
     text = build(employer)
     over = len(text) - MAX_POST_CHARS
     if over > 0:

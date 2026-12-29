@@ -198,6 +198,9 @@ weekly `fetch-bls`. After a script changes counties or notice dates, the share i
 stale until then. Look counties up through `geo/county_employment.load(session)`,
 never the bundled file alone: the table holds the newer years.
 
+Social posts show the share only when `warn_v2/social/county_share.py` can verify
+the county; the site and the exports show every share.
+
 ---
 
 ## PDF streaming endpoint
