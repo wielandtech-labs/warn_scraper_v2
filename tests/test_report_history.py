@@ -49,12 +49,7 @@ def client(tmp_path, monkeypatch: pytest.MonkeyPatch, db) -> TestClient:
     monkeypatch.setattr(reports_mod, "_PUBLISHED_DIR", published)
     monkeypatch.setattr(reports_mod, "_BACKFILL_DIR", tmp_path / "backfill")
 
-    class _Today(date):
-        @classmethod
-        def today(cls) -> date:
-            return date(2026, 4, 10)
-
-    monkeypatch.setattr(reports_mod, "date", _Today)
+    monkeypatch.setattr(reports_mod, "_today", lambda: date(2026, 4, 10))
 
     def _override():
         yield db

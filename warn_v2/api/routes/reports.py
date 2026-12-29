@@ -114,6 +114,10 @@ class ForecastRecord(BaseModel):
     editions: list[ForecastEdition]  # newest first
 
 
+def _today() -> date:  # patched in tests
+    return date.today()
+
+
 def _generated_at(path: Path) -> datetime:
     """The date in the report's "_Generated" line; mtime if it has none."""
     day = generated_on(path.read_text(encoding="utf-8"))
@@ -243,7 +247,7 @@ def get_forecast_record(state: str, db: Session = Depends(get_db)) -> ForecastRe
         )
         actuals = {month: (notices, layoffs) for month, notices, layoffs in series}
 
-    today = date.today()
+    today = _today()
     out: list[ForecastEdition] = []
     for day, points in published.items():
         checks = []
