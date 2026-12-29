@@ -1,4 +1,5 @@
 {{- if .Values.prometheusRule.enabled }}
+{{- $offline := .Values.scraper.offlineStates | nospace | replace "," "|" }}
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -55,7 +56,7 @@ spec:
         - alert: WarnScraperFailing
           expr: >-
             sum by (state) (
-              increase(warn_scrape_attempts_total{status=~"(fetch|parse|storage)_failed"}[50h])
+              increase(warn_scrape_attempts_total{status=~"(fetch|parse|storage)_failed",state!~"{{ $offline }}"}[50h])
             ) >= 2
             unless on (state)
             (time() - warn_scrape_last_success_timestamp_seconds) < 26 * 3600
@@ -74,7 +75,9 @@ spec:
         # page); a once-working state going silent for 8d (past the weekly
         # pass) is a true signal.
         - alert: WarnScrapeStale
-          expr: time() - warn_scrape_last_success_timestamp_seconds > 8 * 86400
+          expr: >-
+            time() - warn_scrape_last_success_timestamp_seconds{state!~"{{ $offline }}"}
+            > 8 * 86400
           for: 1h
           labels:
             severity: warning
@@ -83,6 +86,26 @@ spec:
             description: >-
               State {{ "{{ $labels.state }}" }} has had no successful scrape
               in over 8 days.
+
+        {{- if $offline }}
+
+        # The states in scraper.offlineStates are left out of the alerts above
+        # and below, so without this nobody would learn that one had recovered.
+        - alert: WarnOfflineSourceBack
+          expr: >-
+            min by (state) (
+              time() - warn_scrape_last_success_timestamp_seconds{state=~"{{ $offline }}"}
+            ) < 26 * 3600
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "warn-v2 source for {{ "{{ $labels.state }}" }} is back"
+            description: >-
+              {{ "{{ $labels.state }}" }} scraped successfully again. Remove it
+              from scraper.offlineStates (chart) and from
+              WarnScraperStatePerStateStale (w_homelab) so its failures page.
+        {{- end }}
 
         # Statistical silence (warn_v2/observability/freshness.py): the
         # Poisson probability of a state gaining no new notice for this long
@@ -101,7 +124,7 @@ spec:
         # landing-page link sets change legitimately (a new monthly file),
         # so drift is only an input for the heal agent (/api/freshness).
         - alert: WarnStateSilent
-          expr: min by (state) (warn_state_silence_probability) < 0.001
+          expr: min by (state) (warn_state_silence_probability{state!~"{{ $offline }}"}) < 0.001
           for: 26h
           labels:
             severity: warning

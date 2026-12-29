@@ -174,3 +174,15 @@ def test_smtp_login_comes_from_the_secret(manifests: list[dict]) -> None:
     for name in ("SMTP_HOST", "SMTP_USERNAME", "SMTP_PASSWORD"):
         assert env[name]["valueFrom"]["secretKeyRef"]["name"] == "warn-v2-smtp"
     assert "SMTP_FROM" not in env
+
+
+def test_an_offline_state_neither_fails_the_scrape_nor_pages(manifests: list[dict]) -> None:
+    """One dead source (MS, 2026-12) failed every daily Job, and its alert muted
+    the ones that say the whole scraper has stopped."""
+    args = _jobs(manifests)["warn-v2-warn-v2-scraper"]["template"]["spec"]["containers"][0]["args"]
+    assert args[args.index("--tolerate") + 1] == "GA,MS"
+    (group,) = _one(manifests, "PrometheusRule")["spec"]["groups"]
+    rules = {r["alert"]: r["expr"] for r in group["rules"]}
+    for alert in ("WarnScraperFailing", "WarnScrapeStale", "WarnStateSilent"):
+        assert 'state!~"MS"' in rules[alert]
+    assert 'state=~"MS"' in rules["WarnOfflineSourceBack"]

@@ -48,6 +48,12 @@ scraper:
   # flaky source doesn't mark every Job Failed and churn CronJob/pod-log history.
   # Sustained outages are caught by alerting off scraper_runs, not the exit code.
   tolerateFailures: "GA"  # GA: Playwright source is timeout-prone
+  # States whose source is offline at the publisher's end, comma-separated. Still
+  # tried every day, but a failure neither fails the Job nor pages, and
+  # WarnOfflineSourceBack fires once one works again: then remove it here, and
+  # from WarnScraperStatePerStateStale in w_homelab
+  # (clusters/prod/apps/warn-v2/prometheus-rules.yaml).
+  offlineStates: "MS"  # cyberattack at MDES, PDFs gone since 2026-12-15 (w_homelab#2718)
   # Schedule tiering — fill the lists from `warn-v2 cadence-report` (prod).
   # All three ship empty/disabled: behavior is identical to today until set.
   # States excluded from the daily all-states run; keep equal to
