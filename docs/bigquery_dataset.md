@@ -64,6 +64,8 @@ WHERE snapshot_date = "2026-07-01" AND state = "CA" AND NOT is_superseded
 | `effective_date_estimated` | BOOLEAN | `effective_date` is the notice-period estimate, not a source date. |
 | `is_supplemental` | BOOLEAN | A supplemental filing (IL) adding workers to an earlier notice; `layoff_count` is the added workers only. |
 | `notes` | STRING | Free text the state published about the notice. |
+| `county_employment`, `county_employment_year` | INTEGER | All jobs in the worksite county and the year they were counted (BLS QCEW), normally the year before the notice. |
+| `county_impact_pct` | FLOAT | `layoff_count` as a percentage of `county_employment`. Too high when a state files one notice for many sites under one county. Don't add it up across notices: some restate the same layoff. |
 
 `notices_snapshots` adds a leading `snapshot_date DATE` column.
 

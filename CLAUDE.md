@@ -92,6 +92,9 @@ For a quick loop use `-m "not slow" -n 4` (pytest-xdist); run the full suite
 before a PR. CI runs the two halves as parallel jobs, `test` and `test-slow`.
 Both count: there is no branch protection, so a red `test-slow` won't block a
 merge on its own. Mark a new test `slow` if it takes more than ~1s locally.
+With `-n`, set `OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1`: each worker otherwise
+starts a maths thread per core, and on the 32-core workstation both suites took
+over 9 minutes instead of 1 (2026-12-29).
 
 Cap BLAS/OpenMP threads when running xdist on the workstation: each worker's
 ML tests otherwise spawn a thread per core. On 2026-12-01, `-n 8` with

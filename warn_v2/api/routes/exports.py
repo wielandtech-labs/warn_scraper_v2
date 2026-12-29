@@ -26,7 +26,7 @@ from decimal import Decimal
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import Select, func, select
+from sqlalchemy import Numeric, Select, cast, func, select
 from sqlalchemy.orm import Session, aliased
 
 from warn_v2.api.deps import get_current_user, get_db
@@ -51,7 +51,10 @@ NOTICE_PUBLIC_COLS = [
 # tiers' columns existed: they go after those too, so no column a paid script
 # reads by position moves.
 _NOTICE_EVENT_COLS = ["is_amendment", "event_id", "counted_layoffs"]
-NOTICE_PUBLIC_COLS = [*NOTICE_PUBLIC_COLS, *_NOTICE_EVENT_COLS]
+# Share of county jobs (warn_v2.pipeline.county_impact), last for the same reason.
+_NOTICE_COUNTY_COLS = ["county_employment", "county_employment_year", "county_impact_pct"]
+_NOTICE_TAIL_COLS = [*_NOTICE_EVENT_COLS, *_NOTICE_COUNTY_COLS]
+NOTICE_PUBLIC_COLS = [*NOTICE_PUBLIC_COLS, *_NOTICE_TAIL_COLS]
 _NOTICE_ENRICHED_COLS = [
     "parent_company_name", "global_ultimate_name", "employee_count",
 ]
@@ -156,12 +159,12 @@ def export_notices(
         after=after, before=before, geocoded_only=geocoded_only,
         location_joined=True, company_joined=True,
     )
-    columns = [c for c in NOTICE_PUBLIC_COLS if c not in _NOTICE_EVENT_COLS]
+    columns = [c for c in NOTICE_PUBLIC_COLS if c not in _NOTICE_TAIL_COLS]
     if access.enriched:
         columns += _NOTICE_ENRICHED_COLS
     if access.enterprise:
         columns += _NOTICE_ENTERPRISE_COLS
-    columns += _NOTICE_EVENT_COLS
+    columns += _NOTICE_TAIL_COLS
     return _respond(
         format, columns, _stream_rows(db, stmt.limit(access.cap)), "warn-notices"
     )
@@ -192,6 +195,8 @@ def notice_export_stmt() -> Select:
             Notice.is_amendment,
             func.coalesce(Notice.event_id, Notice.notice_id).label("event_id"),
             Notice.counted_layoffs,
+            Notice.county_employment, Notice.county_employment_year,
+            func.round(cast(Notice.county_impact_pct, Numeric), 4).label("county_impact_pct"),
             Company.name.label("company_name"),
             _trusted(Company.naics_code), _trusted(Company.naics_desc),
             Location.city, Location.county, Location.zip, Location.lat, Location.lon,

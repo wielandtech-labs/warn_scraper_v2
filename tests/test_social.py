@@ -310,6 +310,22 @@ def test_run_posts_records_and_does_not_repost(db, monkeypatch):
 
 
 @respx.mock
+@pytest.mark.parametrize("verified", [True, False])
+def test_run_posts_the_county_share_only_when_verified(db, monkeypatch, verified):
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", "https://discord.test/hook")
+    monkeypatch.setattr(run, "postable_share", lambda db, notice: 3.0 if verified else None)
+    hook = respx.post("https://discord.test/hook").mock(return_value=httpx.Response(204))
+    db.add(_notice("n1", 300))
+    db.commit()
+    run.run_alerts(
+        db, now=NOW, platforms=["discord"], min_layoffs=250, max_posts=5, dry_run=False,
+        http=httpx.Client(),
+    )
+    text = json.loads(hook.calls[0].request.content)["content"]
+    assert ("Share of county jobs: 3.0%" in text) is verified
+
+
+@respx.mock
 def test_run_stops_platform_on_first_failure(db, monkeypatch):
     monkeypatch.setenv("SLACK_WEBHOOK_URL", "https://slack.test/hook")
     hook = respx.post("https://slack.test/hook").mock(return_value=httpx.Response(500))

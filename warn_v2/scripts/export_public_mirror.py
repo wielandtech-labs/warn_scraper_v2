@@ -106,6 +106,16 @@ COLUMN_DOCS: dict[str, tuple[str, str]] = {
                         "layoff_count for an event's first notice, only the increase "
                         "for a later one (usually 0). Sum this column, not layoff_count, "
                         "to count each layoff once."),
+    "county_employment": ("integer", "All jobs in the worksite county in "
+                          "county_employment_year: the annual average from the BLS Quarterly "
+                          "Census of Employment and Wages. Empty when the county is unknown."),
+    "county_employment_year": ("integer", "Year of county_employment: the year before the "
+                               "notice, or the nearest one BLS has published (Connecticut "
+                               "has none before 2024)."),
+    "county_impact_pct": ("decimal", "layoff_count as a percentage of county_employment. Too "
+                          "high when a state files one notice for many sites under one "
+                          "county. Don't add it up across notices: some restate the same "
+                          "layoff."),
     "detail_url": ("url", "The notice's page on WARN Index."),
 }
 # Kaggle unpacks the uploaded .csv.gz and stores it as plain .csv.
@@ -167,10 +177,11 @@ def fetch_frame(db: Session) -> pd.DataFrame:
         columns=NOTICE_PUBLIC_COLS,
     )
     df["detail_url"] = base + "/notices/" + df["notice_id"]
-    for col in ("lat", "lon"):
+    for col in ("lat", "lon", "county_impact_pct"):
         df[col] = pd.to_numeric(df[col]).astype("float64")
     df["layoff_count"] = df["layoff_count"].astype("Int64")
-    df["counted_layoffs"] = df["counted_layoffs"].astype("Int64")
+    for col in ("counted_layoffs", "county_employment", "county_employment_year"):
+        df[col] = df[col].astype("Int64")
     # Dates stay datetime.date objects (pyarrow writes them as date32): going
     # through pd.to_datetime would raise on any source typo outside 1677-2262.
     return blank_implausible(df)[COLUMNS]
@@ -249,6 +260,8 @@ each notice's share, and the site's totals use it.
 Records come from public state filings; `company_name` is WARN
 Index's employer matching, the NAICS fields its industry classification (left
 empty unless the employer match is exact), and `lat`/`lon` its geocoding.
+`county_employment` is from the U.S. Bureau of Labor Statistics, and
+`county_impact_pct` is WARN Index's calculation ({base}/methodology#county-jobs).
 Values that cannot be right are left empty here (a negative `layoff_count`,
 or an `effective_date` more than 2 years before or 5 years after
 `notice_date`); the notice page on WARN Index shows the state's original value.
