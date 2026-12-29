@@ -287,3 +287,22 @@ def test_restated_workers_gauge_counts_live_restatements(
         s.commit()
 
     assert _samples("warn_workers_restated") == {"FL": 500, "TX": 0}
+
+
+def test_report_age_gauge_follows_the_oldest_report(
+    db_session_factory: sessionmaker[Session], tmp_path, monkeypatch
+) -> None:
+    from warn_v2.reports import history
+
+    monkeypatch.setattr(history, "PUBLISHED_DIR", tmp_path)
+    name = "warn_reports_oldest_generated_timestamp_seconds"
+
+    def values() -> list[float]:
+        return [
+            s.value for f in WarnCollector().collect() if f.name == name for s in f.samples
+        ]
+
+    assert values() == []
+    for code, day in (("US", "2026-01-12"), ("TX", "2026-01-05")):
+        (tmp_path / f"{code}.md").write_text(f"# T\n\n_Generated {day} · x_\n", encoding="utf-8")
+    assert values() == [datetime(2026, 1, 5, tzinfo=UTC).timestamp()]
