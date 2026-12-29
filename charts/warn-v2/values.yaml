@@ -245,6 +245,22 @@ bls:
     requests: { cpu: 100m, memory: 256Mi }
     limits:   { cpu: 500m, memory: 512Mi }
 
+# News that may explain recent notices (warn-v2 fetch-news): each company's own
+# newsroom plus GDELT's news index. Shown on the notice pages. No API key.
+news:
+  enabled: false          # flip on in HelmRelease
+  schedule: "40 10 * * *" # daily 10:40, after the scrape and the morning jobs
+  limit: 80               # companies per run, never-searched first
+  sinceDays: 90           # only companies with a notice this recent
+  recheckDays: 14         # search a company again after this many days
+  # GDELT refuses most requests, so a run is mostly waiting (about 80s per
+  # company). Each company is committed as it finishes, so a run cut off here
+  # continues the next day.
+  activeDeadlineSeconds: 14400
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+
 # Transactional email for alert subscriptions. SMTP implicit TLS (port 465);
 # the password comes from a SealedSecret, everything else is plain config.
 smtp:

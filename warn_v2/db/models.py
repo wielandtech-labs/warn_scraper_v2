@@ -96,6 +96,8 @@ class Company(Base):
     logo_checked_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), index=True
     )
+    # Last completed news search (warn_v2.news.run); on canonical rows only.
+    news_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     @property
     def has_logo(self) -> bool:
@@ -131,6 +133,37 @@ class Company(Base):
         # the whole notice list looking for 50 rows that aren't there (#499).
         Index("ix_companies_naics_subsector", text("substr(naics_code, 1, 3)")),
         Index("ix_companies_naics_sector", text("substr(naics_code, 1, 2)")),
+    )
+
+
+class CompanyArticle(Base):
+    """A headline that may explain a company's layoffs, linked from its notices.
+
+    Written by ``warn-v2 fetch-news`` (warn_v2.news). Stored per company, not
+    per notice: one story covers every site's filing, and a notice shows the
+    ones dated near it (warn_v2.news.notice.articles_for_notice).
+    """
+
+    __tablename__ = "company_articles"
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    company_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False
+    )
+    url: Mapped[str] = mapped_column(String(1024), nullable=False)
+    title: Mapped[str] = mapped_column(String(512), nullable=False)
+    # One of warn_v2.news.relevance.TOPICS.
+    topic: Mapped[str] = mapped_column(String(16), nullable=False)
+    # 'company' (its own website) | 'news' (found through GDELT)
+    source: Mapped[str] = mapped_column(String(16), nullable=False)
+    source_name: Mapped[str] = mapped_column(String(256), nullable=False)
+    published_on: Mapped[date] = mapped_column(Date, nullable=False)
+    found_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        UniqueConstraint("company_id", "url", name="uq_company_articles_company_url"),
     )
 
 

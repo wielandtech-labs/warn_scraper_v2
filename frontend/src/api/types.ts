@@ -550,6 +550,16 @@ export interface CompanySummaryOut {
   by_state: { state: string; notice_count: number; layoff_total: number }[];
 }
 
+/** A story that may explain a notice (GET /api/notices/{id}/news). */
+export interface ArticleOut {
+  url: string;
+  title: string;
+  topic: string;
+  source: "company" | "news";
+  source_name: string;
+  published_on: string;
+}
+
 /** One filing in a notice's event (GET /api/notices/{id}/event). */
 export interface EventNoticeOut {
   notice_id: string;

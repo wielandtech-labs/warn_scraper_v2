@@ -10,6 +10,7 @@ import { EmbedButton } from "../components/EmbedDialog";
 import { Figure, Figures } from "../components/Figures";
 import { LocationMap } from "../components/LocationMap";
 import { NoticeList } from "../components/NoticeList";
+import { NoticeNews } from "../components/NoticeNews";
 import { OccupationMix } from "../components/OccupationMix";
 import { PageHeader } from "../components/PageHeader";
 import { QueryError } from "../components/QueryError";
@@ -200,6 +201,8 @@ export function NoticeDetail() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
+          <NoticeNews notice={n} />
+
           {/* Only fetch the mix when a NAICS code exists (~16% of notices);
               the component also renders nothing when OEWS has no pattern. */}
           {n.company?.naics_code && <OccupationMix noticeId={n.notice_id} />}
