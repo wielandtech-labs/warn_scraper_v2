@@ -72,7 +72,8 @@ function ForecastRecord({ state, edition }: { state: string; edition: string }) 
       {started && <EstimateTable points={points} />}
       <p className="text-xs text-slate-500 dark:text-slate-400">
         Recorded figures are today’s counts. States post notices late, so a month stays preliminary
-        until {settled_after_days} days after it ends.
+        until {settled_after_days} days after it ends. A gap in our collection from a state also lowers
+        its count.
       </p>
     </section>
   );
