@@ -104,7 +104,8 @@ export function MethodologyPage() {
         <a href="https://www.gdeltproject.org/" target="_blank" rel="noreferrer">GDELT Project</a>.
         A cause can come years before a notice, so a notice shows stories from any time
         before it was filed (the news lists start in 2020) and up to three months after, the
-        likeliest first. Matching is automatic, by company name, place and date: a story can
+        likeliest first. Matching is automatic, by company name, place and date, and a language
+        model then takes out news stories that seem to be about something else. A story can still
         be about another site or a different decision, and it is{" "}
         <strong>not a stated reason for the layoff</strong>. News links often stop working, so
         each news story also links to the Internet Archive, which has a copy of most of them.

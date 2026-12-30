@@ -281,6 +281,20 @@ newsArchive:
     requests: { cpu: 100m, memory: 512Mi }
     limits:   { cpu: "1", memory: 1536Mi }
 
+# Nightly check by a language model that each press story really is about the
+# employer (warn-v2 vet-news). Needs an Ollama with the model pulled. When it is
+# off, the stories wait, still shown, for the next night.
+newsVetting:
+  enabled: false          # flip on in HelmRelease
+  schedule: "20 9 * * *"  # daily 09:20, after newsArchive's latest end
+  ollamaUrl: http://ollama.ai.svc.cluster.local:11434
+  model: qwen3:14b
+  maxMinutes: 60          # about 0.3 s a story
+  activeDeadlineSeconds: 5400
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits:   { cpu: 500m, memory: 512Mi }
+
 # Transactional email for alert subscriptions. SMTP implicit TLS (port 465);
 # the password comes from a SealedSecret, everything else is plain config.
 smtp:

@@ -1593,6 +1593,30 @@ def scan_headlines_cmd(
         raise click.ClickException("GDELT served no day")
 
 
+@main.command("vet-news")
+@click.option("--ollama-url", envvar="OLLAMA_URL", show_default=True,
+              default="http://ollama.ai.svc.cluster.local:11434")
+@click.option("--model", default="qwen3:14b", show_default=True)
+@click.option("--max-minutes", type=float, default=120, show_default=True,
+              help="Stop after this long; the next run continues")
+@click.option("--dry-run", is_flag=True, help="Print what would be rejected, store nothing")
+def vet_news_cmd(ollama_url: str, model: str, max_minutes: float, dry_run: bool) -> None:
+    """Have a language model check the press stories matched since the last run,
+    and take those that are not about the employer off the notice pages."""
+    from warn_v2.db.session import session_scope
+    from warn_v2.news.vet import Ollama, vet_news
+
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # a line per story
+
+    with session_scope() as session:
+        stats = vet_news(session, Ollama(ollama_url, model), max_minutes=max_minutes,
+                         dry_run=dry_run, echo=click.echo)
+    if stats.stopped:  # paused for a game, or down: OllamaDown alerts on the second
+        click.echo(f"Ollama is not available ({stats.stopped}); the next run continues")
+    click.echo(f"kept={stats.kept} rejected={stats.rejected} unclear={stats.unclear} "
+               f"left={stats.left}")
+
+
 @main.command("cross-check")
 @click.option("--state", default=None, help="Limit to one state abbreviation, e.g. CA")
 @click.option("--json", "as_json", is_flag=True, help="Emit machine-readable JSON")

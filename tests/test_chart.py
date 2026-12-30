@@ -34,6 +34,7 @@ _VALUES = {
         "noticeEnricher", "crossCheck", "bls", "smtp", "alertDigest", "audit",
         "socialAlerts", "reportStorage", "sentimentReport", "mlTrain", "publicMirror",
         "signup", "stripe", "news", "newsArchive",
+        "newsVetting",
     )
 }
 

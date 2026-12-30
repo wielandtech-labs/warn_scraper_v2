@@ -1,0 +1,167 @@
+"""Ask a language model whether each press story really is about the employer.
+
+The matching rules only compare words. They take "Stay At Home order" for the
+store At Home, and a bank's forecast for news about the bank. On 151 headlines
+judged by hand and not used to write the question, qwen3:14b rejected 22 of 23
+wrong stories and kept 121 of 128 good ones.
+
+A story shows until it is rejected, so an Ollama that is off (the GPU is also
+used for games) only delays the check. Rejected stories stay in the table; an
+admin can bring one back.
+"""
+from __future__ import annotations
+
+import json
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import date
+
+import httpx
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session, joinedload
+
+from warn_v2.db.models import Company, CompanyArticle, Notice
+from warn_v2.news.notice import AFTER, in_group
+
+BATCH = 25  # stories per commit
+MAX_NOTICES = 4  # shown to the model
+
+QUESTION = """\
+You check news headlines matched to employers that filed layoff or closure notices (WARN notices) \
+in the US. The matching was automatic, by name, so some headlines are about something else.
+
+Keep a headline when it is about this employer (or its parent, or one of its sites or units) and \
+reports something that can lead to or explain job cuts there: layoffs or furloughs, closing sites, \
+bankruptcy or money trouble, restructuring, a merger or sale, losing a contract, moving, a strike, \
+tariffs hurting it. A purchase by or of the employer counts, and so does selling a part of it, a \
+single site closing for good, all its sites closing in the 2020 pandemic, furloughed staff, a \
+fire, a labor dispute, or a share price that falls because of bankruptcy or lost business. It may \
+be years before the notice, or about another site of the same employer. When it is about this \
+employer and you are not sure, keep it.
+
+Reject it when:
+- it is about another company, place or person that shares words with the name ("Stay At Home \
+order" is not the store At Home; "AT&T Stadium" is a venue)
+- the employer only comments, predicts, lends, or is listed among others
+- it is about the stock market in general, a trade in its shares, a product, sports, an event, \
+opening hours, or a reopening
+- one restaurant or shop closes for a few days
+
+Judge only by the headline and the notices given."""
+# Naming the subject first makes the model look at who the headline is about.
+ANSWER = {
+    "type": "object",
+    "properties": {"about": {"type": "string"}, "keep": {"type": "boolean"}},
+    "required": ["about", "keep"],
+}
+
+
+@dataclass
+class VetStats:
+    kept: int = 0
+    rejected: int = 0
+    unclear: int = 0  # no usable answer; asked again on the next run
+    left: int = 0
+    stopped: str = ""  # why Ollama could not be used
+
+
+class Ollama:
+    def __init__(self, url: str, model: str, client: httpx.Client | None = None) -> None:
+        self._url = url.rstrip("/") + "/api/chat"
+        self._model = model
+        self._client = client or httpx.Client(timeout=120)  # the first call loads the model
+
+    def fits(self, employer: str, notices: str, title: str, day: date) -> bool | None:
+        """None when the model gives no usable answer; httpx.HTTPError when it is
+        not available."""
+        resp = self._client.post(self._url, json={
+            "model": self._model,
+            "stream": False,
+            "think": False,
+            "format": ANSWER,
+            "options": {"temperature": 0, "num_ctx": 2048, "num_predict": 400},
+            "messages": [
+                {"role": "system", "content": QUESTION},
+                {"role": "user", "content": (
+                    f"Employer: {employer}\nIts notices: {notices}\nHeadline ({day}): {title}\n\n"
+                    'In "about", say in at most 12 words who and what the headline is about. '
+                    'Then decide "keep".')},
+            ],
+        })
+        resp.raise_for_status()
+        try:
+            keep = json.loads(resp.json()["message"]["content"])["keep"]
+        except (ValueError, KeyError, TypeError):
+            return None
+        return keep if isinstance(keep, bool) else None
+
+
+def vet_news(
+    session: Session,
+    model: Ollama,
+    *,
+    max_minutes: float,
+    dry_run: bool = False,
+    echo: Callable[[str], None] = lambda _: None,
+) -> VetStats:
+    """Check every press story not checked yet, newest find first, until the time
+    is up. Committed in batches, so a killed run loses little."""
+    stop = time.monotonic() + max_minutes * 60
+    stats = VetStats()
+    unchecked = (CompanyArticle.source == "news", CompanyArticle.fits.is_(None),
+                 CompanyArticle.hidden_at.is_(None))
+    last: int | None = None
+    while not stats.stopped and time.monotonic() < stop:
+        query = select(CompanyArticle).where(*unchecked)
+        if last is not None:
+            query = query.where(CompanyArticle.id < last)
+        batch = list(session.scalars(query.order_by(CompanyArticle.id.desc()).limit(BATCH)))
+        if not batch:
+            break
+        last = batch[-1].id
+        for article in batch:
+            company = session.get_one(Company, article.company_id)
+            try:
+                fits = model.fits(company.name, _notices(session, company, article.published_on),
+                                  article.title, article.published_on)
+            except httpx.HTTPError as exc:
+                stats.stopped = type(exc).__name__
+                break
+            if fits is None:
+                stats.unclear += 1
+                continue
+            if fits:
+                stats.kept += 1
+            else:
+                stats.rejected += 1
+                echo(f"rejected: {company.name} | {article.title}")
+            if not dry_run:
+                article.fits = fits
+        session.commit()
+    stats.left = session.scalar(
+        select(func.count()).select_from(CompanyArticle).where(*unchecked)) or 0
+    return stats
+
+
+def _notices(session: Session, company: Company, day: date) -> str:
+    """The first notices a story from this day could be shown on."""
+    rows = session.scalars(
+        select(Notice)
+        .join(Company, Notice.company_id == Company.id)
+        .options(joinedload(Notice.location))
+        .where(
+            in_group(company.canonical_company_id or company.id),
+            Notice.is_superseded.is_(False),
+            Notice.notice_date >= day - AFTER,
+        )
+        .order_by(Notice.notice_date, Notice.notice_id)
+        .limit(MAX_NOTICES)
+    )
+    return "; ".join(
+        f"{n.notice_date} "
+        + (f"{n.location.city}, " if n.location is not None and n.location.city else "")
+        + n.state
+        + (f" {n.layoff_count} jobs" if n.layoff_count is not None else "")
+        for n in rows
+    ) or "none"

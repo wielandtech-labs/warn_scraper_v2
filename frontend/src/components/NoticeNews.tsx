@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { api } from "../api/client";
@@ -100,7 +100,51 @@ export function NoticeNews({ notice }: { notice: NoticeOut }) {
           </p>
         )
       )}
+      {isAdmin && <Rejected noticeId={notice.notice_id} />}
     </section>
+  );
+}
+
+/** For admins: stories the nightly check took off, to bring back a good one. */
+function Rejected({ noticeId }: { noticeId: string }) {
+  const client = useQueryClient();
+  const rejected = useQuery({
+    queryKey: ["notice", noticeId, "news", "rejected"],
+    queryFn: () => api.adminRejectedArticles(noticeId),
+  });
+  const keep = useMutation({
+    mutationFn: api.adminKeepArticle,
+    onSuccess: () => client.invalidateQueries({ queryKey: ["notice", noticeId, "news"] }),
+  });
+  if (!rejected.data?.length) return null;
+
+  return (
+    <details className="mt-3 text-sm">
+      <summary className="cursor-pointer text-slate-500 dark:text-slate-400">
+        Rejected by the check ({rejected.data.length})
+      </summary>
+      <ul className="mt-2 space-y-2">
+        {rejected.data.map((a) => (
+          <li key={a.id} className="flex items-start justify-between gap-3">
+            <a className="min-w-0 hover:underline" href={a.url} target="_blank" rel="noreferrer">
+              {a.title}
+            </a>
+            <button
+              type="button"
+              className="shrink-0 text-xs font-medium text-sky-700 hover:underline disabled:opacity-50 dark:text-sky-400"
+              disabled={keep.isPending}
+              aria-label={`Keep: ${a.title}`}
+              onClick={() => keep.mutate(a.id)}
+            >
+              Keep
+            </button>
+          </li>
+        ))}
+      </ul>
+      {keep.isError && (
+        <p className="mt-1 text-xs text-red-600 dark:text-red-400">Could not save. Try again.</p>
+      )}
+    </details>
   );
 }
 
