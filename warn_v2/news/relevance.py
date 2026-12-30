@@ -56,11 +56,13 @@ _OTHER_CLOSE = re.compile(
     r"|\bgovernment shutdowns?\b"
     r"|\bclosing (?:costs|arguments|ceremony|date|remarks|time)\b"
     r"|\b(?:up|even|too|so|highest|lowest|record|market|the|us) close\b|\bclose calls?\b"
-    # A road, or a day off: "crash closes I-41", "closed on Christmas".
+    # A road, but not "closes Wall Street office", or a day off: "closed on Christmas".
     r"|\b(?:clos(?:e|es|ed|ing)|shut(?:s|ting)?(?: down)?) (?:\w+ ){0,3}(?:lanes?|roads?|streets?|"
     r"traffic|i-\d+|us[ -]\d+|highway|interstate)\b"
+    r"(?!(?: \S+){0,2} (?:stores?|offices?|locations?|restaurants?|branch(?:es)?|shops?|sites?|"
+    r"hospitals?|hotels?|plants?|factory|warehouses?|facility|center)\b)"
     r"|\bclos(?:e|es|ed|ing) (?:early|(?:on |for |all |over )*(?:the )?(?:entire )?(?:christmas|"
-    r"thanksgiving|easter|new year\S*|july 4\w*|sundays?|weekend))\b"
+    r"thanksgiving|easter|new year\S*|july 4\w*|sundays|weekend))\b"
     r"|\bshut(?:s|ting)? down early\b"
     r"|\b(?:road|lane|street|bridge|school|highway|holiday|airspace) closures?\b"
     r"|\bclos(?:e|es|ed|ing) (?:\w+ ){0,5}gaps?\b|\bholiday (?:hours|schedule)\b.*"
