@@ -1,9 +1,10 @@
 """Ask a language model whether each press story really is about the employer.
 
 The matching rules only compare words. They take "Stay At Home order" for the
-store At Home, and a bank's forecast for news about the bank. On 151 headlines
-judged by hand and not used to write the question, qwen3:14b rejected 22 of 23
-wrong stories and kept 121 of 128 good ones.
+store At Home, and a bank's forecast for news about the bank. On 238 headlines
+of all topics, judged by hand and not used to write the question, qwen3:14b
+rejected 43 of 51 wrong stories and kept 173 of 187 good ones. Test a new wording
+on every topic: one that was fine on closures and layoffs threw out all expansions.
 
 A story shows until it is rejected, so an Ollama that is off (the GPU is also
 used for games) only delays the check. Rejected stories stay in the table; an
@@ -28,25 +29,35 @@ BATCH = 25  # stories per commit
 MAX_NOTICES = 4  # shown to the model
 
 QUESTION = """\
-You check news headlines matched to employers that filed layoff or closure notices (WARN notices) \
-in the US. The matching was automatic, by name, so some headlines are about something else.
+You check news headlines matched to employers that filed layoff or closure notices (WARN \
+notices) in the US. The matching was automatic, by name, so some headlines are about something \
+else.
 
-Keep a headline when it is about this employer (or its parent, or one of its sites or units) and \
-reports something that can lead to or explain job cuts there: layoffs or furloughs, closing sites, \
-bankruptcy or money trouble, restructuring, a merger or sale, losing a contract, moving, a strike, \
-tariffs hurting it. A purchase by or of the employer counts, and so does selling a part of it, a \
-single site closing for good, all its sites closing in the 2020 pandemic, furloughed staff, a \
-fire, a labor dispute, or a share price that falls because of bankruptcy or lost business. It may \
-be years before the notice, or about another site of the same employer. When it is about this \
-employer and you are not sure, keep it.
+Keep a headline when this employer (or its parent, or one of its sites, units or brands) is the \
+one doing or suffering what the headline reports, and it is business news of one of these kinds:
+- layoffs, furloughs, cost cuts, restructuring, bankruptcy, money trouble, losing a contract
+- closing any site, store, branch or restaurant for good, anywhere, even a single one; closing \
+all sites in the 2020 pandemic
+- a merger or acquisition, finished, planned or rumoured: the employer buys another company, is \
+bought, or sells a part of itself or its buildings
+- expanding, building, opening or planning a factory, headquarters, campus, warehouse or other \
+site
+- moving its headquarters or a site
+- a strike or labor dispute of its workers, tariffs affecting its business, a fire
+
+You do not have to see how it led to job cuts: growth and purchases count too, because they \
+often come before cuts. It may be years before the notice, and about another site than the \
+notice. When it is about this employer and you are not sure, keep it.
 
 Reject it when:
 - it is about another company, place or person that shares words with the name ("Stay At Home \
-order" is not the store At Home; "AT&T Stadium" is a venue)
-- the employer only comments, predicts, lends, or is listed among others
-- it is about the stock market in general, a trade in its shares, a product, sports, an event, \
-opening hours, or a reopening
-- one restaurant or shop closes for a few days
+order" is not the store At Home; "AT&T Stadium" is a venue; "Seton Hospital in Ohio" is not a \
+Seton Hospital in Texas)
+- the employer only comments, predicts, lends, advises, is the newspaper that printed the story, \
+or is listed among others
+- it is about people trading the employer's shares, a price of the shares, the stock market, a \
+product, an appointment, sports, an event, opening hours, or a reopening
+- a place closes only for some days or weeks, such as for weather, repairs or remodeling
 
 Judge only by the headline and the notices given."""
 # Naming the subject first makes the model look at who the headline is about.
