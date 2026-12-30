@@ -24,6 +24,12 @@ function googleNewsUrl(n: NoticeOut): string {
   return `https://news.google.com/search?${new URLSearchParams({ q })}`;
 }
 
+/** The Internet Archive's copy closest to the story's date, for when the
+ *  original link dies. It answers with its own page if it has no copy. */
+function archivedUrl(a: ArticleOut): string {
+  return `https://web.archive.org/web/${a.published_on.replaceAll("-", "")}/${a.url}`;
+}
+
 /** Headlines that may explain the notice, found by `warn-v2 fetch-news`.
  *  Older notices were never searched, so every notice offers a news search. */
 export function NoticeNews({ notice }: { notice: NoticeOut }) {
@@ -107,6 +113,21 @@ function Story({ article: a, isAdmin }: { article: ArticleOut; isAdmin: boolean 
             a.source === "company" ? `${a.source_name} (company website)` : a.source_name,
             fmtDate(a.published_on),
           ].join(" · ")}
+          {/* The SEC keeps its filings for good. */}
+          {a.source !== "sec" && (
+            <>
+              {" · "}
+              <a
+                className="underline"
+                href={archivedUrl(a)}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Archived copy: ${a.title}`}
+              >
+                Archived copy
+              </a>
+            </>
+          )}
         </p>
         {hide.isError && (
           <p className="mt-0.5 text-xs text-red-600 dark:text-red-400">

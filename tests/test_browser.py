@@ -365,8 +365,11 @@ def test_notice_links_related_news(ui: Ui, seeded: Session) -> None:
     ))
     seeded.commit()
     ui.page.goto("/notices/tx-1")
-    expect(ui.page.get_by_role("link", name="Kmart to close Dallas warehouse")).to_have_attribute(
+    expect(ui.page.get_by_role(
+        "link", name="Kmart to close Dallas warehouse", exact=True)).to_have_attribute(
         "href", "https://news.test/kmart")
+    expect(ui.page.get_by_role("link", name="Archived copy: Kmart")).to_have_attribute(
+        "href", f"https://web.archive.org/web/{_LAST_MONTH:%Y%m%d}/https://news.test/kmart")
     expect(ui.page.get_by_role("link", name="Search Google News")).to_have_attribute(
         "href", re.compile(r"^https://news\.google\.com/search\?q=%22Kmart\+Corporation%22\+Dallas"))
     expect(ui.page.get_by_role("button", name="Hide")).to_have_count(0)
