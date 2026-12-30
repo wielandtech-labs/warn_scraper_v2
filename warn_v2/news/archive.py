@@ -7,8 +7,9 @@ refuses most requests.
 
 A day is 100-200 MB. We keep only the English headlines that classify() gives a
 topic (under 1 MB), one file per day, for two reasons: a notice filed today is
-explained by stories from the months before it, and changed matching rules need
-no new download. A day's file existing means that day is done.
+explained by stories from years before it, and stricter rules need no new
+download. New topics do: raise EDITION, and every day is downloaded again. A
+day's old file serves until then. A day's file existing means that day is done.
 """
 from __future__ import annotations
 
@@ -33,6 +34,8 @@ logger = logging.getLogger(__name__)
 
 URL = "https://data.gdeltproject.org/gdeltv3/gal/{day:%Y%m%d}{hour:02d}{minute:02d}00.gal.json.gz"
 FIRST_DAY = date(2020, 1, 1)
+# Raise when classify() starts to keep more. 1: no strikes or tariffs.
+EDITION = 2
 WORKERS = 6
 TRIES = 3
 # A recent day without a single file is GDELT running late, not a gap.
@@ -61,13 +64,19 @@ class Archive:
         self._client = client or httpx.Client(timeout=30, headers=HEADERS)
 
     def _path(self, day: date) -> Path:
-        return self._folder / f"{day:%Y}" / f"{day:%Y%m%d}.jsonl.gz"
+        return self._folder / f"{day:%Y}" / f"{day:%Y%m%d}.v{EDITION}.jsonl.gz"
+
+    def _stored(self, day: date) -> list[Path]:
+        """The day's files of any edition, newest first."""
+        old = [p for p in (self._folder / f"{day:%Y}").glob(f"{day:%Y%m%d}.*gz")
+               if p != self._path(day)]
+        return [p for p in [self._path(day), *sorted(old, reverse=True)] if p.exists()]
 
     def has(self, day: date) -> bool:
         return self._path(day).exists()
 
     def missing(self, first: date, last: date) -> list[date]:
-        """Days not stored yet, newest first."""
+        """Days not stored in this edition yet, newest first."""
         days = ((last - timedelta(days=n)) for n in range((last - first).days + 1))
         return [d for d in days if not self.has(d)]
 
@@ -102,6 +111,8 @@ class Archive:
                 row = {"url": h.url, "title": h.title, "desc": h.desc, "domain": h.domain}
                 out.write(json.dumps(row, ensure_ascii=False) + "\n")
         os.replace(tmp, path)
+        for old in self._stored(day)[1:]:
+            old.unlink(missing_ok=True)
 
     def _file(self, day: date, hour: int, minute: int) -> bytes | None:
         url = URL.format(day=day, hour=hour, minute=minute)
@@ -120,12 +131,17 @@ class Archive:
         raise Unavailable(f"{url}: {why}")
 
     def read(self, day: date) -> Iterator[Headline]:
-        if not self.has(day):
+        # Another run may replace an old edition between listing and opening it.
+        for path in [*self._stored(day), self._path(day)]:
+            try:
+                rows = gzip.open(path, "rt", encoding="utf-8")
+            except FileNotFoundError:
+                continue
+            with rows:
+                for line in rows:
+                    r = json.loads(line)
+                    yield Headline(r["url"], r["title"], r["desc"], r["domain"], day)
             return
-        with gzip.open(self._path(day), "rt", encoding="utf-8") as rows:
-            for line in rows:
-                r = json.loads(line)
-                yield Headline(r["url"], r["title"], r["desc"], r["domain"], day)
 
 
 def _topical(body: bytes, day: date) -> Iterator[Headline]:

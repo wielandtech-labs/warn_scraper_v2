@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session, joinedload
 from warn_v2.db.models import Company, CompanyArticle, Notice
 from warn_v2.news import site
 from warn_v2.news.article import Article
-from warn_v2.news.notice import BEFORE, in_group
+from warn_v2.news.notice import in_group
 from warn_v2.news.relevance import classify, search_names, story_key
 from warn_v2.news.sec import Sec, SecUnavailable
 from warn_v2.news.web import Web
@@ -22,6 +22,7 @@ from warn_v2.news.web import Web
 logger = logging.getLogger(__name__)
 
 MAX_URL = 1024
+EARLIEST = date(2000, 1, 1)  # a cause can come years before the notice
 # The same headline this close together is one story on two sites.
 SAME_STORY = timedelta(days=30)
 
@@ -128,11 +129,10 @@ def fetch_news(
         if not notices:
             continue
         website = company.website or next((c.website for c in group if c.website), None)
-        start = min(n.notice_date for n in notices if n.notice_date) - BEFORE
         session.commit()  # don't sit in a transaction while waiting on the network
         try:
             found, sec_answered = find_for_company(
-                company, website, start, today, web=web, sec=sec,
+                company, website, EARLIEST, today, web=web, sec=sec,
             )
         except Exception:
             # One odd page must not cost everyone else their search, nor keep
@@ -153,16 +153,29 @@ def fetch_news(
     return stats
 
 
-def store(session: Session, company_id: int, found: list[tuple[str, Article]]) -> int:
-    """Add the stories the company doesn't have yet; returns how many."""
+# The urls a company has, and its headlines with their dates.
+Known = tuple[set[str], dict[str, list[date]]]
+
+
+def known_stories(session: Session, company_id: int) -> Known:
     urls: set[str] = set()
-    seen: dict[str, list[date]] = {}  # headline -> when
+    seen: dict[str, list[date]] = {}
     for url, title, day in session.execute(
         select(CompanyArticle.url, CompanyArticle.title, CompanyArticle.published_on)
         .where(CompanyArticle.company_id == company_id)
     ):
         urls.add(url)
         seen.setdefault(story_key(title), []).append(day)
+    return urls, seen
+
+
+def store(
+    session: Session, company_id: int, found: list[tuple[str, Article]],
+    known: Known | None = None,
+) -> int:
+    """Add the stories the company doesn't have yet, also to `known`; returns
+    how many."""
+    urls, seen = known or known_stories(session, company_id)
     new = 0
     for topic, a in found:
         if not a.url.startswith(("https://", "http://")) or len(a.url) > MAX_URL or a.url in urls:

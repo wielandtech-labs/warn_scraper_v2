@@ -62,6 +62,40 @@ START = date(2026, 6, 1)
     ("Shareholder Alert: law firm investigates merger of Acme", None),
     ("Acme to launch new bidet seats, expand partnerships", None),
     ("Closing the equine nutrition gap", None),
+    ("Acme workers go on strike in Tennessee", "strike"),
+    ("Acme machinists vote to strike", "strike"),
+    ("Second strike in a year at Acme: nurses walk off the job", "strike"),
+    ("Acme locks out union workers", "strike"),
+    ("Acme lays off 200 as strike drags on", "layoffs"),
+    ("Acme strikes deal with union", None),
+    ("Acme strikes a tentative labor agreement with union", None),
+    ("Acme workers strike after rejecting deal", "strike"),
+    ("Strike at Acme ends with new agreement", "strike"),
+    ("Car strikes workers outside Acme store", None),
+    ("Drone strike hits Acme plant, workers hurt", None),
+    ("Lightning strike damages Acme store", None),
+    ("Acme blames tariffs for gloomy forecast", "tariffs"),
+    ("Acme to cut 200 jobs over tariffs", "layoffs"),
+    ("Stocks fall as Acme lays off 200 over tariffs", "layoffs"),
+    ("Acme stock soars after tariff pause", None),
+    ("Acme lowers China GDP forecast due to tariffs", None),
+    ("Acme files new electric tariff", None),
+    ("Trump's tariff delay prolongs uncertainty, Acme says", None),
+    ("Semi-truck carrying Acme catches on fire, shuts down lanes of westbound I-4", None),
+    ("Crash closes I-41 near Acme", None),
+    ("Acme to close Wall Street office", "closure"),
+    ("Acme closes Highway 5 plant", "closure"),
+    ("Acme closing Sunday after 40 years", "closure"),
+    ("Why Acme is closed on Sundays", None),
+    ("Acme US Closes Underwritten Public Offering of Senior Notes", None),
+    ("ACME ANNOUNCES CLOSING OF RIGHTS OFFERING", None),
+    ("Acme will be closed all Christmas weekend in Massachusetts", None),
+    ("Acme to close early on July 3", None),
+    ("Acme plant to close by Christmas", "closure"),
+    ("Acme under investigation after multiple close calls", None),
+    ("Sen. Angus S. King Jr. Sells Acme Inc. (NYSE:ACM) Stock", None),
+    ("Insider Selling: Acme (NYSE:ACM) CAO Sells $140,953.88 in Stock", None),
+    ("Acme (NYSE:ACM) to cut 900 jobs", "layoffs"),
     ("Acme (NASDAQ:ACME) Insider Sells $328,600.00 in Stock", None),
     ("Acme (NYSE:ACME) VP Sells 8,135 Shares", None),
     ("Acme up 8%, on track for highest close since 2015", None),
@@ -95,6 +129,8 @@ def test_search_names():
     ("Weil, Gotshal & Manges expands campus", "", ["weil gotshal manges"], True),
     # Named only in the summary: usually a story about somebody else.
     ("BioMarin laying off 119 in Florida", "Genentech is nearby.", ["genentech"], False),
+    # The name is the place.
+    ("Lakeland to close all parks", "", ["lakeland"], False),
     # The place is part of the name.
     ("Florida Blue expands facilities", "", ["florida blue"], False),
 ])
@@ -242,6 +278,22 @@ def test_archive_keeps_topical_english_headlines_once(tmp_path):
     assert list(archive.read(DAY)) == rows
     assert archive.missing(DAY, DAY + timedelta(days=2)) == [
         DAY + timedelta(days=2), DAY + timedelta(days=1)]
+
+
+def test_archive_uses_an_older_edition_until_the_day_is_downloaded_again(tmp_path, monkeypatch):
+    archive = _archive(tmp_path, {})
+    old, new = _head(1, "Acme layoffs"), _head(2, "Acme workers on strike")
+    archive.save(DAY, [old])
+    (tmp_path / "2026" / "20261203.v2.jsonl.gz").rename(tmp_path / "2026" / "20261203.jsonl.gz")
+    assert list(archive.read(DAY)) == [old]
+    assert archive.missing(DAY, DAY) == [DAY]
+    archive.save(DAY, [new])
+    assert list(archive.read(DAY)) == [new]
+    assert archive.missing(DAY, DAY) == []
+    monkeypatch.setattr("warn_v2.news.archive.EDITION", 3)
+    assert (list(archive.read(DAY)), archive.missing(DAY, DAY)) == ([new], [DAY])
+    archive.save(DAY, [old, new])
+    assert [p.name for p in (tmp_path / "2026").iterdir()] == ["20261203.v3.jsonl.gz"]
 
 
 def test_archive_tells_a_gap_from_an_outage(tmp_path):
@@ -438,21 +490,24 @@ def _head(n, title, day=DAY, desc=""):
     return Headline(f"https://n.test/{n}", title, desc, "n.test", day)
 
 
-def test_scan_matches_employers_near_their_notices(db, tmp_path):
+def test_scan_matches_stories_from_any_time_before_a_notice(db, tmp_path):
     canon, _ = _company(db, "Genera Energy", days_ago=2000, notice_id="old")
     _company(db, "Genera Energy LLC", days_ago=20, notice_id="n1", canonical_company_id=canon.id)
-    long_ago = DAY - timedelta(days=400)
+    _company(db, "Acme Tools", days_ago=2000, notice_id="acme")
+    long_ago = DAY - timedelta(days=1400)
     remote = {
         DAY: [_head(1, "Genera Energy to close plant"), _head(2, "Genera Energy layoffs"),
               _head(3, "Other Energy layoffs")],
-        long_ago: [_head(4, "Genera Energy layoffs", long_ago)],  # no notice near it
+        long_ago: [_head(4, "Genera Energy layoffs", long_ago),
+                   _head(5, "Acme Tools layoffs", long_ago)],  # long after its only notice
     }
     archive = FakeArchive(tmp_path, remote)
     for since in (DAY, long_ago):
         scan_headlines(db, archive, since=since, today=since + timedelta(days=1), max_minutes=5)
     rows = db.execute(select(CompanyArticle.url, CompanyArticle.company_id, CompanyArticle.topic))
     assert sorted(map(tuple, rows)) == [
-        ("https://n.test/1", canon.id, "closure"), ("https://n.test/2", canon.id, "layoffs")]
+        ("https://n.test/1", canon.id, "closure"), ("https://n.test/2", canon.id, "layoffs"),
+        ("https://n.test/4", canon.id, "layoffs")]
 
 
 def test_scan_finds_older_stories_for_a_new_notice(db, tmp_path):
@@ -523,17 +578,22 @@ def _store(db, company, url, title, day):
     db.commit()
 
 
-def test_notice_articles_window_order_and_merges(db):
+def test_notice_articles_order_and_merges(db):
     canon, _ = _company(db, "Acme", notice_id="a", days_ago=400)
     dupe, notice = _company(db, "Acme LLC", notice_id="b", canonical_company_id=canon.id)
     d = notice.notice_date
     _store(db, canon, "https://n.test/near", "Acme closing a plant", d - timedelta(days=1))
     _store(db, canon, "https://m.test/near", "Acme closing a plant!", d - timedelta(days=2))
     _store(db, canon, "https://n.test/place", "Acme closing in Tennessee", d - timedelta(days=90))
-    _store(db, dupe, "https://n.test/dupe", "Acme to shut site", d + timedelta(days=30))
-    _store(db, canon, "https://n.test/old", "Acme closing years ago", d - timedelta(days=300))
-    assert [a.url for a in articles_for_notice(db, notice)] == [
-        "https://n.test/place", "https://n.test/near", "https://n.test/dupe"]
+    _store(db, dupe, "https://n.test/dupe", "Acme to shut down site", d + timedelta(days=30))
+    _store(db, canon, "https://n.test/late", "Acme closing again", d + timedelta(days=91))
+    _store(db, canon, "https://n.test/wrong", "Crash closes road at Acme", d)  # stored by old rules
+    _store(db, canon, "https://n.test/other", "Beta closing a plant", d)
+    for years in (1, 2, 3, 4, 5):
+        _store(db, canon, f"https://n.test/{years}", f"Acme closing Tennessee site {years}",
+               d - timedelta(days=370 * years))
+    top = ["place", "near", "dupe", "1", "2", "3"]
+    assert [a.url.split("/")[-1] for a in articles_for_notice(db, notice)] == [*top, "4", "5"]
 
 
 def test_api(db):

@@ -1561,10 +1561,9 @@ def fetch_news_cmd(
               show_default=True, help="Go back to this day (GDELT starts 2020-01-01)")
 @click.option("--max-minutes", type=float, default=180, show_default=True,
               help="Start no new download after this long")
-@click.option("--rematch", is_flag=True, help="Match every stored day again (after a rule change)")
 @click.option("--dry-run", is_flag=True, help="Print what would be stored, store nothing")
 def scan_headlines_cmd(
-    archive_dir: Path, since: datetime, max_minutes: float, rematch: bool, dry_run: bool
+    archive_dir: Path, since: datetime, max_minutes: float, dry_run: bool
 ) -> None:
     """Match GDELT's daily article lists against companies that filed notices.
 
@@ -1582,8 +1581,8 @@ def scan_headlines_cmd(
     with session_scope() as session:
         stats = scan_headlines(
             session, Archive(archive_dir), since=max(since.date(), FIRST_DAY),
-            today=datetime.now(UTC).date(), max_minutes=max_minutes, rematch=rematch,
-            dry_run=dry_run, echo=click.echo,
+            today=datetime.now(UTC).date(), max_minutes=max_minutes, dry_run=dry_run,
+            echo=click.echo,
         )
     click.echo(
         f"days_downloaded={stats.downloaded} days_failed={stats.failed} days_left={stats.left} "

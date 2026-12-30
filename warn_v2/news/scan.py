@@ -14,16 +14,13 @@ from sqlalchemy.orm import Session
 from warn_v2.db.models import Company, Location, Notice
 from warn_v2.news.archive import Archive, Headline, Unavailable
 from warn_v2.news.article import Article
-from warn_v2.news.notice import AFTER, BEFORE
+from warn_v2.news.notice import AFTER
 from warn_v2.news.relevance import classify, is_about, mentions_place, norm, search_names, story_key
-from warn_v2.news.run import store
+from warn_v2.news.run import Known, known_stories, store
 from warn_v2.states import state_name
 
 logger = logging.getLogger(__name__)
 
-# Days matched again on every run: a notice filed today is explained by stories
-# from before it. The margin covers notices we scrape late.
-RECENT = BEFORE + timedelta(days=60)
 MAX_PER_DAY = 5  # stories per company and day; a chain's bankruptcy fills hundreds
 MAX_FAILED = 3  # days in a row before the run gives up on GDELT
 
@@ -44,12 +41,10 @@ class _Employer:
     names: list[str]
     notices: list[tuple[date, set[str]]] = field(default_factory=list)
 
-    def places_around(self, day: date) -> set[str]:
-        """Places of the notices a story from this day could be shown on."""
-        return {
-            p for filed, places in self.notices
-            if filed - BEFORE <= day <= filed + AFTER for p in places
-        }
+    def places_after(self, day: date) -> set[str]:
+        """Places of the notices a story from this day could be shown on: all
+        that came after it, however much later."""
+        return {p for filed, places in self.notices if day <= filed + AFTER for p in places}
 
 
 class Matcher:
@@ -99,7 +94,7 @@ class Matcher:
                 for name, employer in self._by_word.get(word, ()):
                     if f" {name} " not in f" {text} ":
                         continue
-                    places = employer.places_around(h.day)
+                    places = employer.places_after(h.day)
                     if not places or not is_about(h.title, h.desc, topic, [name], places):
                         continue
                     label[employer.id] = employer.name
@@ -121,38 +116,37 @@ def scan_headlines(
     since: date,
     today: date,
     max_minutes: float,
-    rematch: bool = False,
     dry_run: bool = False,
     echo: Callable[[str], None] = logger.info,
 ) -> ScanStats:
-    """Match the recent days again, then download and match days we don't have,
-    newest first, until the time is up. A day is stored in the archive only
+    """Match every stored day again, for notices filed and rules changed since:
+    a few minutes. Then download and match days we don't have, newest first,
+    until the time is up. A day is stored in the archive only
     after its stories are committed, so a killed run loses nothing."""
     stop = time.monotonic() + max_minutes * 60
     stats = ScanStats()
     matcher = Matcher(session, since)
     session.commit()  # don't sit in a transaction while downloading
     yesterday = today - timedelta(days=1)
+    known: dict[int, Known] = {}
 
     def save(headlines: Iterable[Headline]) -> None:
         for cid, (name, articles) in matcher.match(headlines).items():
             for a in articles:
                 if dry_run:
                     echo(f"{name} | {a.topic} | {a.published_on} | {a.source_name} | {a.title}")
+            if cid not in known:
+                known[cid] = known_stories(session, cid)
             new = len(articles) if dry_run else store(
-                session, cid, [(a.topic or "", a) for a in articles])
+                session, cid, [(a.topic or "", a) for a in articles], known[cid])
             stats.articles += new
             if new:
                 stats.companies.add(cid)
         session.commit()
 
     missing = archive.missing(since, yesterday)
-    new_days = set(missing)
-    first = since if rematch else max(since, yesterday - RECENT)
-    for n in range((yesterday - first).days + 1):
-        day = yesterday - timedelta(days=n)
-        if day not in new_days:
-            save(archive.read(day))
+    for n in range((yesterday - since).days + 1):
+        save(archive.read(yesterday - timedelta(days=n)))
 
     in_a_row = 0
     for day in missing:

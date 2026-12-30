@@ -8,13 +8,14 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from warn_v2.db.models import Company, CompanyArticle, Notice
-from warn_v2.news.relevance import mentions_place, norm, story_key
+from warn_v2.news.relevance import mentions_place, norm, search_names, still_fits, story_key
 from warn_v2.states import state_name
 
-# How far from the notice a story may be and still help explain it. Longer
-# before than after: causes (a lost contract, a new plant elsewhere) come first.
-BEFORE = timedelta(days=180)
+# A cause can come years before a notice (a merger, a new plant elsewhere), so
+# there is no limit on that side. Much later news is about something else.
 AFTER = timedelta(days=90)
+TOP = 6  # shown first; the page keeps the rest behind a button
+MOST = 200
 
 
 def in_group(company_id: int):
@@ -30,9 +31,10 @@ def places_of(notices: Iterable[Notice]) -> set[str]:
     return places - {""}
 
 
-def articles_for_notice(session: Session, notice: Notice, limit: int = 6) -> list[CompanyArticle]:
-    """Stored articles dated near the notice: those whose headline names its
-    city or state first, then the closest in time.
+def articles_for_notice(session: Session, notice: Notice) -> list[CompanyArticle]:
+    """The company's stories up to shortly after the notice. First the TOP ones:
+    those whose headline names the notice's city or state, from the last year
+    before older ones, then the closest in time. Then the rest, newest first.
 
     Hiding a story hides every copy of its headline, also ones found later:
     wire stories run on many sites."""
@@ -45,22 +47,30 @@ def articles_for_notice(session: Session, notice: Notice, limit: int = 6) -> lis
         .join(Company, CompanyArticle.company_id == Company.id)
         .where(
             in_group(root),
-            CompanyArticle.published_on.between(anchor - BEFORE, anchor + AFTER),
+            CompanyArticle.published_on <= anchor + AFTER,
         )
     )
     articles = list(rows)
     hidden = {_key(a) for a in articles if a.hidden_at is not None}
     places = places_of([notice])
+    names = {n for name, parent in session.execute(
+        select(Company.name, Company.parent_company_name).where(in_group(root))
+    ) for n in search_names(name, parent)}
     ranked = sorted(articles, key=lambda a: (
+        abs(a.published_on - anchor) > timedelta(days=365),
         not mentions_place(norm(a.title), places),
         abs((a.published_on - anchor).days),
         a.id,
     ))
     picked: dict[str, CompanyArticle] = {}
     for a in ranked:
+        if a.source == "news" and not still_fits(a.title, names, places):
+            continue
         if _key(a) not in hidden:
             picked.setdefault(_key(a), a)
-    return list(picked.values())[:limit]
+    stories = list(picked.values())
+    rest = sorted(stories[TOP:], key=lambda a: (a.published_on, a.id), reverse=True)
+    return stories[:TOP] + rest[: MOST - TOP]
 
 
 def _key(a: CompanyArticle) -> str:

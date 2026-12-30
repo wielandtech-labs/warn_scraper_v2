@@ -16,6 +16,12 @@ _SITE = (
     r"manufacturing|operations|(?:distribution|fulfillment) cent(?:er|re)s?)\b"
 )
 
+_LABOR = (
+    r"\b(?:workers?|employees|staff|unions?|unionized|nurses|teachers|drivers|pilots|machinists|"
+    r"mechanics|teamsters|uaw|seiu|ufcw|afscme|cwa|dockworkers|longshoremen|miners|"
+    r"flight attendants|baristas|writers|actors)\b"
+)
+
 # First match wins, so the more telling reason comes first: "files for
 # bankruptcy, will close all stores" is a bankruptcy.
 _TOPICS: list[tuple[str, re.Pattern[str]]] = [
@@ -31,6 +37,14 @@ _TOPICS: list[tuple[str, re.Pattern[str]]] = [
                     r"|\b(?:cut(?:s|ting)?|eliminat\w+|slash\w*|shed(?:s|ding)?|trim\w*)\b"
                     r".{0,30}\b(?:jobs|positions|workers|employees|staff|workforce|roles)\b"
                     r"|\bworkforce reductions?\b|\breduction in force\b|\bfurlough\w*"),
+        ("strike", r"\b(?:on|threaten\w*|avoid\w*|avert\w*|end(?:s|ed|ing)?) strike\b"
+                   r"|\bstrike (?:vote|authori[sz]ation|deadline|threat|looms|begins|ends|enters|"
+                   r"continues|at|against|over|notice)\b|\bstriking\b.{0,20}" + _LABOR
+                   + r"|" + _LABOR + r".{0,60}\b(?:strike|striking|walkouts?|picket\w*)\b"
+                   r"|\bstrike\b.{0,40}" + _LABOR
+                   + r"|\bpicket lines?\b|\bwalk\w* off (?:the )?job\b|\bwork stoppages?\b"
+                   r"|\blabor dispute\b"
+                   r"|\block(?:s|ed|ing)? out\b.{0,20}" + _LABOR),
         ("restructuring", r"\brestructur\w+|\breorgani[sz]\w+|\bconsolidat(?:e|es|ing|ion)\b"
                           r"|\bcost[ -](?:cutting|savings?|reductions?)\b"
                           r"|\b(?:loses|lost|loss of)\b.{0,30}\bcontract\b"),
@@ -41,10 +55,17 @@ _TOPICS: list[tuple[str, re.Pattern[str]]] = [
                       + r"|" + _SITE + r".{0,30}\bexpansion\b"
                       r"|\b(?:new|opens?|opening|builds?|building|breaks? ground on)\b.{0,40}"
                       + _SITE),
+        # Last: "to cut 200 jobs over tariffs" is about layoffs. Not the stock market.
+        ("tariffs", r"^(?!.*\b(?:stocks?|shares|markets?|wall st(?:reet)?|dow|nasdaq|futures|"
+                    r"investors?|analysts?|economists?|recession|rebound|surges?|soars?|gdp|"
+                    r"inflation|economy|downgrade[sd]?|jim cramer|deals?|predicts?|finds|"
+                    r"top pick|says$)\b)"
+                    r".*\b(?:tariffs?|trade war|import (?:duty|duties|tax(?:es)?))\b"),
     ]
 ]
 TOPICS = tuple(topic for topic, _ in _TOPICS)
-_LOSSES = {"bankruptcy", "closure", "layoffs"}
+# Enough for a two-word name to count without a place.
+_TELLING = {"bankruptcy", "closure", "layoffs", "strike", "tariffs"}
 
 # "Closes" that shut nothing: deals, funding, share prices, weather.
 _OTHER_CLOSE = re.compile(
@@ -52,9 +73,18 @@ _OTHER_CLOSE = re.compile(
     r"\$[\d.,]+ ?\w*))* (?:acquisition|merger|deal|funding|financing|round|series|offering|"
     r"sale|transaction|purchase|ipo|placement|loan|bell|price|higher|lower|up|down|at|to|gap|"
     r"in on|for (?:the )?(?:holidays?|christmas|thanksgiving|weather|snow|storm))\b"
-    r"|\b(?:shares|stocks?) clos\w+|\bgovernment shutdowns?\b"
+    r"|\b(?:shares|stocks?(?: markets?)?) clos\w+|\bclos(?:es?|ed|ing)\b (?:\S+ ){0,5}offerings?\b"
+    r"|\bgovernment shutdowns?\b"
     r"|\bclosing (?:costs|arguments|ceremony|date|remarks|time)\b"
-    r"|\b(?:up|even|too|so|highest|lowest|record) close\b"
+    r"|\b(?:up|even|too|so|highest|lowest|record|market|the|us) close\b|\bclose calls?\b"
+    # A road, but not "closes Wall Street office", or a day off: "closed on Christmas".
+    r"|\b(?:clos(?:e|es|ed|ing)|shut(?:s|ting)?(?: down)?) (?:\w+ ){0,3}(?:lanes?|roads?|streets?|"
+    r"traffic|i-\d+|us[ -]\d+|highway|interstate)\b"
+    r"(?!(?: \S+){0,2} (?:stores?|offices?|locations?|restaurants?|branch(?:es)?|shops?|sites?|"
+    r"hospitals?|hotels?|plants?|factory|warehouses?|facility|center)\b)"
+    r"|\bclos(?:e|es|ed|ing) (?:early|(?:on |for |all |over )*(?:the )?(?:entire )?(?:christmas|"
+    r"thanksgiving|easter|new year\S*|july 4\w*|sundays|weekend))\b"
+    r"|\bshut(?:s|ting)? down early\b"
     r"|\b(?:road|lane|street|bridge|school|highway|holiday|airspace) closures?\b"
     r"|\bclos(?:e|es|ed|ing) (?:\w+ ){0,5}gaps?\b|\bholiday (?:hours|schedule)\b.*"
     r"|\b(?:open(?:ed)?|closed) (?:or|and) (?:open|closed)\b.*",
@@ -62,13 +92,28 @@ _OTHER_CLOSE = re.compile(
 )
 
 
+# Strikes that are no labor dispute, and the price list of a utility.
+_OTHER_STRIKE = re.compile(
+    r"\b(?:air|drone|missile|rocket|lightning|bird|military|nuclear|israeli|russian|us|u\.s\.|"
+    r"ukrainian|iranian|hunger|preemptive|retaliatory|deadly) ?strikes?\b"
+    r"|\bairstrikes?\b|\bstrik(?:es?|ing) (?:(?:an?|the|its|new|major|right|first|"
+    r"tentative|last-minute|labor|contract|union|merger|\$\S+|[mb]illion) ){0,4}"
+    r"(?:deals?|agreements?|balance|partnership|pacts?|chord|gold|oil|out|zone|price|force|team|resemblance)\b"
+    r"|\b(?:electric\w*|energy|power|water|gas|feed-in|mobile|data|grid|retail) tariffs?\b",
+    re.IGNORECASE,
+)
+
 # Somebody else's business: a law firm's or bank's client, or a fund trading shares.
 _NOT_ITS_OWN = re.compile(
     r"\b(?:advis(?:es|ed|ing)|represent(?:s|ed|ing))\b"
     r"|\bshares (?:of|sold|bought|acquired|purchased)\b|\binsider (?:sells|buys)\b"
-    r"|\b(?:sells?|buys?|acquires?|purchases?)\b.{0,30}\bshares\b"
+    r"|\b(?:sells?|buys?|acquires?|purchases?)\b.{0,30}\bshares\b|\binsider selling\b"
+    r"|\bsells? \$[\d,.]+ .{0,20}\bstock\b"
+    r"|\b(?:sells?|buys?)\b.{0,60}\((?:nyse|nasdaq)\b.{0,12}stock\b"
+    r"|\bholdings (?:cut|lowered|trimmed|raised|reduced|boosted|increased|lifted) by\b"
     r"|\b(?:stake|position|holdings) in\b"
-    r"|\b(?:shareholder|investor) (?:alert|notice)\b|\bclass action\b",
+    r"|\b(?:shareholder|investor) (?:alert|notice)\b|\bclass action\b"
+    r"|\binvestigates? (?:the )?merger\b",
     re.IGNORECASE,
 )
 
@@ -78,7 +123,7 @@ def classify(title: str) -> str | None:
     company would cut, close, move or grow."""
     if _NOT_ITS_OWN.search(title):
         return None
-    text = _OTHER_CLOSE.sub(" ", title)
+    text = _OTHER_STRIKE.sub(" ", _OTHER_CLOSE.sub(" ", title))
     for topic, pattern in _TOPICS:
         # The words around a closed deal still say it is a merger.
         if pattern.search(title if topic == "merger" else text):
@@ -164,18 +209,30 @@ def is_about(
     are shared, and "Target" or "Gap" are ordinary words, so the headline or
     summary must also name a place it filed for, unless the name has three
     words or more, or two and the story is of the kind a notice is about.
+    A name that is itself such a place ("Huntington Beach") never counts.
     """
     text = norm(title)
+    places = set(places)
     for name in names:
+        if name in places:
+            continue
         words = name.count(" ") + 1
         if not contains(text, name) or (words <= 2 and not _capitalized(title, name)):
             continue
-        if words >= 3 or (words == 2 and topic in _LOSSES):
+        if words >= 3 or (words == 2 and topic in _TELLING):
             return True
         # The place must stand apart from the name ("Boston Scientific").
         if mentions_place(f" {text} {norm(desc)} ".replace(f" {name} ", " "), places):
             return True
     return False
+
+
+def still_fits(title: str, names: Iterable[str], places: Iterable[str]) -> bool:
+    """Whether a stored press story passes today's rules, as far as its headline
+    can tell: rules get stricter after stories were stored."""
+    text = norm(title)
+    return classify(title) is not None and any(
+        contains(text, n) for n in names if n not in set(places))
 
 
 def _capitalized(title: str, name: str) -> bool:

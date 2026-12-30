@@ -201,7 +201,7 @@ export function NoticeDetail() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="min-w-0 space-y-6 lg:col-span-2">
-          <NoticeNews notice={n} />
+          <NoticeNews key={n.notice_id} notice={n} />
 
           {/* Only fetch the mix when a NAICS code exists (~16% of notices);
               the component also renders nothing when OEWS has no pattern. */}
