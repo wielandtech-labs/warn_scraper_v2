@@ -31,13 +31,17 @@ def places_of(notices: Iterable[Notice]) -> set[str]:
     return places - {""}
 
 
-def articles_for_notice(session: Session, notice: Notice) -> list[CompanyArticle]:
+def articles_for_notice(
+    session: Session, notice: Notice, *, rejected: bool = False
+) -> list[CompanyArticle]:
     """The company's stories up to shortly after the notice. First the TOP ones:
     those whose headline names the notice's city or state, from the last year
     before older ones, then the closest in time. Then the rest, newest first.
 
     Hiding a story hides every copy of its headline, also ones found later:
-    wire stories run on many sites."""
+    wire stories run on many sites.
+
+    rejected: only the stories the vetting turned down, for an admin to check."""
     anchor = notice.notice_date or notice.effective_date
     if notice.company is None or anchor is None:
         return []
@@ -65,6 +69,8 @@ def articles_for_notice(session: Session, notice: Notice) -> list[CompanyArticle
     picked: dict[str, CompanyArticle] = {}
     for a in ranked:
         if a.source == "news" and not still_fits(a.title, names, places):
+            continue
+        if (a.fits is False) != rejected:
             continue
         if _key(a) not in hidden:
             picked.setdefault(_key(a), a)

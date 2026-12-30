@@ -162,6 +162,10 @@ class CompanyArticle(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
 
+    # Whether the vetting (warn_v2.news.vet) or an admin says the story is about
+    # this employer; null = not checked yet, and shown.
+    fits: Mapped[bool | None] = mapped_column(Boolean)
+
     # An admin hid a wrong match. Kept, so that the next search can't add it back.
     hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     hidden_by: Mapped[int | None] = mapped_column(

@@ -310,6 +310,9 @@ export const api = {
     del<NoticeEventOut>(`/api/admin/events/${encodeURIComponent(noticeId)}/override`),
   adminSetArticleHidden: (id: number, hidden: boolean) =>
     put<{ hidden: boolean }>(`/api/admin/articles/${id}/hidden`, { hidden }),
+  adminRejectedArticles: (noticeId: string) =>
+    get<ArticleOut[]>("/api/admin/articles/rejected" + qs({ notice_id: noticeId })),
+  adminKeepArticle: (id: number) => put<ArticleOut>(`/api/admin/articles/${id}/keep`, {}),
   adminRejectSuggestion: (id: number) =>
     post<{ id: number; status: string }>(`/api/admin/companies/merge-suggestions/${id}/reject`),
 

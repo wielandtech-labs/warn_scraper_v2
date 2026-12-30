@@ -401,6 +401,21 @@ def test_admin_hides_a_wrong_story(ui: Ui, seeded: Session) -> None:
     expect(ui.page.get_by_text("We have no stories linked to this notice.")).to_be_visible()
 
 
+def test_admin_brings_back_a_rejected_story(ui: Ui, seeded: Session) -> None:
+    seeded.add(CompanyArticle(
+        company_id=1, url="https://news.test/other", title="Kmart to close in Dallas", fits=False,
+        topic="closure", source="news", source_name="news.test", published_on=_LAST_MONTH,
+    ))
+    seeded.commit()
+    ui.log_in()
+    ui.page.goto("/notices/tx-1")
+    expect(ui.page.get_by_text("We have no stories linked to this notice.")).to_be_visible()
+    ui.page.get_by_text("Rejected by the check (1)").click()
+    ui.page.get_by_role("button", name="Keep: Kmart to close in Dallas").click()
+    expect(ui.page.get_by_role("button", name="Hide: Kmart to close in Dallas")).to_be_visible()
+    expect(ui.page.get_by_text("Rejected by the check")).to_have_count(0)
+
+
 def test_hardest_hit_counties_show_their_sort(ui: Ui, seeded: Session) -> None:
     """The table arrives sorted by share, but its phone sort menu said "County"."""
     seeded.get(Location, 1).county = "Dallas"

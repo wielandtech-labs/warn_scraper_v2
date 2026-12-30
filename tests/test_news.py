@@ -28,6 +28,7 @@ from warn_v2.news.run import fetch_news, pending
 from warn_v2.news.scan import scan_headlines
 from warn_v2.news.sec import Sec, SecUnavailable
 from warn_v2.news.site import belongs_to, find_articles
+from warn_v2.news.vet import Ollama, vet_news
 from warn_v2.news.web import Web, parse_date, published_date
 
 TODAY = date(2026, 12, 29)
@@ -623,6 +624,72 @@ def test_api(db):
         app.dependency_overrides.clear()
 
 
+def _ollama(answers: dict[str, object], asked: list[dict] | None = None) -> Ollama:
+    """answers: by headline; anything but a bool is sent back as it is."""
+    def handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        text = body["messages"][1]["content"]
+        if asked is not None:
+            asked.append(body)
+        answer = next(a for title, a in answers.items() if title in text)
+        if isinstance(answer, int) and not isinstance(answer, bool):
+            return httpx.Response(answer)
+        content = answer if isinstance(answer, str) else json.dumps({"about": "x", "keep": answer})
+        return httpx.Response(200, json={"message": {"content": content}})
+
+    return Ollama("http://ollama.test/", "m", httpx.Client(transport=httpx.MockTransport(handler)))
+
+
+def test_vetting_takes_wrong_stories_off_a_notice(db):
+    company, notice = _company(db)
+    _, late = _company(db, "Genera Energy LLC", days_ago=5, notice_id="n2",
+                       canonical_company_id=company.id)
+    late.layoff_count = 40
+    _company(db, "Genera Energy Co", days_ago=900, notice_id="old",
+             canonical_company_id=company.id)
+    d = notice.notice_date
+    for n, title in enumerate(("Genera Energy closing", "Genera Energy Arena closing for a game",
+                               "Genera Energy layoffs")):
+        _store(db, company, f"https://n.test/{n}", title, d)
+    answers = {"Arena": False, "closing": True, "layoffs": "not json"}
+    asked: list[dict] = []
+    stats = vet_news(db, _ollama(answers, asked), max_minutes=1)
+    assert (stats.kept, stats.rejected, stats.unclear, stats.left) == (1, 1, 1, 1)
+    # Newest first, with the group's notices from around the story on.
+    text = asked[0]["messages"][1]["content"]
+    assert text.startswith(
+        f"Employer: Genera Energy Inc.\nIts notices: {d} Vonore, TN; "
+        f"{late.notice_date} Vonore, TN 40 jobs\nHeadline ({d}): Genera Energy layoffs")
+    assert {a.url[-1] for a in articles_for_notice(db, notice)} == {"0", "2"}
+    assert [a.url[-1] for a in articles_for_notice(db, notice, rejected=True)] == ["1"]
+    # Only the unclear one is asked again.
+    asked.clear()
+    stats = vet_news(db, _ollama({"layoffs": True}, asked), max_minutes=1)
+    assert (stats.kept, stats.left, len(asked)) == (1, 0, 1)
+
+
+def test_vetting_waits_while_ollama_is_off(db):
+    company, notice = _company(db)
+    _store(db, company, "https://n.test/1", "Genera Energy closing", notice.notice_date)
+    _store(db, company, "https://n.test/2", "Genera Energy layoffs", notice.notice_date)
+    stats = vet_news(db, _ollama({"layoffs": False, "closing": 503}), max_minutes=1)
+    assert (stats.rejected, stats.left, stats.stopped) == (1, 1, "HTTPStatusError")
+    assert [a.url[-1] for a in articles_for_notice(db, notice)] == ["1"]
+
+
+def test_vetting_dry_run_time_limit_and_batches(db, monkeypatch):
+    company, notice = _company(db)
+    for n in range(5):
+        _store(db, company, f"https://n.test/{n}", f"Genera Energy closing {n}", notice.notice_date)
+    monkeypatch.setattr("warn_v2.news.vet.BATCH", 2)
+    asked: list[dict] = []
+    lines: list[str] = []
+    model = _ollama({"closing": False}, asked)
+    stats = vet_news(db, model, max_minutes=1, dry_run=True, echo=lines.append)
+    assert (stats.rejected, stats.left, len(asked), len(lines)) == (5, 5, 5, 5)
+    assert vet_news(db, model, max_minutes=0).left == 5
+
+
 def test_hiding_a_story(db):
     from warn_v2.api import app
     from warn_v2.api.deps import get_db
@@ -660,6 +727,19 @@ def test_hiding_a_story(db):
         assert shown() == []
         assert hide(False) == 200
         assert len(shown()) == 1
+
+        _store(db, company, "https://n.test/3", "Genera Energy layoffs", notice.notice_date)
+        db.get(CompanyArticle, 3).fits = False
+        db.commit()
+        rejected = "/api/admin/articles/rejected?notice_id="
+        assert [a["id"] for a in client.get(rejected + "n1").json()] == [3]
+        assert client.get(rejected + "nope").status_code == 404
+        assert client.put("/api/admin/articles/99/keep").status_code == 404
+        assert client.put("/api/admin/articles/3/keep").status_code == 200
+        assert (len(shown()), client.get(rejected + "n1").json()) == (2, [])
+        log_in("free")
+        assert client.get(rejected + "n1").status_code == 403
+        assert client.put("/api/admin/articles/3/keep").status_code == 403
     finally:
         app.dependency_overrides.clear()
 
