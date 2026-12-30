@@ -1,15 +1,17 @@
-"""Topical headlines from GDELT's article lists (https://www.gdeltproject.org).
+"""Headlines from GDELT's article lists (https://www.gdeltproject.org).
 
 GDELT publishes every article it sees as free bulk files, back to January 2020:
 one a minute, though most minutes have none. Free to use and republish with
 attribution (the notice page carries it). Its search API holds the same data but
 refuses most requests.
 
-A day is 100-200 MB. We keep only the English headlines that classify() gives a
-topic (under 1 MB), one file per day, for two reasons: a notice filed today is
-explained by stories from years before it, and stricter rules need no new
-download. New topics do: raise EDITION, and every day is downloaded again. A
-day's old file serves until then. A day's file existing means that day is done.
+A day is a 100-200 MB download. We keep two files of it:
+- all/: every English headline once (about 18 MB), so that a day is never
+  downloaded twice;
+- the topical ones, those classify() gives a topic (under 1 MB), which are
+  matched again on every run: a notice filed today is explained by stories from
+  years before it. After adding a topic, raise EDITION and every day is filtered
+  again from its full list. The old file serves until then.
 """
 from __future__ import annotations
 
@@ -72,16 +74,25 @@ class Archive:
                if p != self._path(day)]
         return [p for p in [self._path(day), *sorted(old, reverse=True)] if p.exists()]
 
+    def _all(self, day: date) -> Path:
+        return self._folder / "all" / f"{day:%Y}" / f"{day:%Y%m%d}.jsonl.gz"
+
     def has(self, day: date) -> bool:
-        return self._path(day).exists()
+        return self._path(day).exists() and self._all(day).exists()
 
     def missing(self, first: date, last: date) -> list[date]:
         """Days not stored in this edition yet, newest first."""
         days = ((last - timedelta(days=n)) for n in range((last - first).days + 1))
         return [d for d in days if not self.has(d)]
 
-    def download(self, day: date, today: date) -> list[Headline]:
-        """One day's topical headlines, from GDELT."""
+    def fetch(self, day: date, today: date) -> list[Headline]:
+        """One day's topical headlines, from its full list. That comes from GDELT
+        the first time."""
+        if not self._all(day).exists():
+            _write(self._all(day), self._download(day, today))
+        return [h for h in _read(self._all(day), day) if classify(h.title) is not None]
+
+    def _download(self, day: date, today: date) -> list[Headline]:
         kept: dict[str, Headline] = {}
         files = 0
         minutes = [(h, m) for h in range(24) for m in range(60)]
@@ -93,7 +104,7 @@ class Archive:
                     if body is None:
                         continue
                     files += 1
-                    for h in _topical(body, day):
+                    for h in _english(body, day):
                         # Wire stories run on dozens of sites under one headline.
                         kept.setdefault(story_key(h.title), h)
         if not files and today - day <= LATE:
@@ -103,14 +114,7 @@ class Archive:
         return list(kept.values())
 
     def save(self, day: date, headlines: list[Headline]) -> None:
-        path = self._path(day)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        with gzip.open(tmp, "wt", encoding="utf-8") as out:
-            for h in headlines:
-                row = {"url": h.url, "title": h.title, "desc": h.desc, "domain": h.domain}
-                out.write(json.dumps(row, ensure_ascii=False) + "\n")
-        os.replace(tmp, path)
+        _write(self._path(day), headlines)
         for old in self._stored(day)[1:]:
             old.unlink(missing_ok=True)
 
@@ -134,17 +138,30 @@ class Archive:
         # Another run may replace an old edition between listing and opening it.
         for path in [*self._stored(day), self._path(day)]:
             try:
-                rows = gzip.open(path, "rt", encoding="utf-8")
+                yield from _read(path, day)
             except FileNotFoundError:
                 continue
-            with rows:
-                for line in rows:
-                    r = json.loads(line)
-                    yield Headline(r["url"], r["title"], r["desc"], r["domain"], day)
             return
 
 
-def _topical(body: bytes, day: date) -> Iterator[Headline]:
+def _write(path: Path, headlines: list[Headline]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    with gzip.open(tmp, "wt", compresslevel=6, encoding="utf-8") as out:
+        for h in headlines:
+            row = {"url": h.url, "title": h.title, "desc": h.desc, "domain": h.domain}
+            out.write(json.dumps(row, ensure_ascii=False) + "\n")
+    os.replace(tmp, path)
+
+
+def _read(path: Path, day: date) -> Iterator[Headline]:
+    with gzip.open(path, "rt", encoding="utf-8") as rows:
+        for line in rows:
+            r = json.loads(line)
+            yield Headline(r["url"], r["title"], r["desc"], r["domain"], day)
+
+
+def _english(body: bytes, day: date) -> Iterator[Headline]:
     try:
         lines = gzip.decompress(body).splitlines()
     except (OSError, EOFError, zlib.error) as exc:
@@ -158,6 +175,6 @@ def _topical(body: bytes, day: date) -> Iterator[Headline]:
         if not isinstance(row, dict) or row.get("lang") != "en":
             continue
         title, url = clean_title(str(row.get("title") or "")), str(row.get("url") or "")
-        if url and classify(title) is not None:
+        if url and title:
             yield Headline(
                 url, title, str(row.get("desc") or "")[:500], str(row.get("domain") or ""), day)

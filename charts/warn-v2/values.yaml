@@ -266,9 +266,9 @@ news:
     limits:   { cpu: 500m, memory: 512Mi }
 
 # Daily match of GDELT's free article lists against companies with notices.
-# Downloads the days it lacks, newest first, 100-200 MB each (not kept), so it
-# fills in the past back to `since` over the first nights. Keeps under 1 MB a
-# day of layoff, closure and similar headlines on its own volume.
+# Downloads the days it lacks, newest first, 100-200 MB each, so it fills in the
+# past back to `since` over the first nights. Keeps every English headline (about
+# 18 MB a day) on its own volume, so that new topics need no new download.
 newsArchive:
   enabled: false          # flip on in HelmRelease
   schedule: "10 5 * * *"  # daily 05:10, once GDELT's previous day is complete
@@ -276,7 +276,7 @@ newsArchive:
   maxMinutes: 180         # start no new download after this long
   activeDeadlineSeconds: 14400
   storageClass: synostorage-nfs
-  size: 2Gi
+  size: 100Gi             # about 7 GB a year since 2020
   resources:
     requests: { cpu: 100m, memory: 512Mi }
     limits:   { cpu: "1", memory: 1536Mi }

@@ -153,7 +153,7 @@ def scan_headlines(
         if time.monotonic() > stop or in_a_row >= MAX_FAILED:
             break
         try:
-            headlines = archive.download(day, today)
+            headlines = archive.fetch(day, today)
         except Unavailable as exc:
             logger.warning("GDELT unavailable for %s: %s", day, exc)
             stats.failed += 1
