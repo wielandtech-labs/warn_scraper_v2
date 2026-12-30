@@ -141,7 +141,8 @@ def vet_news(
         for article in batch:
             company = session.get_one(Company, article.company_id)
             try:
-                fits = model.fits(_employer(company), _states(session, company, article.published_on),
+                fits = model.fits(_employer(company),
+                                  _states(session, company, article.published_on),
                                   article.title, article.published_on)
             except httpx.HTTPError as exc:
                 stats.stopped = type(exc).__name__
