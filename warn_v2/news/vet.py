@@ -1,10 +1,13 @@
 """Ask a language model whether each press story really is about the employer.
 
 The matching rules only compare words. They take "Stay At Home order" for the
-store At Home, and a bank's forecast for news about the bank. On 238 headlines
-of all topics, judged by hand and not used to write the question, qwen3:14b
-rejected 43 of 51 wrong stories and kept 173 of 187 good ones. Test a new wording
-on every topic: one that was fine on closures and layoffs threw out all expansions.
+store At Home, and a bank's forecast for news about the bank. On 331 headlines
+of all topics, judged by hand and not used to write the question, qwen3:14b kept
+249 of 253 good stories and rejected 59 of 78 wrong ones. Test a new wording on
+every topic: one that was fine on closures and layoffs threw out all expansions.
+
+The model gets the brand and the states, not the filed name ("Wells Fargo and Co.
+- San Antonio") and the notices: with those it rejected news about other sites.
 
 A story shows until it is rejected, so an Ollama that is off (the GPU is also
 used for games) only delays the check. Rejected stories stay in the table; an
@@ -20,13 +23,15 @@ from datetime import date
 
 import httpx
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session
 
+from warn_v2.companies.normalize import search_name
 from warn_v2.db.models import Company, CompanyArticle, Notice
 from warn_v2.news.notice import AFTER, in_group
+from warn_v2.news.relevance import search_names
 
 BATCH = 25  # stories per commit
-MAX_NOTICES = 4  # shown to the model
+MAX_NOTICES = 4  # whose states the model is told
 
 QUESTION = """\
 You check news headlines matched to employers that filed layoff or closure notices (WARN \
@@ -83,9 +88,11 @@ class Ollama:
         self._model = model
         self._client = client or httpx.Client(timeout=120)  # the first call loads the model
 
-    def fits(self, employer: str, notices: str, title: str, day: date) -> bool | None:
+    def fits(self, employer: str, states: list[str], title: str, day: date) -> bool | None:
         """None when the model gives no usable answer; httpx.HTTPError when it is
         not available."""
+        sites = (f"It is a US employer with sites in {', '.join(states)} and maybe elsewhere."
+                 if states else "It is a US employer, maybe with sites in many places.")
         resp = self._client.post(self._url, json={
             "model": self._model,
             "stream": False,
@@ -95,7 +102,7 @@ class Ollama:
             "messages": [
                 {"role": "system", "content": QUESTION},
                 {"role": "user", "content": (
-                    f"Employer: {employer}\nIts notices: {notices}\nHeadline ({day}): {title}\n\n"
+                    f"Employer: {employer}\n{sites}\nHeadline ({day}): {title}\n\n"
                     'In "about", say in at most 12 words who and what the headline is about. '
                     'Then decide "keep".')},
             ],
@@ -134,7 +141,7 @@ def vet_news(
         for article in batch:
             company = session.get_one(Company, article.company_id)
             try:
-                fits = model.fits(company.name, _notices(session, company, article.published_on),
+                fits = model.fits(_employer(company), _states(session, company, article.published_on),
                                   article.title, article.published_on)
             except httpx.HTTPError as exc:
                 stats.stopped = type(exc).__name__
@@ -155,12 +162,19 @@ def vet_news(
     return stats
 
 
-def _notices(session: Session, company: Company, day: date) -> str:
-    """The first notices a story from this day could be shown on."""
-    rows = session.scalars(
-        select(Notice)
+def _employer(company: Company) -> str:
+    """The brand, without the site or store number that states add to it."""
+    name, parent = search_name(company.name), company.parent_company_name
+    same_brand = len(search_names(company.name, parent)) > 1
+    return f"{name} (part of {parent})" if same_brand else name
+
+
+def _states(session: Session, company: Company, day: date) -> list[str]:
+    """Where the first notices were filed that a story from this day could be
+    shown on."""
+    return sorted(set(session.scalars(
+        select(Notice.state)
         .join(Company, Notice.company_id == Company.id)
-        .options(joinedload(Notice.location))
         .where(
             in_group(company.canonical_company_id or company.id),
             Notice.is_superseded.is_(False),
@@ -168,11 +182,4 @@ def _notices(session: Session, company: Company, day: date) -> str:
         )
         .order_by(Notice.notice_date, Notice.notice_id)
         .limit(MAX_NOTICES)
-    )
-    return "; ".join(
-        f"{n.notice_date} "
-        + (f"{n.location.city}, " if n.location is not None and n.location.city else "")
-        + n.state
-        + (f" {n.layoff_count} jobs" if n.layoff_count is not None else "")
-        for n in rows
-    ) or "none"
+    )))
