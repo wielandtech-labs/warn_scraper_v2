@@ -102,8 +102,9 @@ export function MethodologyPage() {
         company's own website, in its reports to the Securities and Exchange Commission
         (public companies only, recent notices) and in the news lists of the{" "}
         <a href="https://www.gdeltproject.org/" target="_blank" rel="noreferrer">GDELT Project</a>.
-        A notice shows stories dated from about six months before it was filed to three
-        months after. Matching is automatic, by company name, place and date: a story can
+        A cause can come years before a notice, so a notice shows stories from any time
+        before it was filed (the news lists start in 2020) and up to three months after, the
+        likeliest first. Matching is automatic, by company name, place and date: a story can
         be about another site or a different decision, and it is{" "}
         <strong>not a stated reason for the layoff</strong>. News links often stop working, so
         each news story also links to the Internet Archive, which has a copy of most of them.

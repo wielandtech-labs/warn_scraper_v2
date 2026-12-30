@@ -52,9 +52,16 @@ _OTHER_CLOSE = re.compile(
     r"\$[\d.,]+ ?\w*))* (?:acquisition|merger|deal|funding|financing|round|series|offering|"
     r"sale|transaction|purchase|ipo|placement|loan|bell|price|higher|lower|up|down|at|to|gap|"
     r"in on|for (?:the )?(?:holidays?|christmas|thanksgiving|weather|snow|storm))\b"
-    r"|\b(?:shares|stocks?) clos\w+|\bgovernment shutdowns?\b"
+    r"|\b(?:shares|stocks?(?: markets?)?) clos\w+|\bclos(?:es?|ed|ing)\b (?:\S+ ){0,5}offerings?\b"
+    r"|\bgovernment shutdowns?\b"
     r"|\bclosing (?:costs|arguments|ceremony|date|remarks|time)\b"
-    r"|\b(?:up|even|too|so|highest|lowest|record) close\b"
+    r"|\b(?:up|even|too|so|highest|lowest|record|market|the|us) close\b|\bclose calls?\b"
+    # A road, or a day off: "crash closes I-41", "closed on Christmas".
+    r"|\b(?:clos(?:e|es|ed|ing)|shut(?:s|ting)?(?: down)?) (?:\w+ ){0,3}(?:lanes?|roads?|streets?|"
+    r"traffic|i-\d+|us[ -]\d+|highway|interstate)\b"
+    r"|\bclos(?:e|es|ed|ing) (?:early|(?:on |for |all |over )*(?:the )?(?:entire )?(?:christmas|"
+    r"thanksgiving|easter|new year\S*|july 4\w*|sundays?|weekend))\b"
+    r"|\bshut(?:s|ting)? down early\b"
     r"|\b(?:road|lane|street|bridge|school|highway|holiday|airspace) closures?\b"
     r"|\bclos(?:e|es|ed|ing) (?:\w+ ){0,5}gaps?\b|\bholiday (?:hours|schedule)\b.*"
     r"|\b(?:open(?:ed)?|closed) (?:or|and) (?:open|closed)\b.*",
@@ -66,9 +73,13 @@ _OTHER_CLOSE = re.compile(
 _NOT_ITS_OWN = re.compile(
     r"\b(?:advis(?:es|ed|ing)|represent(?:s|ed|ing))\b"
     r"|\bshares (?:of|sold|bought|acquired|purchased)\b|\binsider (?:sells|buys)\b"
-    r"|\b(?:sells?|buys?|acquires?|purchases?)\b.{0,30}\bshares\b"
+    r"|\b(?:sells?|buys?|acquires?|purchases?)\b.{0,30}\bshares\b|\binsider selling\b"
+    r"|\bsells? \$[\d,.]+ .{0,20}\bstock\b"
+    r"|\b(?:sells?|buys?)\b.{0,60}\((?:nyse|nasdaq)\b.{0,12}stock\b"
+    r"|\bholdings (?:cut|lowered|trimmed|raised|reduced|boosted|increased|lifted) by\b"
     r"|\b(?:stake|position|holdings) in\b"
-    r"|\b(?:shareholder|investor) (?:alert|notice)\b|\bclass action\b",
+    r"|\b(?:shareholder|investor) (?:alert|notice)\b|\bclass action\b"
+    r"|\binvestigates? (?:the )?merger\b",
     re.IGNORECASE,
 )
 
@@ -164,9 +175,13 @@ def is_about(
     are shared, and "Target" or "Gap" are ordinary words, so the headline or
     summary must also name a place it filed for, unless the name has three
     words or more, or two and the story is of the kind a notice is about.
+    A name that is itself such a place ("Huntington Beach") never counts.
     """
     text = norm(title)
+    places = set(places)
     for name in names:
+        if name in places:
+            continue
         words = name.count(" ") + 1
         if not contains(text, name) or (words <= 2 and not _capitalized(title, name)):
             continue
@@ -176,6 +191,14 @@ def is_about(
         if mentions_place(f" {text} {norm(desc)} ".replace(f" {name} ", " "), places):
             return True
     return False
+
+
+def still_fits(title: str, names: Iterable[str], places: Iterable[str]) -> bool:
+    """Whether a stored press story passes today's rules, as far as its headline
+    can tell: rules get stricter after stories were stored."""
+    text = norm(title)
+    return classify(title) is not None and any(
+        contains(text, n) for n in names if n not in set(places))
 
 
 def _capitalized(title: str, name: str) -> bool:

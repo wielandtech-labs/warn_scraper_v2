@@ -17,6 +17,9 @@ const TOPIC_LABEL: Record<string, string> = {
   expansion: "Expansion",
 };
 
+/** The API puts the most relevant ones first (TOP in warn_v2/news/notice.py). */
+const TOP = 6;
+
 function googleNewsUrl(n: NoticeOut): string {
   const q = [`"${n.company?.name ?? n.employer}"`, n.location?.city, "layoffs OR closing"]
     .filter(Boolean)
@@ -39,6 +42,8 @@ export function NoticeNews({ notice }: { notice: NoticeOut }) {
   });
   const articles = news.data ?? [];
   const isAdmin = useAuth().data?.role === "admin";
+  const [showAll, setShowAll] = useState(false);
+  const more = articles.length - TOP;
 
   return (
     <section className="card">
@@ -56,10 +61,19 @@ export function NoticeNews({ notice }: { notice: NoticeOut }) {
       {articles.length > 0 ? (
         <>
           <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
-            {articles.map((a) => (
+            {(showAll ? articles : articles.slice(0, TOP)).map((a) => (
               <Story key={a.id} article={a} isAdmin={isAdmin} />
             ))}
           </ul>
+          {more > 0 && !showAll && (
+            <button
+              type="button"
+              className="mb-3 text-sm font-medium text-sky-700 hover:underline dark:text-sky-400"
+              onClick={() => setShowAll(true)}
+            >
+              Show {more} more {more === 1 ? "story" : "stories"}
+            </button>
+          )}
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Matched automatically by name and date, so a story may concern another site.
             Company websites, SEC filings and the{" "}

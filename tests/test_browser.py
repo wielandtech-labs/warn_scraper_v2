@@ -370,6 +370,18 @@ def test_notice_links_related_news(ui: Ui, seeded: Session) -> None:
         "href", "https://news.test/kmart")
     expect(ui.page.get_by_role("link", name="Archived copy: Kmart")).to_have_attribute(
         "href", f"https://web.archive.org/web/{_LAST_MONTH:%Y%m%d}/https://news.test/kmart")
+    expect(ui.page.get_by_role("button", name="Show")).to_have_count(0)
+    for n in range(7):
+        seeded.add(CompanyArticle(
+            company_id=1, url=f"https://news.test/{n}", title=f"Kmart to close store number {n}",
+            topic="closure", source="news", source_name="news.test",
+            published_on=_LAST_MONTH.replace(year=_LAST_MONTH.year - 3),
+        ))
+    seeded.commit()
+    ui.page.reload()
+    expect(ui.page.get_by_role("link", name="Archived copy")).to_have_count(6)
+    ui.page.get_by_role("button", name="Show 2 more stories").click()
+    expect(ui.page.get_by_role("link", name="Archived copy")).to_have_count(8)
     expect(ui.page.get_by_role("link", name="Search Google News")).to_have_attribute(
         "href", re.compile(r"^https://news\.google\.com/search\?q=%22Kmart\+Corporation%22\+Dallas"))
     expect(ui.page.get_by_role("button", name="Hide")).to_have_count(0)
@@ -377,13 +389,13 @@ def test_notice_links_related_news(ui: Ui, seeded: Session) -> None:
 
 def test_admin_hides_a_wrong_story(ui: Ui, seeded: Session) -> None:
     seeded.add(CompanyArticle(
-        company_id=1, url="https://news.test/other", title="Somebody else goes bankrupt",
+        company_id=1, url="https://news.test/other", title="Kmart rival goes bankrupt",
         topic="bankruptcy", source="news", source_name="news.test", published_on=_LAST_MONTH,
     ))
     seeded.commit()
     ui.log_in()
     ui.page.goto("/notices/tx-1")
-    ui.page.get_by_role("button", name="Hide: Somebody else goes bankrupt").click()
+    ui.page.get_by_role("button", name="Hide: Kmart rival goes bankrupt").click()
     expect(ui.page.get_by_role("button", name="Undo hiding")).to_be_visible()
     ui.page.reload()
     expect(ui.page.get_by_text("We have no stories linked to this notice.")).to_be_visible()
