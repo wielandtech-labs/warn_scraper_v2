@@ -15,6 +15,8 @@ const TOPIC_LABEL: Record<string, string> = {
   restructuring: "Restructuring",
   merger: "Sale or merger",
   expansion: "Expansion",
+  strike: "Strike",
+  tariffs: "Tariffs",
 };
 
 /** The API puts the most relevant ones first (TOP in warn_v2/news/notice.py). */

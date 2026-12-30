@@ -62,6 +62,22 @@ START = date(2026, 6, 1)
     ("Shareholder Alert: law firm investigates merger of Acme", None),
     ("Acme to launch new bidet seats, expand partnerships", None),
     ("Closing the equine nutrition gap", None),
+    ("Acme workers go on strike in Tennessee", "strike"),
+    ("Acme machinists vote to strike", "strike"),
+    ("Second strike in a year at Acme: nurses walk off the job", "strike"),
+    ("Acme locks out union workers", "strike"),
+    ("Acme lays off 200 as strike drags on", "layoffs"),
+    ("Acme strikes deal with union", None),
+    ("Car strikes workers outside Acme store", None),
+    ("Drone strike hits Acme plant, workers hurt", None),
+    ("Lightning strike damages Acme store", None),
+    ("Acme blames tariffs for gloomy forecast", "tariffs"),
+    ("Acme to cut 200 jobs over tariffs", "layoffs"),
+    ("Stocks fall as Acme lays off 200 over tariffs", "layoffs"),
+    ("Acme stock soars after tariff pause", None),
+    ("Acme lowers China GDP forecast due to tariffs", None),
+    ("Acme files new electric tariff", None),
+    ("Trump's tariff delay prolongs uncertainty, Acme says", None),
     ("Semi-truck carrying Acme catches on fire, shuts down lanes of westbound I-4", None),
     ("Crash closes I-41 near Acme", None),
     ("Acme to close Wall Street office", "closure"),
@@ -259,6 +275,22 @@ def test_archive_keeps_topical_english_headlines_once(tmp_path):
     assert list(archive.read(DAY)) == rows
     assert archive.missing(DAY, DAY + timedelta(days=2)) == [
         DAY + timedelta(days=2), DAY + timedelta(days=1)]
+
+
+def test_archive_uses_an_older_edition_until_the_day_is_downloaded_again(tmp_path, monkeypatch):
+    archive = _archive(tmp_path, {})
+    old, new = _head(1, "Acme layoffs"), _head(2, "Acme workers on strike")
+    archive.save(DAY, [old])
+    (tmp_path / "2026" / "20261203.v2.jsonl.gz").rename(tmp_path / "2026" / "20261203.jsonl.gz")
+    assert list(archive.read(DAY)) == [old]
+    assert archive.missing(DAY, DAY) == [DAY]
+    archive.save(DAY, [new])
+    assert list(archive.read(DAY)) == [new]
+    assert archive.missing(DAY, DAY) == []
+    monkeypatch.setattr("warn_v2.news.archive.EDITION", 3)
+    assert (list(archive.read(DAY)), archive.missing(DAY, DAY)) == ([new], [DAY])
+    archive.save(DAY, [old, new])
+    assert [p.name for p in (tmp_path / "2026").iterdir()] == ["20261203.v3.jsonl.gz"]
 
 
 def test_archive_tells_a_gap_from_an_outage(tmp_path):

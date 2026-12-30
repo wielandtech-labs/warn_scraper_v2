@@ -98,7 +98,7 @@ export function MethodologyPage() {
       <p>
         State notices rarely say why jobs are being cut. For companies with
         notices since 2020 we look for headlines about layoffs, closures, relocations, new or
-        expanded facilities, restructuring, mergers and bankruptcies, on the
+        expanded facilities, restructuring, mergers, bankruptcies, strikes and tariffs, on the
         company's own website, in its reports to the Securities and Exchange Commission
         (public companies only, recent notices) and in the news lists of the{" "}
         <a href="https://www.gdeltproject.org/" target="_blank" rel="noreferrer">GDELT Project</a>.

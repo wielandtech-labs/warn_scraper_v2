@@ -145,11 +145,8 @@ def scan_headlines(
         session.commit()
 
     missing = archive.missing(since, yesterday)
-    new_days = set(missing)
     for n in range((yesterday - since).days + 1):
-        day = yesterday - timedelta(days=n)
-        if day not in new_days:
-            save(archive.read(day))
+        save(archive.read(yesterday - timedelta(days=n)))
 
     in_a_row = 0
     for day in missing:
