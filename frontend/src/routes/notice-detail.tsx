@@ -169,7 +169,7 @@ export function NoticeDetail() {
           accent
           note={
             [
-              n.county_impact_pct != null && `${fmtShare(n.county_impact_pct)} of county jobs`,
+              n.county_impact_pct != null && `${fmtShare(n.county_impact_pct)} of jobs in the county`,
               n.layoff_count != null &&
                 n.counted_layoffs != null &&
                 n.counted_layoffs < n.layoff_count &&

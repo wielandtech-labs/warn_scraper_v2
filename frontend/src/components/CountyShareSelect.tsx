@@ -1,10 +1,10 @@
-/** The share of county jobs that counts as "high-impact" when only that is
+/** The share of jobs in the county that counts as "high-impact" when only that is
  *  asked for: about two notices a week nationwide (2026). */
 export const HIGH_IMPACT_PCT = 1;
 
 const STEPS = [0.5, 1, 2, 5];
 
-/** Minimum share of county jobs, as a select. */
+/** Minimum share of jobs in the county, as a select. */
 export function CountyShareSelect({
   value,
   onChange,
@@ -31,7 +31,7 @@ export function CountyShareSelect({
       <option value="">{anyLabel}</option>
       {steps.map((s) => (
         <option key={s} value={s}>
-          {s}% or more of county jobs
+          {s}% or more of jobs in the county
         </option>
       ))}
     </select>

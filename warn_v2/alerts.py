@@ -55,7 +55,7 @@ def describe_scope(sub: Subscription) -> str:
     if sub.min_layoffs:
         parts.append(f"{sub.min_layoffs:,}+ affected")
     if sub.min_county_pct:
-        parts.append(f"{sub.min_county_pct:g}%+ of county jobs")
+        parts.append(f"{sub.min_county_pct:g}%+ of jobs in the county")
     if sub.employer_query:
         parts.append(f'"{sub.employer_query}"')
     return ", ".join(parts) if parts else "all US"

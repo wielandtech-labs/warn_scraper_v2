@@ -485,7 +485,7 @@ def test_digest_badges_only_closures_and_non_warn(db):
     assert ">0</span><br>" in html
 
 
-# --- high-impact (share of county jobs) --------------------------------------
+# --- high-impact (share of jobs in the county) --------------------------------------
 
 DAY = timedelta(days=1)
 
@@ -524,9 +524,9 @@ def test_high_impact_alert_filters_on_share_and_state(db, sent, doubted):
     assert "Co ne-big" in ne["text"] and "Co ks-big" not in ne["text"]
     for mail in (us, ne):
         assert "Co ne-small" not in mail["text"] and "No County Co" not in mail["text"]
-        assert "(360 affected, 3.6% of county jobs)" in mail["text"]
-        assert "3.6% of county jobs" in mail["html"]
-    assert "Nebraska, 1%+ of county jobs" in ne["subject"]
+        assert "(360 affected, 3.6% of jobs in the county)" in mail["text"]
+        assert "3.6% of jobs in the county" in mail["html"]
+    assert "Nebraska, 1%+ of jobs in the county" in ne["subject"]
     assert "min_county_pct=1" in ne["html"]  # "View all matching notices"
 
 
@@ -541,8 +541,8 @@ def test_unverified_share_is_labelled_or_dropped_when_implausible(db, sent, doub
 
     run_digest(db, EPOCH + 2 * DAY)
     text = {m["to"]: m["text"] for m in sent}
-    assert "5.0% of county jobs, county not confirmed" in text["impact@example.com"]
-    assert "30.0% of county jobs)" in text["impact@example.com"]
+    assert "5.0% of jobs in the county, county not confirmed" in text["impact@example.com"]
+    assert "30.0% of jobs in the county)" in text["impact@example.com"]
     assert "Co wild" not in text["impact@example.com"]
     # An ordinary alert still lists the notice, just without the figure.
     assert "Co wild" in text["all@example.com"]

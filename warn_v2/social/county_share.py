@@ -1,4 +1,4 @@
-"""Whether a notice's share of county jobs is solid enough for a public post.
+"""Whether a notice's share of jobs in the county is solid enough for a public post.
 
 A post can't be corrected once it is out, and the usual way for the share to be
 badly wrong is a wrong county: a filing that carries the head office's ZIP code,
@@ -20,7 +20,7 @@ from warn_v2.geo.county_employment import normalize_key
 
 log = logging.getLogger(__name__)
 
-# Below this the line says nothing ("0.02% of county jobs").
+# Below this the line says nothing ("0.02% of jobs in the county").
 MIN_SHARE_PCT = 1.0
 # One notice has passed this 13 times in 37 years (2026-12), and several of
 # those covered many sites or had the wrong county, which no check here can see.
@@ -66,7 +66,7 @@ def county_verified(notice: Notice) -> bool:
 
 
 def share_doubt(db: Session, notice: Notice) -> str | None:
-    """Why the notice's share of county jobs can't be vouched for, or None."""
+    """Why the notice's share of jobs in the county can't be vouched for, or None."""
     filed, loc = notice.notice_date, notice.location
     base = notice.county_employment, notice.county_employment_year
     if filed is None or base[1] is None or loc is None:
@@ -84,7 +84,7 @@ def share_doubt(db: Session, notice: Notice) -> str | None:
 
 
 def postable_share(db: Session, notice: Notice) -> float | None:
-    """The share of county jobs to post, or None to leave it out."""
+    """The share of jobs in the county to post, or None to leave it out."""
     pct = notice.county_impact_pct
     if pct is None or pct < MIN_SHARE_PCT:
         return None

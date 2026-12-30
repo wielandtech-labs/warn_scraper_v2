@@ -332,7 +332,7 @@ def test_notice_shows_its_share_of_county_jobs(ui: Ui) -> None:
     ui.page.goto("/notices?sort_by=county_impact_pct&sort_dir=desc")
     expect(ui.page.locator("tbody tr").first).to_contain_text("1.00%")
     ui.page.goto("/notices/tx-1")
-    expect(ui.page.get_by_text("1.00% of county jobs")).to_be_visible()
+    expect(ui.page.get_by_text("1.00% of jobs in the county")).to_be_visible()
     expect(ui.page.get_by_text("30,000 (2024 average)")).to_be_visible()
 
 
@@ -351,8 +351,8 @@ def test_high_impact_alert_can_be_limited_to_a_state(ui: Ui) -> None:
 def test_notices_filter_by_share_of_county_jobs(ui: Ui) -> None:
     ui.page.goto("/notices?min_county_pct=1")
     expect(ui.page.locator("tbody tr")).to_have_count(1)
-    expect(ui.page.get_by_label("Minimum share of county jobs")).to_have_value("1")
-    ui.page.get_by_label("Remove filter ≥ 1% of county jobs").click()
+    expect(ui.page.get_by_label("Minimum share of jobs in the county")).to_have_value("1")
+    ui.page.get_by_label("Remove filter ≥ 1% of jobs in the county").click()
     expect(ui.page).not_to_have_url(re.compile("min_county_pct"))
 
 

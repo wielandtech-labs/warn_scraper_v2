@@ -107,7 +107,7 @@ def render_post(
 
     employer = " ".join(notice.employer.split())
     if county_share is not None:
-        text = build(employer, f"• Share of county jobs: {county_share:.1f}%\n")
+        text = build(employer, f"• Share of jobs in the county: {county_share:.1f}%\n")
         if len(text) <= MAX_POST_CHARS:
             return text
     text = build(employer)

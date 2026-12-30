@@ -322,7 +322,7 @@ def test_run_posts_the_county_share_only_when_verified(db, monkeypatch, verified
         http=httpx.Client(),
     )
     text = json.loads(hook.calls[0].request.content)["content"]
-    assert ("Share of county jobs: 3.0%" in text) is verified
+    assert ("Share of jobs in the county: 3.0%" in text) is verified
 
 
 @respx.mock
