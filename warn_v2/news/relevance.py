@@ -96,8 +96,9 @@ _OTHER_CLOSE = re.compile(
 _OTHER_STRIKE = re.compile(
     r"\b(?:air|drone|missile|rocket|lightning|bird|military|nuclear|israeli|russian|us|u\.s\.|"
     r"ukrainian|iranian|hunger|preemptive|retaliatory|deadly) ?strikes?\b"
-    r"|\bairstrikes?\b|\bstrik(?:es?|ing) (?:\S+ ){0,4}(?:deals?|agreements?|balance|partnership|"
-    r"pacts?|chord|gold|oil|out|zone|price|force|team|resemblance)\b"
+    r"|\bairstrikes?\b|\bstrik(?:es?|ing) (?:(?:an?|the|its|new|major|right|first|"
+    r"tentative|last-minute|labor|contract|union|merger|\$\S+|[mb]illion) ){0,4}"
+    r"(?:deals?|agreements?|balance|partnership|pacts?|chord|gold|oil|out|zone|price|force|team|resemblance)\b"
     r"|\b(?:electric\w*|energy|power|water|gas|feed-in|mobile|data|grid|retail) tariffs?\b",
     re.IGNORECASE,
 )
