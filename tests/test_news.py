@@ -271,7 +271,7 @@ def test_archive_keeps_topical_english_headlines_once(tmp_path):
         "202612030216": _gal({}, damaged=True),
         "202612032359": _gal({"url": "https://m.test/1", "title": "Acme Co. layoffs, closure"}),
     })
-    rows = archive.download(DAY, TODAY)
+    rows = archive.fetch(DAY, TODAY)
     assert rows == [
         Headline("https://n.test/1", "Acme Co. layoffs, closure", "Ohio", "n.test", DAY)]
     archive.save(DAY, rows)
@@ -280,31 +280,36 @@ def test_archive_keeps_topical_english_headlines_once(tmp_path):
         DAY + timedelta(days=2), DAY + timedelta(days=1)]
 
 
-def test_archive_uses_an_older_edition_until_the_day_is_downloaded_again(tmp_path, monkeypatch):
-    archive = _archive(tmp_path, {})
-    old, new = _head(1, "Acme layoffs"), _head(2, "Acme workers on strike")
-    archive.save(DAY, [old])
+def test_a_new_edition_filters_the_full_list_again_without_a_download(tmp_path, monkeypatch):
+    archive = _archive(tmp_path, {"202612030001": _gal(
+        {"url": "https://n.test/1", "title": "Acme layoffs"},
+        {"url": "https://n.test/2", "title": "Acme names new CEO"},
+        {"url": "https://n.test/3", "title": ""},
+    )})
+    old = [_head(1, "Acme layoffs")]
+    archive.save(DAY, old)  # from before full lists were kept
     (tmp_path / "2026" / "20261203.v2.jsonl.gz").rename(tmp_path / "2026" / "20261203.jsonl.gz")
-    assert list(archive.read(DAY)) == [old]
-    assert archive.missing(DAY, DAY) == [DAY]
-    archive.save(DAY, [new])
-    assert list(archive.read(DAY)) == [new]
+    assert (list(archive.read(DAY)), archive.missing(DAY, DAY)) == (old, [DAY])
+    archive.save(DAY, archive.fetch(DAY, TODAY))
     assert archive.missing(DAY, DAY) == []
+    assert [p.name for p in (tmp_path / "2026").iterdir()] == ["20261203.v2.jsonl.gz"]
+
     monkeypatch.setattr("warn_v2.news.archive.EDITION", 3)
-    assert (list(archive.read(DAY)), archive.missing(DAY, DAY)) == ([new], [DAY])
-    archive.save(DAY, [old, new])
-    assert [p.name for p in (tmp_path / "2026").iterdir()] == ["20261203.v3.jsonl.gz"]
+    monkeypatch.setattr("warn_v2.news.archive.classify", lambda t: "ceo" if "CEO" in t else None)
+    offline = _archive(tmp_path, {}, default=503)
+    assert offline.missing(DAY, DAY) == [DAY]
+    assert [h.title for h in offline.fetch(DAY, TODAY)] == ["Acme names new CEO"]
 
 
 def test_archive_tells_a_gap_from_an_outage(tmp_path):
     empty = _archive(tmp_path, {"202406060001": _gal()})
-    assert empty.download(DAY, TODAY) == []  # GDELT has no files for some old days
+    assert empty.fetch(DAY, TODAY) == []  # GDELT has no files for some old days
     with pytest.raises(Unavailable):
-        empty.download(TODAY - timedelta(days=1), TODAY)  # not there yet
+        empty.fetch(TODAY - timedelta(days=1), TODAY)  # not there yet
     with pytest.raises(Unavailable):  # nothing is served at all: the files moved
-        _archive(tmp_path, {}).download(DAY, TODAY)
+        _archive(tmp_path / "x", {}).fetch(DAY, TODAY)
     with pytest.raises(Unavailable):
-        _archive(tmp_path, {}, default=503).download(DAY, TODAY)
+        _archive(tmp_path, {}, default=503).fetch(DAY, TODAY)
 
 
 def test_clean_title():
@@ -479,7 +484,7 @@ class FakeArchive(Archive):
         super().__init__(folder)
         self.remote, self.asked = remote, []
 
-    def download(self, day, today):
+    def _download(self, day, today):
         self.asked.append(day)
         if day not in self.remote:
             raise Unavailable("HTTP 503")
