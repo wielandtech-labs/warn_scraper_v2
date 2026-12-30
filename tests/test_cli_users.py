@@ -210,7 +210,8 @@ def test_invite_user_creates_account_and_emails_link(runner, db_session_factory,
     assert row.purpose == "invite"
     assert row.user_id == user.id
     expires_at = row.expires_at.replace(tzinfo=UTC)
-    assert expires_at - datetime.now(UTC) > timedelta(days=6)
+    assert expires_at - datetime.now(UTC) > timedelta(days=29)
+    assert "valid for 30 days" in outbox[0]["text"]
 
 
 def test_invite_user_reinvites_existing_account(runner, db_session_factory, outbox):

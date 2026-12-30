@@ -31,7 +31,7 @@ kubectl -n warn-v2 exec deploy/warn-v2-warn-v2-api -- \
   uv run warn-v2 invite-user --email someone@example.com --role admin
 ```
 
-- The link (`/api/auth/reset-page?token=…&invite=1`) is valid for **7 days**
+- The link (`/api/auth/reset-page?token=…&invite=1`) is valid for **30 days**
   and works once. Using it sets the password and marks the email verified.
 - Until then the account has an unusable random password, so nobody can log in.
 - Re-running for an existing email sends a fresh link (and applies `--role`)
