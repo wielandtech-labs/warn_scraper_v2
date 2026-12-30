@@ -21,9 +21,11 @@ SESSION_TTL = timedelta(days=30)
 COOKIE_NAME = "warn_session"
 MIN_PASSWORD_LEN = 12
 
-# Emailed single-use tokens (auth_tokens): verification and invite links live
-# long enough to survive a busy inbox; reset links are deliberately short-lived.
+# Emailed single-use tokens (auth_tokens): verification links live
+# long enough to survive a busy inbox, invites longer still (the invitee didn't
+# ask for one); reset links are deliberately short-lived.
 VERIFY_TTL = timedelta(days=7)
+INVITE_TTL = timedelta(days=30)
 RESET_TTL = timedelta(hours=1)
 
 _ph = PasswordHasher()
@@ -96,7 +98,7 @@ def issue_token(db: Session, user: User, purpose: str) -> str:
     Returns the raw value. Does not commit — the caller owns the transaction
     (and sends the email).
     """
-    ttl = RESET_TTL if purpose == "reset" else VERIFY_TTL
+    ttl = {"reset": RESET_TTL, "invite": INVITE_TTL}.get(purpose, VERIFY_TTL)
     raw = secrets.token_urlsafe(32)
     db.add(
         AuthToken(

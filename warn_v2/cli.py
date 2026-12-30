@@ -1799,7 +1799,7 @@ def invite_user_cmd(email: str, role: str) -> None:
     """Create an account and email a single-use link to set its password.
 
     Re-running for an existing account sends a fresh link (and applies --role).
-    The link is valid for 7 days and is never printed. Needs SMTP_* configured,
+    The link is valid for 30 days and is never printed. Needs SMTP_* configured,
     so run it in the api pod:
 
     
@@ -1848,7 +1848,7 @@ def invite_user_cmd(email: str, role: str) -> None:
                 email,
                 "You're invited to WARN Index",
                 "You've been given a WARN Index account. Use the link below to "
-                "set your password (valid for 7 days):",
+                f"set your password (valid for {auth.INVITE_TTL.days} days):",
                 f"{site_base_url()}/api/auth/reset-page?token={token}&invite=1",
                 "Set your password",
                 title="Welcome to WARN Index",
@@ -1856,7 +1856,7 @@ def invite_user_cmd(email: str, role: str) -> None:
     except EmailNotConfigured:
         click.echo("SMTP is not configured (SMTP_HOST/USERNAME/PASSWORD); nothing sent", err=True)
         sys.exit(1)
-    click.echo(f"{action} {email} role={role}; link valid 7 days")
+    click.echo(f"{action} {email} role={role}; link valid {auth.INVITE_TTL.days} days")
 
 
 @main.command("set-password")
