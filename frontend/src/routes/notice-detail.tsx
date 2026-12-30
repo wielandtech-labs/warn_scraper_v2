@@ -25,6 +25,19 @@ const OTHER_FILINGS = 5;
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
+/** Whether to preview a PDF in an <iframe>. Chrome for Android shows "This
+ *  content is blocked" there, and iOS may draw only the first page, so phones
+ *  and tablets open the file instead. The pointer check also catches Android's
+ *  "Desktop site" mode, whose user agent says Linux. pdfViewerEnabled alone
+ *  isn't enough: it describes opening a PDF, not framing one. */
+const canFramePdf = () =>
+  navigator.pdfViewerEnabled !== false &&
+  !/Android/i.test(navigator.userAgent) &&
+  !window.matchMedia("(pointer: coarse)").matches;
+
+const PDF_PREVIEW_CLASS =
+  "mt-3 flex h-40 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 text-sm text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800/50";
+
 /** Mirrors _notice_meta in warn_v2/api/seo.py. Googlebot renders JS, so this
  *  title (not the server-injected one) is what gets indexed: keep them equal. */
 function noticeTitle(n: NoticeOut): string {
@@ -36,6 +49,15 @@ function noticeTitle(n: NoticeOut): string {
     ? `${n.employer} Layoffs: ${n.layoff_count.toLocaleString("en-US")} Workers in ${place}${when}`
     : `${n.employer} WARN Notice in ${place}${when}`;
   return `${head} — WARN Index`;
+}
+
+function PdfIcon() {
+  return (
+    <svg aria-hidden viewBox="0 0 24 24" className="h-8 w-8 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.5">
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path d="M14 3v5h5M9 13h6M9 17h6" />
+    </svg>
+  );
 }
 
 export function NoticeDetail() {
@@ -235,7 +257,12 @@ export function NoticeDetail() {
                 </a>
               </div>
               {/* The PDF can run to megabytes; load it only on request. */}
-              {showPdf ? (
+              {!canFramePdf() ? (
+                <a href={pdfUrl} target="_blank" rel="noreferrer" className={PDF_PREVIEW_CLASS}>
+                  <PdfIcon />
+                  Open the filed notice
+                </a>
+              ) : showPdf ? (
                 <iframe
                   className="mt-3 w-full rounded border dark:border-slate-800"
                   style={{ height: "70vh" }}
@@ -246,12 +273,9 @@ export function NoticeDetail() {
                 <button
                   type="button"
                   onClick={() => setShowPdf(true)}
-                  className="mt-3 flex h-40 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-slate-300 text-sm text-slate-600 transition-colors hover:border-slate-400 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800/50"
+                  className={PDF_PREVIEW_CLASS}
                 >
-                  <svg aria-hidden viewBox="0 0 24 24" className="h-8 w-8 text-slate-400" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
-                    <path d="M14 3v5h5M9 13h6M9 17h6" />
-                  </svg>
+                  <PdfIcon />
                   Preview the filed notice
                 </button>
               )}

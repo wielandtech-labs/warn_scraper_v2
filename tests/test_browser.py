@@ -336,6 +336,48 @@ def test_notice_shows_its_share_of_county_jobs(ui: Ui) -> None:
     expect(ui.page.get_by_text("30,000 (2024 average)")).to_be_visible()
 
 
+def _navigator(name: str, value: str) -> str:
+    return f"Object.defineProperty(navigator, '{name}', {{get: () => {value}}});"
+
+
+@pytest.mark.parametrize(
+    ("device", "framed"),
+    [
+        ("", True),
+        (_navigator("userAgent", "'Mozilla/5.0 (Linux; Android 10; K)'"), False),
+        (_navigator("pdfViewerEnabled", "false"), False),
+        # Android's "Desktop site" mode: a Linux user agent on a touch screen.
+        (
+            "const mm = window.matchMedia.bind(window); window.matchMedia = (q) =>"
+            " q === '(pointer: coarse)' ? { matches: true } : mm(q);",
+            False,
+        ),
+    ],
+    ids=["desktop", "android", "no-viewer", "touch"],
+)
+def test_notice_pdf_is_framed_only_where_it_renders(
+    ui: Ui, seeded: Session, device: str, framed: bool
+) -> None:
+    """Regression for "fix(ui): open notice PDFs directly on phones": Chrome for
+    Android shows "This content is blocked" for a framed PDF."""
+    seeded.get_one(Notice, "tx-1").pdf_path = "n.pdf"
+    seeded.commit()
+    ui.page.route("**/api/notices/tx-1/pdf", lambda r: r.fulfill(body="a PDF"))
+    # Headless Chromium has no PDF viewer; a desktop browser does.
+    viewer = "" if "pdfViewerEnabled" in device else _navigator("pdfViewerEnabled", "true")
+    ui.page.add_init_script(viewer + device)
+    ui.page.goto("/notices/tx-1")
+    opener = ui.page.get_by_role("link", name="Open the filed notice")
+    preview = ui.page.get_by_role("button", name="Preview the filed notice")
+    if framed:
+        preview.click()
+        expect(ui.page.get_by_title("Notice PDF")).to_be_visible()
+        expect(opener).to_have_count(0)
+    else:
+        expect(opener).to_have_attribute("href", "/api/notices/tx-1/pdf")
+        expect(preview).to_have_count(0)
+
+
 def test_high_impact_alert_can_be_limited_to_a_state(ui: Ui) -> None:
     ui.page.goto("/")
     form = ui.page.locator(".card", has_text="layoff alerts")
