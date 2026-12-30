@@ -56,6 +56,8 @@ def articles_for_notice(
     )
     articles = list(rows)
     hidden = {_key(a) for a in articles if a.hidden_at is not None}
+    if rejected:  # not those that another copy still shows
+        hidden |= {_key(a) for a in articles if a.fits is not False}
     places = places_of([notice])
     names = {n for name, parent in session.execute(
         select(Company.name, Company.parent_company_name).where(in_group(root))

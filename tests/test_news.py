@@ -729,7 +729,9 @@ def test_hiding_a_story(db):
         assert len(shown()) == 1
 
         _store(db, company, "https://n.test/3", "Genera Energy layoffs", notice.notice_date)
-        db.get(CompanyArticle, 3).fits = False
+        _store(db, company, "https://m.test/3", "Genera Energy layoffs", notice.notice_date)
+        for copy in (3, 4):  # keeping one is enough
+            db.get(CompanyArticle, copy).fits = False
         db.commit()
         rejected = "/api/admin/articles/rejected?notice_id="
         assert [a["id"] for a in client.get(rejected + "n1").json()] == [3]
