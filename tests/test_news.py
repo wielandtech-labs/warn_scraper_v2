@@ -309,7 +309,7 @@ def test_archive_tells_a_gap_from_an_outage(tmp_path):
     with pytest.raises(Unavailable):  # nothing is served at all: the files moved
         _archive(tmp_path / "x", {}).fetch(DAY, TODAY)
     with pytest.raises(Unavailable):
-        _archive(tmp_path, {}, default=503).fetch(DAY, TODAY)
+        _archive(tmp_path / "y", {}, default=503).fetch(DAY, TODAY)
 
 
 def test_clean_title():
