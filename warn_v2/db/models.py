@@ -165,6 +165,9 @@ class CompanyArticle(Base):
     # Whether the vetting (warn_v2.news.vet) or an admin says the story is about
     # this employer; null = not checked yet, and shown.
     fits: Mapped[bool | None] = mapped_column(Boolean)
+    # When Claude (the news-audit skill) or an admin confirmed or corrected `fits`.
+    # A migration that has the vetting check stories again must skip these.
+    audited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     # An admin hid a wrong match. Kept, so that the next search can't add it back.
     hidden_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
