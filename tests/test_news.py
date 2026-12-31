@@ -641,12 +641,14 @@ def _ollama(answers: dict[str, object], asked: list[dict] | None = None) -> Olla
 
 
 def test_vetting_takes_wrong_stories_off_a_notice(db):
-    company, notice = _company(db)
+    company, notice = _company(db, "Genera Energy Inc. - Vonore",
+                               parent_company_name="Genera Energy Holdings")
     _, late = _company(db, "Genera Energy LLC", days_ago=5, notice_id="n2",
                        canonical_company_id=company.id)
-    late.layoff_count = 40
-    _company(db, "Genera Energy Co", days_ago=900, notice_id="old",
-             canonical_company_id=company.id)
+    late.state = "CA"
+    _, old = _company(db, "Genera Energy Co", days_ago=900, notice_id="old",
+                      canonical_company_id=company.id)
+    old.state = "OH"
     d = notice.notice_date
     for n, title in enumerate(("Genera Energy closing", "Genera Energy Arena closing for a game",
                                "Genera Energy layoffs")):
@@ -655,11 +657,12 @@ def test_vetting_takes_wrong_stories_off_a_notice(db):
     asked: list[dict] = []
     stats = vet_news(db, _ollama(answers, asked), max_minutes=1)
     assert (stats.kept, stats.rejected, stats.unclear, stats.left) == (1, 1, 1, 1)
-    # Newest first, with the group's notices from around the story on.
+    # Newest first, with the brand and the group's states from around the story on.
     text = asked[0]["messages"][1]["content"]
     assert text.startswith(
-        f"Employer: Genera Energy Inc.\nIts notices: {d} Vonore, TN; "
-        f"{late.notice_date} Vonore, TN 40 jobs\nHeadline ({d}): Genera Energy layoffs")
+        "Employer: Genera Energy Inc. (part of Genera Energy Holdings)\n"
+        "It is a US employer with sites in CA, TN and maybe elsewhere.\n"
+        f"Headline ({d}): Genera Energy layoffs")
     assert {a.url[-1] for a in articles_for_notice(db, notice)} == {"0", "2"}
     assert [a.url[-1] for a in articles_for_notice(db, notice, rejected=True)] == ["1"]
     # Only the unclear one is asked again.
