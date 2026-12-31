@@ -162,7 +162,20 @@ def contains(text: str, phrase: str) -> bool:
 
 
 # What is left of "AMERICA, INC., d/b/a ..." says nothing.
-_NOT_NAMES = {"america", "american", "united states", "usa"}
+_NOT_NAMES = {"america", "american", "united states", "usa", "remote workers", "remote employees"}
+# A date that a state filed in the name column: "June 30, 2023 (23 employees)".
+_DATE = re.compile(
+    r"(?:january|february|march|april|may|june|july|august|september|october|november|december)"
+    r" \d+\b")
+# A name of only these words is shared by many employers: "Regional Medical
+# Center", "St. Mary's Medical Center", "The Primary School".
+_GENERIC = frozenset(
+    "behavioral care center centers children clinic college community concordia county "
+    "distribution education family fish food foods francis fulfillment general good group health "
+    "healthcare high holy home hospital hotel john joseph learning luke mark market mary medical "
+    "memorial mercy middle natural nursing primary regional rehabilitation restaurant restaurants "
+    "rural saint samaritan school schools service services solutions st store stores system "
+    "systems testing university vincent".split())
 
 
 def search_names(name: str, parent: str | None = None) -> list[str]:
@@ -185,7 +198,9 @@ def search_names(name: str, parent: str | None = None) -> list[str]:
             words.pop()
         out = norm(" ".join(words))
         out = out[4:] if out.startswith("the ") else out
-        return out if len(out) >= 3 and out not in _NOT_NAMES else ""
+        if len(out) < 3 or out in _NOT_NAMES or out in _GENERIC or _DATE.match(out):
+            return ""
+        return out
 
     own = brand(name)
     names = [own] if own else []
@@ -195,6 +210,11 @@ def search_names(name: str, parent: str | None = None) -> list[str]:
         if len(first) >= 4 and up.split()[0] == first:
             names.append(up)
     return names
+
+
+def is_generic(name: str) -> bool:
+    """Whether many employers share this normalized name."""
+    return all(word in _GENERIC for word in name.split())
 
 
 def mentions_place(text: str, places: Iterable[str]) -> bool:
@@ -209,6 +229,7 @@ def is_about(
     are shared, and "Target" or "Gap" are ordinary words, so the headline or
     summary must also name a place it filed for, unless the name has three
     words or more, or two and the story is of the kind a notice is about.
+    With a generic name, the headline itself must name the place.
     A name that is itself such a place ("Huntington Beach") never counts.
     """
     text = norm(title)
@@ -219,10 +240,12 @@ def is_about(
         words = name.count(" ") + 1
         if not contains(text, name) or (words <= 2 and not _capitalized(title, name)):
             continue
-        if words >= 3 or (words == 2 and topic in _TELLING):
+        generic = is_generic(name)
+        if not generic and (words >= 3 or (words == 2 and topic in _TELLING)):
             return True
         # The place must stand apart from the name ("Boston Scientific").
-        if mentions_place(f" {text} {norm(desc)} ".replace(f" {name} ", " "), places):
+        about = text if generic else f"{text} {norm(desc)}"
+        if mentions_place(f" {about} ".replace(f" {name} ", " "), places):
             return True
     return False
 
@@ -231,8 +254,11 @@ def still_fits(title: str, names: Iterable[str], places: Iterable[str]) -> bool:
     """Whether a stored press story passes today's rules, as far as its headline
     can tell: rules get stricter after stories were stored."""
     text = norm(title)
+    places = set(places)
     return classify(title) is not None and any(
-        contains(text, n) for n in names if n not in set(places))
+        contains(text, n) and (
+            not is_generic(n) or mentions_place(f" {text} ".replace(f" {n} ", " "), places))
+        for n in names if n not in places)
 
 
 def _capitalized(title: str, name: str) -> bool:

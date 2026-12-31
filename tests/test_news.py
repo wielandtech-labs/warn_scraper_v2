@@ -22,6 +22,7 @@ from warn_v2.news.relevance import (
     clean_title,
     is_about,
     search_names,
+    still_fits,
     story_key,
 )
 from warn_v2.news.run import fetch_news, pending
@@ -117,6 +118,10 @@ def test_search_names():
         "stryker employment", "stryker"]
     assert search_names("HealthEdge", "Bain Capital, LP") == ["healthedge"]
     assert search_names("# AFFECTED 85") == []
+    # Not names, or no more than a kind of business.
+    for name in ("June 30, 2023 (23 employees)", "Remote Workers", "Healthcare, Inc."):
+        assert search_names(name) == []
+    assert search_names("May Trucking") == ["may trucking"]
 
 
 @pytest.mark.parametrize(("title", "desc", "names", "hit"), [
@@ -132,11 +137,22 @@ def test_search_names():
     ("BioMarin laying off 119 in Florida", "Genentech is nearby.", ["genentech"], False),
     # The name is the place.
     ("Lakeland to close all parks", "", ["lakeland"], False),
+    # Many employers share the name: the headline must say where.
+    ("Nurses strike at St. Mary Medical Center", "Not in Florida.", ["st mary medical center"],
+     False),
+    ("St. Mary Medical Center in Lakeland cuts jobs", "", ["st mary medical center"], True),
     # The place is part of the name.
     ("Florida Blue expands facilities", "", ["florida blue"], False),
 ])
 def test_is_about(title, desc, names, hit):
     assert is_about(title, desc, classify(title) or "", names, {"florida", "lakeland"}) is hit
+
+
+def test_still_fits_a_shared_name_only_with_its_place():
+    title = "Mercy Hospital plans to close in Chicago"
+    assert still_fits(title, ["mercy hospital"], {"chicago", "illinois"})
+    assert not still_fits(title, ["mercy hospital"], {"springfield", "missouri"})
+    assert still_fits("Mayo Clinic to close six clinics", ["mayo clinic"], {"minnesota"})
 
 
 def test_story_key():
