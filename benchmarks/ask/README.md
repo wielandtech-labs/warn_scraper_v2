@@ -1,7 +1,7 @@
 # Evaluation of answers to visitors' questions
 
 100 questions, put to the loop that `/api/ask` runs (`warn_v2/ask/answer.py`), with the same
-prompt, tools and limits.
+prompt, tools and limits. The latest scores are in [docs/evals/ask.md](../../docs/evals/ask.md).
 
 | Kind | | Right when |
 |---|---|---|
@@ -33,3 +33,7 @@ ASK_PROVIDER=claude ASK_CLAUDE_API_KEY=... \
 database, so the site's daily limit and usage record aren't touched. Without `--copy-url` it asks
 only the questions about the public dataset, which also work on SQLite. Each answer is printed as
 one `ROW {json}` line.
+
+`python -m benchmarks.ask.run save <log>` turns that output into `results/`, without the text of
+answers that quote headlines. `tests/test_ask_bench.py` plays back the questions listed in
+`recorded.py` from there, on the notices in `recorded.parquet`.

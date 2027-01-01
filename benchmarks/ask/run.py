@@ -3,6 +3,7 @@
     python -m benchmarks.ask.run prepare --source-url ...   # once: the copy of our evidence
     python -m benchmarks.ask.run check                      # free
     python -m benchmarks.ask.run ask --limit-usd 5          # costs money
+    python -m benchmarks.ask.run save ask.log               # free
 """
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from pathlib import Path
-from typing import Any
+from typing import Any, TextIO
 
 import click
 from sqlalchemy import create_engine, select
@@ -37,6 +38,7 @@ from warn_v2.evidence.vectors import Embedder
 from warn_v2.observability import freshness
 
 CACHE = Path(__file__).parents[1] / "query_tools" / ".cache"
+RESULTS = Path(__file__).with_name("results")
 
 
 class Recorder:
@@ -221,6 +223,28 @@ def run(model: Model, public: Engine, copy: Engine | None, limit_usd: float,
             rows += pool.map(one, mine, wants)
     click.echo(_summary(model.name, rows))
     return rows
+
+
+@main.command()
+@click.argument("log", type=click.File())
+@click.option("--into", type=click.Path(path_type=Path), default=RESULTS, show_default=True)
+def save(log: TextIO, into: Path) -> None:
+    """Keep what a run printed, one file for each model, to be committed."""
+    private = {q.id for q in QUESTIONS if q.on_copy}
+    models: dict[str, list[dict[str, Any]]] = {}
+    for line in log:
+        if line.startswith("ROW "):
+            row = json.loads(line.removeprefix("ROW "))
+            if row["id"] in private:
+                # These quote headlines, and so do their addresses. Not ours to publish.
+                row["lookups"] = [lookup["tool"] for lookup in row["lookups"]]
+                del row["text"], row["sources"]
+            models.setdefault(row.pop("model"), []).append(row)
+    into.mkdir(exist_ok=True)
+    for model, rows in models.items():
+        lines = ",\n".join(json.dumps(r, ensure_ascii=False) for r in rows)
+        (into / f"{model}.json").write_text(f"[\n{lines}\n]\n")
+        click.echo(_summary(model, rows))
 
 
 if __name__ == "__main__":
