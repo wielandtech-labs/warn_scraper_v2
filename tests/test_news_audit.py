@@ -98,7 +98,8 @@ def test_a_day_with_too_many_rejections_records_nothing(db, client, monkeypatch)
     assert client.post("/api/admin/articles/audit",
                        json={"checked": [1, 2], "wrong": [1, 2]}).status_code == 200
     assert audit(3) == 409  # in a second call, too
-    assert audit() == 200
+    monkeypatch.setattr(admin_articles, "MAX_AUDIT_REJECT_SHARE", 0.5)
+    assert audit(3) == 200  # a small share of the 2 + 4 read
 
 
 def test_helper_submits_the_whole_queue(monkeypatch, tmp_path, capsys):

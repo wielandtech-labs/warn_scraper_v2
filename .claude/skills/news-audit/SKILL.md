@@ -38,6 +38,11 @@ search the web. **Wrong** means one of these:
   or gives its name to a building ("One Wells Fargo goes into receivership").
 - **No business news of a kind that leads to layoffs.** Closed for a day, a
   night or a holiday; a share price; a product; an event; a crime.
+- **Something else closes, or is sold.** A bank closes a customer's account; a
+  lender closes a loan to the employer; an investor sells the building of a
+  store that stays.
+- **A roundup of the markets or the week** that only mentions the employer. A
+  list of companies that cut jobs or close stores is right.
 
 **Right**, so leave it:
 
@@ -46,12 +51,14 @@ search the web. **Wrong** means one of these:
 - Growth, purchases, a new headquarters: they often come before cuts.
 - Closing all sites in the 2020 pandemic, even for a time.
 - A wrong topic label on a story that is about the employer.
-- **Anything you doubt.** Name it in the report instead.
+- **Anything you still doubt**, because you can't tell if it is this employer.
+  Name it in the report. If a rule above fits, it is not doubtful but wrong.
 
 ## Limits
 
-The server refuses more than 40 rejections a day and then records nothing. If
-you find more, do not submit a part of them or try again: report the ids and
+The server refuses more than 40 rejections a day, or 10% of the stories read that
+day if that is more, and then records nothing. If you hit that limit, do not
+submit a part of them or try again: report the ids and
 what they have in common. Many wrong stories for one employer mean its name is
 too common; suggest it for the rules in `warn_v2/news/relevance.py`.
 
