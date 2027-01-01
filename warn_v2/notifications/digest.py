@@ -7,7 +7,7 @@ watermark is advanced to ``now`` after a successful send. Notices dated more
 than ~6 months before the run are left out, so a historical backfill (fresh
 ``scraped_at``, old ``notice_date``) doesn't email subscribers about old filings.
 
-Each notice shows its share of county jobs. One that can't be verified says so,
+Each notice shows its share of jobs in the county. One that can't be verified says so,
 or is dropped when it is also implausibly large (see ``_county_shares``).
 """
 from __future__ import annotations
@@ -91,7 +91,7 @@ def new_notices_for(db: Session, sub: Subscription, now: datetime) -> list[Notic
 def _county_shares(
     db: Session, sub: Subscription, notices: list[Notice], verified: dict[str, bool]
 ) -> dict[str, str]:
-    """``notice_id`` -> "3.6% of county jobs", for the shares worth showing.
+    """``notice_id`` -> "3.6% of jobs in the county", for the shares worth showing.
 
     Skips small shares, and any too large to believe without verification: those
     are nearly always a wrong county. ``verified`` memoizes the check (Census
@@ -106,9 +106,9 @@ def _county_shares(
         if n.notice_id not in verified:
             verified[n.notice_id] = share_doubt(db, n) is None
         if verified[n.notice_id]:
-            labels[n.notice_id] = f"{pct:.1f}% of county jobs"
+            labels[n.notice_id] = f"{pct:.1f}% of jobs in the county"
         elif pct <= MAX_SHARE_PCT:
-            labels[n.notice_id] = f"{pct:.1f}% of county jobs, county not confirmed"
+            labels[n.notice_id] = f"{pct:.1f}% of jobs in the county, county not confirmed"
     return labels
 
 

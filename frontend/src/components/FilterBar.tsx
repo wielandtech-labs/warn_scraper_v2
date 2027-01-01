@@ -243,7 +243,7 @@ export function FilterBar({
 
       {showCountyShare && (
         <CountyShareSelect
-          ariaLabel="Minimum share of county jobs"
+          ariaLabel="Minimum share of jobs in the county"
           anyLabel="Any local impact"
           className={FIELD}
           value={values.min_county_pct}

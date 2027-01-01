@@ -34,7 +34,7 @@ via the `warn-v2-bls` SealedSecret; the key is scoped to this CronJob, not to
 the API pods.
 
 The same job then refreshes **county jobs** (BLS QCEW annual averages), the base
-of "% of county jobs" on notices and of the hardest-hit counties. History since
+of "% of jobs in the county" on notices and of the hardest-hit counties. History since
 1990 is bundled (`warn_v2/geo/_data/county_employment.json.gz`, built by
 `python -m warn_v2.scripts.fetch_county_employment`); the job upserts the newest
 two years into the `county_employment` table, which wins, and recomputes every

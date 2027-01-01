@@ -233,7 +233,7 @@ export function NoticesPage() {
         },
       },
       {
-        header: "% of county jobs",
+        header: "% of jobs in the county",
         accessorKey: "county_impact_pct",
         meta: { align: "right" },
         cell: (info) => {

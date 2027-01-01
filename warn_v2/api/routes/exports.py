@@ -51,7 +51,7 @@ NOTICE_PUBLIC_COLS = [
 # tiers' columns existed: they go after those too, so no column a paid script
 # reads by position moves.
 _NOTICE_EVENT_COLS = ["is_amendment", "event_id", "counted_layoffs"]
-# Share of county jobs (warn_v2.pipeline.county_impact), last for the same reason.
+# Share of jobs in the county (warn_v2.pipeline.county_impact), last for the same reason.
 _NOTICE_COUNTY_COLS = ["county_employment", "county_employment_year", "county_impact_pct"]
 _NOTICE_TAIL_COLS = [*_NOTICE_EVENT_COLS, *_NOTICE_COUNTY_COLS]
 NOTICE_PUBLIC_COLS = [*NOTICE_PUBLIC_COLS, *_NOTICE_TAIL_COLS]

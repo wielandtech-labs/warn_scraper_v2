@@ -57,8 +57,8 @@ def test_verified_share_is_posted(share):
     pct = share(_notice())
     assert pct == pytest.approx(3.6232)
     text = format.render_post(_notice(), county_share=pct)
-    assert "• Workers affected: 2,500\n• Share of county jobs: 3.6%\n" in text
-    assert "Share of county jobs" not in format.render_post(_notice())
+    assert "• Workers affected: 2,500\n• Share of jobs in the county: 3.6%\n" in text
+    assert "Share of jobs in the county" not in format.render_post(_notice())
     assert share(_notice(zip=None))
     assert share(_notice(address="1 Main St"))
 
