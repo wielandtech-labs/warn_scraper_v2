@@ -12,7 +12,16 @@ import pytest
 from warn_v2.db.models import Notice, NoticeLetterFacts, NoticeOccupation
 from warn_v2.letters import backfill
 from warn_v2.letters.backfill import apply_facts, coverage, read_letters
-from warn_v2.letters.facts import Answer, _numbers, check, letter_lookup, user_prompt
+from warn_v2.letters.facts import (
+    Answer,
+    Letter,
+    _holds_date,
+    _numbers,
+    check,
+    has_contact,
+    publishable,
+    user_prompt,
+)
 from warn_v2.letters.models import Claude, Ollama, Reading
 
 LETTER = """January 5, 2026
@@ -34,7 +43,7 @@ def answer(**given: object) -> Answer:
 
 
 def read(**given: object):
-    return check(answer(**given), letter_lookup(LETTER))
+    return check(answer(**given), Letter(LETTER))
 
 
 def test_keeps_what_the_letter_says():
@@ -85,7 +94,8 @@ def test_titles_not_in_the_letter_are_dropped_and_counts_are_not_added_up():
 
 def test_contact_details_are_not_kept():
     f = read(
-        union={"quote": "represented by a union. Contact Jo Doe, 555-010-1234, jo@acme.example.",
+        union={"quote": "not\nrepresented by a union. Contact Jo Doe, 555-010-1234, "
+                        "jo@acme.example.",
                "value": "no"},
         job_titles=["? | 555-010-1234, jo@acme.example"])
     assert f.job_titles == []
@@ -103,17 +113,74 @@ def test_numbers():
 
 
 def test_a_quote_may_differ_in_line_breaks_but_not_in_words():
-    in_letter = letter_lookup("an out-\nof-state office. U nion: Workers\nUnited | 64")
+    in_letter = Letter("an out-\nof-state office. U nion: Workers\nUnited | 64").has
     assert in_letter("an out-of-state office") and in_letter("Union: Workers United 64")
     assert not in_letter("an in-state office") and not in_letter("--")
 
 
 def test_a_shortened_quote_needs_its_parts_in_order_and_close():
-    in_letter = letter_lookup("None of the workers have rights and none are in a union." + "x" * 400
-                              + "The end.")
+    in_letter = Letter("None of the workers have rights and none are in a union. " + "x" * 400
+                       + " The end.").has
     assert in_letter("None of the workers ... are in a union") and in_letter("none are\u2026union")
     assert not in_letter("are in a union ... None of the workers")
     assert not in_letter("None of the workers ... The end") and not in_letter("...")
+
+
+def test_a_quote_cannot_cut_a_number_or_a_word():
+    letter = Letter("1,173 employees. The concerns of 12 RN staff.")
+    assert letter.has("1,173 employees") and letter.has("RN staff")
+    assert not letter.has("173 employees") and not letter.has("once")
+
+
+def test_a_list_with_dot_leaders_is_searched_quickly():
+    letter = Letter("Clerk.....5 Cook.....5 " * 300)
+    assert not letter.has("5....." * 30 + "Baker")  # a regex took hours
+
+
+@pytest.mark.parametrize(("quote", "day", "held"), [
+    ("March 6, 2026", date(2026, 3, 6), True),
+    ("March 6, 2026", date(2025, 3, 6), False),
+    ("between March 6 and April 14, 2026", date(2026, 4, 6), False),
+    ("between March 6 and 19, 2026", date(2026, 3, 19), True),
+    ("the 6th day of March", date(2026, 3, 6), True),
+    ("effective 3/6/26", date(2026, 3, 6), True),
+    ("effective 3/6/25", date(2026, 3, 6), False),
+    ("2026-03-06", date(2026, 3, 6), True),
+])
+def test_a_date_has_its_own_day_month_and_year(quote, day, held):
+    assert _holds_date(quote, day) is held
+
+
+@pytest.mark.parametrize(("quote", "value", "kept"), [
+    ("not represented by a union", "no", "no"),
+    ("not represented by a union", "yes", None),
+    ("The employees are ... represented by a union", "yes", None),
+    ("represented by Teamsters Local No. 12", "yes", "yes"),
+])
+def test_union_status_agrees_with_the_quote(quote, value, kept):
+    letter = Letter(LETTER + "Drivers are represented by Teamsters Local No. 12.")
+    assert check(answer(union={"quote": quote, "value": value}), letter).union == kept
+
+
+def test_a_count_that_is_not_with_its_title_is_dropped():
+    letter = Letter("We will lay off 73 workers: Machinist, Clerk. " + "x " * 99)
+    f = check(answer(job_titles=["60 | Machinist", "13 | Clerk"]), letter)
+    assert f.job_titles == [("Machinist", None), ("Clerk", None)]
+    assert Letter("Clerk, A. Clerk, B.").has_row("Clerk", 2)  # one line per worker
+
+
+def test_only_whole_lists_of_roles_are_publishable():
+    assert publishable([("Machinist", 60), ("Clerk", 13)], 73)
+    assert not publishable([("Machinist", 60), ("Clerk", None)], 73)
+    assert not publishable([("Machinist", 60)], 73)
+    assert not publishable([("Machinist", 1), ("Jane Doe", 1)], 2)
+    assert not publishable([("Employees", 73)], 73) and not publishable([], 73)
+    assert publishable([("Muffin Wrapping", 5), ("Clerk", 13)], 18)
+
+
+@pytest.mark.parametrize("number", ["(555)010-1234", "555\u2013010\u20131234", "555.010.1234"])
+def test_phone_numbers_are_found(number):
+    assert has_contact(f"Call {number} today")
 
 
 def ollama(content: str, reason: str = "stop") -> Ollama:
@@ -178,7 +245,7 @@ GOOD = answer(
 @pytest.fixture
 def pdfs(tmp_path):
     (tmp_path / "ct").mkdir()
-    for nid in ("n1", "n2"):
+    for nid in (f"n{i}" for i in range(7)):
         (tmp_path / "ct" / f"{nid}.pdf").write_bytes(b"%PDF")
     with patch.object(backfill, "_extract_text", return_value=LETTER):
         yield tmp_path
@@ -197,6 +264,32 @@ def test_reading_stops_when_the_model_is_gone_and_continues(db, pdfs):
     stats = read_letters(db, Reader(GOOD, httpx.ConnectError("off")), pdf_dir=pdfs)
     assert (stats["read"], stats["stopped"]) == (1, "ConnectError")
     assert read_letters(db, Reader(GOOD), pdf_dir=pdfs)["read"] == 1
+
+
+def test_one_bad_letter_does_not_stop_the_others(db, pdfs):
+    for i in range(3):
+        notice(db, f"n{i}")
+    stats = read_letters(db, Reader(httpx.ReadTimeout("slow"), GOOD, GOOD), pdf_dir=pdfs)
+    assert (stats["read"], stats["failed"], stats["stopped"]) == (2, 1, "no")
+    for i in range(3, 7):
+        notice(db, f"n{i}")
+    stats = read_letters(db, Reader(*[httpx.ReadTimeout("slow")] * 3), pdf_dir=pdfs)
+    assert (stats["failed"], stats["stopped"]) == (3, "ReadTimeout")
+
+
+def test_a_letter_without_text_is_not_tried_again(db, pdfs):
+    notice(db, "n1")
+    with patch.object(backfill, "_extract_text", return_value=" "):
+        assert read_letters(db, Reader(), pdf_dir=pdfs, limit=1)["no_text"] == 1
+        assert read_letters(db, Reader(), pdf_dir=pdfs, limit=1)["no_text"] == 0
+
+
+def test_facts_of_an_older_version_are_not_applied(db, pdfs):
+    notice(db)
+    read_letters(db, Reader(GOOD), pdf_dir=pdfs)
+    db.get(NoticeLetterFacts, "n1").version = "0"
+    db.flush()
+    assert apply_facts(db)["notices"] == 0
 
 
 def test_an_unusable_answer_is_stored_as_read(db, pdfs):

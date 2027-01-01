@@ -20,13 +20,14 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from warn_v2.db.models import Notice, NoticeLetterFacts, NoticeOccupation
-from warn_v2.letters.facts import VERSION, Facts, adds_up, check, letter_lookup
-from warn_v2.letters.models import Model
+from warn_v2.letters.facts import VERSION, Facts, Letter, check, publishable
+from warn_v2.letters.models import Model, Reading
 from warn_v2.pdf_extract import _extract_text
 from warn_v2.pipeline.events import assign_events
 
 log = logging.getLogger(__name__)
 
+MAX_FAILURES = 3  # in a row: then it is the model, not the letter
 OCR_PAGES = 8  # job title lists come after the letter
 # A separation this far from the notice is a misread year, or about another event.
 _BEFORE, _AFTER = timedelta(days=365), timedelta(days=3 * 365)
@@ -47,8 +48,8 @@ def read_letters(
     (the GPU is also used for games); the next run continues.
     """
     stop = time.monotonic() + max_minutes * 60
-    stats: Counter[str] = Counter(read=0, no_answer=0, no_text=0, missing=0)
-    stopped = ""
+    stats: Counter[str] = Counter(read=0, no_answer=0, no_text=0, missing=0, failed=0)
+    stopped, failures = "", 0
     todo = (
         select(Notice.notice_id, Notice.state, Notice.pdf_path)
         .outerjoin(NoticeLetterFacts, NoticeLetterFacts.notice_id == Notice.notice_id)
@@ -58,13 +59,12 @@ def read_letters(
             or_(NoticeLetterFacts.notice_id.is_(None), NoticeLetterFacts.version != VERSION),
         )
         .order_by(Notice.notice_date.desc().nulls_last(), Notice.notice_id)
-        .limit(limit)
     )
     if state is not None:
         todo = todo.where(Notice.state == state.upper())
     for notice_id, notice_state, pdf_path in session.execute(todo).all():
-        if time.monotonic() > stop:
-            stopped = "time"
+        if time.monotonic() > stop or stats["read"] == limit:
+            stopped = "time" if stats["read"] != limit else "limit"
             break
         try:
             text = _extract_text((pdf_dir / str(pdf_path)).read_bytes(), ocr_pages=OCR_PAGES)
@@ -74,20 +74,31 @@ def read_letters(
         except Exception as exc:  # a broken PDF must not end the run
             log.warning("%s %s: no text: %s", notice_state, notice_id[:8], exc)
             text = ""
-        if not text.strip():
-            stats["no_text"] += 1
-            continue
         try:
-            reading = model.read(text, notice_state)
+            # Stored without text too, or every run would try OCR on it again.
+            reading = model.read(text, notice_state) if text.strip() else Reading(None)
+        except (httpx.HTTPStatusError, httpx.TimeoutException) as exc:
+            # Perhaps only this letter, which must not keep the older ones waiting.
+            log.warning("%s %s: %s", notice_state, notice_id[:8], exc)
+            stats["failed"] += 1
+            failures += 1
+            if failures == MAX_FAILURES:
+                stopped = type(exc).__name__
+                break
+            continue
         except httpx.HTTPError as exc:
             stopped = type(exc).__name__
             break
-        if reading.answer is None:
+        failures = 0
+        if not text.strip():
+            stats["no_text"] += 1
+            facts = Facts()
+        elif reading.answer is None:
             log.warning("%s %s: %s", notice_state, notice_id[:8], reading.problem)
             stats["no_answer"] += 1
             facts = Facts()
         else:
-            facts = check(reading.answer, letter_lookup(text))
+            facts = check(reading.answer, Letter(text))
         row = session.get(NoticeLetterFacts, notice_id) or NoticeLetterFacts(notice_id=notice_id)
         # `applied` stays: the notice still holds what the earlier reading filled.
         row.model, row.version = model.name, VERSION
@@ -95,7 +106,7 @@ def read_letters(
         row.facts = json.dumps(asdict(facts), default=str, ensure_ascii=False)
         session.add(row)
         session.commit()
-        stats["read"] += 1
+        stats["read"] += bool(text.strip())
     return {**stats, "stopped": stopped or "no"}
 
 
@@ -113,7 +124,7 @@ def fillable(notice: Notice, facts: dict[str, Any]) -> dict[str, Any]:
             fill["effective_date"] = day
     titles = facts["job_titles"]
     workers = notice.layoff_count if notice.layoff_count is not None else count
-    if not notice.occupations and adds_up(titles, workers):
+    if not notice.occupations and publishable(titles, workers):
         fill["occupations"] = titles
     return fill
 
@@ -132,7 +143,8 @@ def apply_facts(
     query = (
         select(NoticeLetterFacts, Notice)
         .join(Notice, Notice.notice_id == NoticeLetterFacts.notice_id)
-        .where(Notice.is_superseded.is_(False))
+        # Facts of an older version wait for the new reading: a filled field stays.
+        .where(Notice.is_superseded.is_(False), NoticeLetterFacts.version == VERSION)
         .options(selectinload(Notice.occupations))
         .order_by(Notice.state, Notice.notice_id)
     )

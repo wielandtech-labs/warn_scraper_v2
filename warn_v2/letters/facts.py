@@ -9,10 +9,11 @@ slip in through a quote are blanked.
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Any, Literal
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict
 
@@ -129,13 +130,32 @@ def user_prompt(text: str, state: str) -> str:
 
 # --- checks -----------------------------------------------------------------
 
+_DASH = "\\u2010-\\u2014\\u2212"
 _CONTACT_RE = re.compile(
     r"[\w.+-]+\s?@\s?[\w-]+(?:\.[\w-]+)+"
-    r"|(?:\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]{1,2}\d{3}[\s.-]\d{4}\b"
+    rf"|(?:\+?1[\s.{_DASH}-]{{0,2}})?(?:\(\d{{3}}\)|(?<!\d)\d{{3}})[\s./{_DASH}-]{{0,3}}"
+    rf"\d{{3}}[\s.{_DASH}-]{{1,2}}\d{{4}}(?!\d)"
 )
 _UNION_RE = re.compile(
     r"\bunion|represent|bargain|\blocal\b|\blodge\b|brotherhood|teamster|\bcba\b|labor org", re.I
 )
+_NEGATION_RE = re.compile(r"\b(?:not|none|neither|nor|without|non-?union)\b|n't\b"
+                          r"|\bno\b(?!\.?\s*\d)", re.I)  # "Local No. 12" is not one
+# Words of job titles, to tell a list of them from a list of the workers' names.
+_ROLE_RE = re.compile(
+    r"\b(?:account|admin|advis|advocate|agent|aide|analys|apprentice|architect|artist|assembl|assist|assoc|asst"
+    r"|attendant|audit|baker|barista|bartender|bell|billing|blaster|buyer|captain|care|carpenter|cashier"
+    r"|chef|chief|clean|clerk|clinic|coach|communic|consult|control|cook|coord|counsel|crew|custod|cutter"
+    r"|design|develop|dietary|dir\b|director|dishwash|dispatch|driver|electric|engineer|eng\b|entry|examin|exec|editor"
+    r"|fabricat|facilit|finish|fire|float|foreman|forklift|general|grind|guard|guest|handler|head|help|host|house"
+    r"|human|hr\b|inspect|install|instruct|intern\b|inventory|it\b|janitor|journey|labor|lab\b|laundry"
+    r"|lead|leasing|librar|licens|load|logist|machin|maint|manag|manufactur|market|material|mechanic"
+    r"|merch|mgr|mill|mixer|nurs|office|oper|opr|optic|optom|owner|pack|paint|paralegal|partner"
+    r"|payroll|pharm|phlebot|photo|physician|picker|pilot|planner|plumb|porter|president|press|prod|program|project"
+    r"|purchas|quality|recept|recruit|rep\b|repair|represent|research|resource|rn\b|lpn\b|cna\b|safety"
+    r"|sales|sanit|sched|scien|secre|secur|server|service|setup|ship|special|staff|stock|store|strateg"
+    r"|superint|superv|supv|supply|support|system|teach|team|tech|teller|therap|trainer|truck|utility"
+    r"|vice|vp\b|wait|warehouse|web|weld|work|writer)", re.I)
 _MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august",
            "september", "october", "november", "december")
 _ONES = dict(zip(
@@ -191,17 +211,28 @@ def _numbers(text: str) -> list[int]:
     return found
 
 
+_TO = r"\s*(?:-|and|to|through|thru|or|&)\s*(?:the\s)?"
+
+
 def _holds_date(quote: str, day: date) -> bool:
-    """Whether the passage has this day and month. Its year may stand elsewhere
-    ("between March 1 and March 14, 2026")."""
+    """Whether the passage has this date. Its year may stand elsewhere in the
+    letter, but not be another one."""
     q = normalize(quote)
-    name = _MONTHS[day.month - 1]
-    if re.search(rf"\b{name[:3]}(?:{name[3:]}|t)?\b", q) and re.search(
-            rf"(?<!\d){day.day:d}(?:st|nd|rd|th)?(?!\d)|(?<!\d){day.day:02d}(?!\d)", q):
+    numeric = re.findall(r"(?<![\d/.-])(\d{1,2})\s?[/.-]\s?(\d{1,2})"
+                         r"(?:\s?[/.-]\s?(\d{4}|\d{2}))?(?!\d)", q)
+    if any((int(m), int(d)) == (day.month, day.day) and (not y or int(y) % 100 == day.year % 100)
+           for m, d, y in numeric) or day.isoformat() in q:
         return True
-    return re.search(
-        rf"(?<!\d)0?{day.month}\s?[/.-]\s?0?{day.day}(?!\d)"
-        rf"|(?<!\d)\d{{4}}-{day.month:02d}-{day.day:02d}(?!\d)", q) is not None
+    years = {int(y) for y in re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", q)}
+    if years and day.year not in years:
+        return False
+    name = _MONTHS[day.month - 1]
+    month = rf"\b{name[:3]}(?:{name[3:]}|t)?\b\.?"
+    number = r"\d{1,2}(?!\d)(?:st|nd|rd|th)?"
+    # "march 6", "march 6 to 19", "6 march", "6th day of march"
+    after = re.findall(rf"{month}\s*({number}(?:{_TO}{number})*)", q)
+    before = re.findall(rf"(?<!\d)({number})\s*(?:day\s)?(?:of\s)?{month}", q)
+    return any(int(d) == day.day for part in [*after, *before] for d in re.findall(r"\d+", part))
 
 
 @dataclass
@@ -220,19 +251,30 @@ class Facts:
     dropped: dict[str, str] = field(default_factory=dict)
 
 
-def check(answer: Answer, in_letter: Callable[[str], bool]) -> Facts:
+class Source(Protocol):
+    """A letter, or what is recorded about one."""
+
+    def has(self, quote: str) -> bool:
+        """Whether the passage is in the letter."""
+        ...
+
+    def has_row(self, title: str, count: int) -> bool:
+        """Whether the letter has this count with this title."""
+        ...
+
+
+def check(answer: Answer, letter: Source) -> Facts:
     """Keep the values the letter supports.
 
-    ``in_letter`` says whether a passage is in the letter (``letter_lookup``). The
-    regression test passes recorded results instead, because the letters
-    themselves are not in the repository.
+    The regression test passes recorded results instead of a ``Letter``, because
+    the letters themselves are not in the repository.
     """
     facts = Facts()
 
     def supported(name: str, quote: str | None, holds: Callable[[str], bool]) -> bool:
         if not quote or not normalize(quote):
             facts.dropped[name] = "no quote"
-        elif not in_letter(quote):
+        elif not letter.has(quote):
             facts.dropped[name] = "quote not in letter"
         elif not holds(quote):
             facts.dropped[name] = "value not in quote"
@@ -269,54 +311,114 @@ def check(answer: Answer, in_letter: Callable[[str], bool]) -> Facts:
             "reason", answer.reason.quote, lambda _: True):
         facts.reason = answer.reason.value
     if answer.union.value is not None and supported(
-            "union", answer.union.quote, lambda q: bool(
-                _UNION_RE.search(q) or "union" in re.sub(r"\s", "", q).casefold())):
+            "union", answer.union.quote, lambda q: _holds_union(q, answer.union.value == "yes")):
         facts.union = answer.union.value
 
-    _check_titles(answer.job_titles, in_letter, facts)
+    _check_titles(answer.job_titles, letter, facts)
     return facts
 
 
-def _check_titles(
-    rows: list[str], in_letter: Callable[[str], bool], facts: Facts
-) -> None:
+def _holds_union(quote: str, yes: bool) -> bool:
+    if not (_UNION_RE.search(quote) or "union" in re.sub(r"\s", "", quote).casefold()):
+        return False
+    # What was left out of a shortened quote could be the "not".
+    return bool(_NEGATION_RE.search(quote)) != yes and not (yes and _GAP_RE.search(quote))
+
+
+def _check_titles(rows: list[str], letter: Source, facts: Facts) -> None:
     merged: dict[str, tuple[str, int | None]] = {}
     for row in rows:
         number, _, title = row.partition("|")
         number, title = number.strip().replace(",", ""), re.sub(r"\s+", " ", title).strip()
         count = int(number) if number.isdecimal() else None
         if (not re.search(r"[A-Za-z]{2}", title) or len(title) > 120 or has_contact(title)
-                or (count is None and number != "?") or count == 0 or not in_letter(title)):
+                or (count is None and number != "?") or count == 0 or not letter.has(title)):
             facts.dropped["job_titles"] = "some titles not in letter"
             continue
+        if count is not None and not letter.has_row(title, count):
+            facts.dropped["job_titles"] = "some counts not with the title"
+            count = None
         key = title.casefold()
         shown, before = merged.get(key, (title, 0))
         merged[key] = (shown, None if before is None or count is None else before + count)
     facts.job_titles = list(merged.values())
 
 
-def adds_up(titles: Sequence[Sequence[Any]], workers: int | None) -> bool:
-    """Whether a list of (title, count) is the whole of this notice's workers.
+def publishable(titles: Sequence[Sequence[Any]], workers: int | None) -> bool:
+    """Whether a list of (title, count) is the whole of this notice's workers, and
+    of roles: not one with a worker's name in it, nor just "employees 60".
 
     One that adds up to something else is another site's, the whole company's,
     misread or incomplete. "Approximately 80" may list 79.
     """
+    roles = [_ROLE_RE.search(t) is not None for t, _ in titles]
+    if 2 * sum(roles) < len(roles) or any(
+            not role and n == 1 and len(t.split()) > 1  # "Jane Doe"
+            for role, (t, n) in zip(roles, titles, strict=True)):
+        return False
     counts = [n for _, n in titles]
     return bool(counts and workers and None not in counts
                 and abs(sum(counts) - workers) <= max(1, workers * 0.05))
 
 
-def letter_lookup(text: str) -> Callable[[str], bool]:
-    """Compares letters and digits only: text from a scan or a table breaks lines
-    and splits words where the model doesn't. A quote shortened with "..." counts
-    when its parts follow each other closely."""
-    def squeeze(passage: str) -> str:
-        return re.sub(r"[\W_]", "", normalize(passage))
+_GAP_RE = re.compile(r"\.{3,}|\u2026")
+_MAX_GAP = 300  # letters and digits left out at a "..."
+_ROW_REACH = 80  # characters between a title and its count
 
-    whole = squeeze(text)
 
-    def in_letter(passage: str) -> bool:
-        parts = [re.escape(p) for p in map(squeeze, re.split(r"\.{3,}|\u2026", passage)) if p]
-        return bool(parts) and re.search(".{0,300}?".join(parts), whole) is not None
+class Letter:
+    """A letter's text. Compares letters and digits only: text from a scan or a
+    table breaks lines and splits words where the model doesn't."""
 
-    return in_letter
+    def __init__(self, text: str) -> None:
+        self._text = normalize(text)
+        # The position in _text of each character of _whole.
+        self._at = [i for i, c in enumerate(self._text) if c.isalnum()]
+        self._whole = "".join(self._text[i] for i in self._at)
+
+    def _find(self, passage: str) -> list[tuple[int, int]]:
+        """Where the passage is, not starting or ending inside a word or number
+        ("173 employees" is not in "1,173 employees")."""
+        key = "".join(c for c in normalize(passage) if c.isalnum())
+        found: list[tuple[int, int]] = []
+        start = self._whole.find(key) if key else -1
+        while start >= 0:
+            end = start + len(key)
+            if not self._joined(start) and not self._joined(end):
+                found.append((start, end))
+            start = self._whole.find(key, start + 1)
+        return found
+
+    def _joined(self, i: int) -> bool:
+        """Whether characters i-1 and i of _whole belong to one word or number."""
+        if i == 0 or i == len(self._whole):
+            return False
+        a, b = self._whole[i - 1], self._whole[i]
+        between = self._text[self._at[i - 1] + 1:self._at[i]]
+        if a.isdigit() and b.isdigit():
+            return between in ("", ",", ".")
+        return not between and a.isalpha() and b.isalpha()
+
+    def has(self, quote: str) -> bool:
+        """A quote shortened with "..." counts when its parts follow each other closely."""
+        ends: list[int] | None = None
+        for part in _GAP_RE.split(quote):
+            if not any(c.isalnum() for c in part):
+                continue
+            found = self._find(part)
+            if ends is not None:
+                found = [(a, b) for a, b in found
+                         if (k := bisect_right(ends, a)) and a - ends[k - 1] <= _MAX_GAP]
+            ends = [b for _, b in found]
+            if not ends:
+                return False
+        return ends is not None
+
+    def has_row(self, title: str, count: int) -> bool:
+        found = self._find(title)
+        if len(found) == count:  # a list with a line for each worker
+            return True
+        return any(
+            count in _numbers(self._text[max(0, self._at[a] - _ROW_REACH):self._at[a]])
+            or count in _numbers(self._text[self._at[b - 1] + 1:self._at[b - 1] + _ROW_REACH])
+            for a, b in found)

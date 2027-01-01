@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from warn_v2.letters.facts import Answer, adds_up, check, normalize
+from warn_v2.letters.facts import Answer, check, normalize, publishable
 
 FIELDS = ("worker_count", "letter_date", "first_separation", "last_separation",
           "reason", "union")
@@ -63,6 +63,19 @@ class Score:
         return self.silent / empty if empty > 0 else None
 
 
+class Recorded:
+    """What a letter does not have, out of what the model said of it."""
+
+    def __init__(self, missing: list[str]) -> None:
+        self._missing = {normalize(m) for m in missing}
+
+    def has(self, quote: str) -> bool:
+        return normalize(quote) not in self._missing
+
+    def has_row(self, title: str, count: int) -> bool:
+        return self.has(f"{count} | {title}")
+
+
 def load(path: Path) -> dict[str, dict[str, Any]]:
     return {r["id"]: r for r in map(json.loads, path.read_text().splitlines())}
 
@@ -73,8 +86,7 @@ def predicted(line: dict[str, Any]) -> dict[str, Any]:
         return line["values"]
     if line["answer"] is None:
         return {}
-    missing = {normalize(m) for m in line["missing"]}
-    facts = check(Answer.model_validate(line["answer"]), lambda p: normalize(p) not in missing)
+    facts = check(Answer.model_validate(line["answer"]), Recorded(line["missing"]))
     values: dict[str, Any] = {
         f: v.isoformat() if hasattr(v := getattr(facts, f), "isoformat") else v for f in FIELDS}
     values["job_titles"] = [{"title": t, "count": n} for t, n in facts.job_titles]
@@ -106,7 +118,7 @@ def score(labels: dict[str, dict[str, Any]], lines: dict[str, dict[str, Any]],
             listed = [(t["title"], t["count"]) for t in got.get("job_titles") or []]
             for name, rows in (
                 ("job_titles", have_rows),
-                (PUBLISHED, have_rows if adds_up(listed, got.get("worker_count")) else set()),
+                (PUBLISHED, have_rows if publishable(listed, got.get("worker_count")) else set()),
             ):
                 s = out[name]
                 s.stated += len(want_rows)
