@@ -295,6 +295,19 @@ newsVetting:
     requests: { cpu: 50m, memory: 256Mi }
     limits:   { cpu: 500m, memory: 512Mi }
 
+# Daily vectors for new headlines, SEC passages and letter passages, for search by
+# meaning (warn-v2 embed-evidence). On the CPU; the model is in the image. Needs
+# the vector extension (w_homelab installs it). The first runs do the backlog.
+evidenceVectors:
+  enabled: false          # flip on in HelmRelease
+  schedule: "50 14 * * *" # daily 14:50, after the latest end of news (10:40)
+  threads: 2              # keep at or below the CPU limit
+  maxMinutes: 120
+  activeDeadlineSeconds: 9000
+  resources:
+    requests: { cpu: 250m, memory: 1Gi }
+    limits:   { cpu: "2", memory: 1536Mi }
+
 # Transactional email for alert subscriptions. SMTP implicit TLS (port 465);
 # the password comes from a SealedSecret, everything else is plain config.
 smtp:

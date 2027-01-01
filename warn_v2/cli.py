@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -1693,6 +1694,22 @@ def vet_news_cmd(ollama_url: str, model: str, max_minutes: float, dry_run: bool)
         click.echo(f"Ollama is not available ({stats.stopped}); the next run continues")
     click.echo(f"kept={stats.kept} rejected={stats.rejected} unclear={stats.unclear} "
                f"left={stats.left}")
+
+
+@main.command("embed-evidence")
+@click.option("--max-minutes", type=float, default=60, show_default=True,
+              help="Stop after this long; the next run continues")
+def embed_evidence_cmd(max_minutes: float) -> None:
+    """Give new headlines, SEC passages and letter passages their vectors, for
+    search by meaning."""
+    from warn_v2.db.session import session_scope
+    from warn_v2.evidence.vectors import Embedder, embed_evidence
+
+    started = time.monotonic()
+    with session_scope() as session:
+        stats = embed_evidence(session, Embedder(), max_minutes=max_minutes)
+    click.echo(f"embedded={stats.embedded} left={stats.left} "
+               f"seconds={time.monotonic() - started:.0f}")
 
 
 @main.command("cross-check")

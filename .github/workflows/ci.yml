@@ -123,7 +123,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17-alpine
+        image: pgvector/pgvector:0.8.7-pg17  # the vector version prod has
         env:
           POSTGRES_PASSWORD: pw
         ports:

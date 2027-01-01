@@ -1,0 +1,41 @@
+{{- if .Values.evidenceVectors.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "warn-v2.fullname" . }}-evidence-vectors
+  labels:
+    {{- include "warn-v2.labels" . | nindent 4 }}
+spec:
+  schedule: {{ .Values.evidenceVectors.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      ttlSecondsAfterFinished: 259200
+      backoffLimit: 0
+      activeDeadlineSeconds: {{ .Values.evidenceVectors.activeDeadlineSeconds }}
+      template:
+        metadata:
+          labels:
+            {{- include "warn-v2.labels" . | nindent 12 }}
+            app.kubernetes.io/component: evidence-vectors
+        spec:
+          restartPolicy: Never
+          {{- include "warn-v2.podSecurityContext" . | nindent 10 }}
+          containers:
+            - name: evidence-vectors
+              {{- include "warn-v2.containerSecurityContext" . | nindent 14 }}
+              image: {{ include "warn-v2.image" . }}
+              imagePullPolicy: {{ .Values.image.pullPolicy }}
+              args:
+                - embed-evidence
+                - --max-minutes
+                - {{ .Values.evidenceVectors.maxMinutes | quote }}
+              env:
+                {{- include "warn-v2.envSecrets" . | nindent 16 }}
+                - name: EVIDENCE_THREADS
+                  value: {{ .Values.evidenceVectors.threads | quote }}
+              resources:
+                {{- toYaml .Values.evidenceVectors.resources | nindent 16 }}
+{{- end }}

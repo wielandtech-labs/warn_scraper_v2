@@ -1,24 +1,30 @@
 """Find the headlines, SEC passages and filing letters that bear on a question (Postgres only).
 
-The baseline: filter on company, date and topic, then rank with Postgres
-full-text search. Any word of the question can match, because a question never
-has all its words in one headline; the rank sorts out which matches are good.
+Filter on company, date and topic, then rank in one of two ways:
 
-Without a company filter a search reads every headline, about a second for
-60,000 of them.
+- by words, with Postgres full-text search. Any word of the question can match,
+  because a question never has all its words in one headline; the rank sorts out
+  which matches are good.
+- by meaning, with the question's vector from ``vectors.Embedder``. Better for most
+  questions, above all for why one company did something; words did better where
+  a date or topic filter already narrows it down (docs/evals/evidence-search.md).
+
+Without a company filter a search reads every headline, about half a second for
+50,000 of them.
 """
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
 
-from sqlalchemy import Select, Text, cast, func, literal_column, select
+from sqlalchemy import Select, Text, cast, func, literal_column, select, true
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.orm import Session, aliased
 
 from warn_v2.api.seo import site_base_url
-from warn_v2.db.models import Company, CompanyArticle, EvidencePassage, Notice
+from warn_v2.db.models import Company, CompanyArticle, EvidencePassage, EvidenceVector, Notice
 from warn_v2.news.notice import in_group
 from warn_v2.news.relevance import story_key
 from warn_v2.states import state_name
@@ -50,15 +56,19 @@ def search_evidence(
     session: Session,
     query: str,
     *,
+    meaning: Sequence[float] | None = None,
     company_id: int | None = None,
     topic: str | None = None,
     after: date | None = None,
     before: date | None = None,
     limit: int = 10,
 ) -> list[Evidence]:
-    """Best first. Stories that an admin hid or the vetting rejected never appear,
-    nor do other copies of a hidden one. Letters have no topic, so a search for
-    one leaves them out."""
+    """Best first: by words, or by meaning if given the question's vector. By
+    meaning there is always a result, however far off.
+
+    Stories that an admin hid or the vetting rejected never appear, nor do other
+    copies of a hidden one. Letters have no topic, so a search for one leaves
+    them out."""
     # plainto_tsquery drops stop words and any operators in the question.
     any_word = cast(
         func.replace(cast(func.plainto_tsquery(_ENGLISH, query), Text), "&", "|"), TSQUERY
@@ -69,14 +79,20 @@ def search_evidence(
         if company_id is None:
             return []
 
-    def ranked(text: Any, *columns: Any) -> Select:
+    def rank(text: Any) -> tuple[Any, Any]:
+        """The score, and what has to hold for a match."""
+        if meaning is not None:
+            return 1 - EvidenceVector.embedding.cosine_distance(meaning), true()
         words = func.to_tsvector(_ENGLISH, text)
-        score = func.ts_rank(words, any_word, _BY_LENGTH)
+        return func.ts_rank(words, any_word, _BY_LENGTH), words.op("@@")(any_word)
+
+    def ranked(text: Any, *columns: Any) -> Select:
+        score, match = rank(text)
         stmt = (
             select(CompanyArticle, root, score, *columns)
             .join(Company, Company.id == CompanyArticle.company_id)
             .where(
-                words.op("@@")(any_word),
+                match,
                 CompanyArticle.hidden_at.is_(None),
                 CompanyArticle.fits.is_not(False),
             )
@@ -99,6 +115,9 @@ def search_evidence(
         CompanyArticle.title + " " + EvidencePassage.text,
         EvidencePassage.id, EvidencePassage.text, EvidencePassage.position,
     ).join(EvidencePassage, EvidencePassage.article_id == CompanyArticle.id)
+    if meaning is not None:
+        headlines = headlines.join(EvidenceVector, EvidenceVector.article_id == CompanyArticle.id)
+        filings = filings.join(EvidenceVector, EvidenceVector.passage_id == EvidencePassage.id)
 
     rows = [(a, cid, score, None, a.title, 0) for a, cid, score in session.execute(headlines)]
     rows += [tuple(row) for row in session.execute(filings)]
@@ -126,7 +145,7 @@ def search_evidence(
             source_name=a.source_name, published_on=a.published_on, topic=a.topic, score=score,
         ), (cid, _story(a), position)))
     if topic is None:
-        candidates += _letters(session, any_word, company_id, after, before, limit)
+        candidates += _letters(session, rank, company_id, after, before, limit, meaning is not None)
     candidates.sort(key=lambda c: (
         -c[0].score, -(c[0].published_on or date.min).toordinal(),
         c[0].article_id or 0, c[0].notice_id or "", c[0].passage_id or 0))
@@ -144,14 +163,13 @@ def search_evidence(
 
 
 def _letters(
-    session: Session, any_word: Any, company_id: int | None,
-    after: date | None, before: date | None, limit: int,
+    session: Session, rank: Callable[[Any], tuple[Any, Any]], company_id: int | None,
+    after: date | None, before: date | None, limit: int, by_meaning: bool,
 ) -> list[tuple[Evidence, tuple]]:
     """Passages of the letters behind the notices on the site. One letter is often
     filed for several sites, so copies share the company and the text."""
     day = func.coalesce(Notice.notice_date, Notice.effective_date)
-    words = func.to_tsvector(_ENGLISH, Notice.employer + " " + EvidencePassage.text)
-    score = func.ts_rank(words, any_word, _BY_LENGTH)
+    score, match = rank(Notice.employer + " " + EvidencePassage.text)
     group = aliased(Company)  # the company that the notice's own was merged into
     stmt = (
         select(EvidencePassage, Notice, day, score, _ROOT, func.coalesce(group.name, Company.name))
@@ -159,7 +177,7 @@ def _letters(
         .outerjoin(Company, Company.id == Notice.company_id)
         .outerjoin(group, group.id == Company.canonical_company_id)
         .where(
-            words.op("@@")(any_word),
+            match,
             EvidencePassage.text != "",
             Notice.is_superseded.is_(False),
             Notice.pdf_path.is_not(None),
@@ -167,6 +185,8 @@ def _letters(
         .order_by(score.desc(), day.desc().nulls_last(), EvidencePassage.id)
         .limit(limit * _COPIES)
     )
+    if by_meaning:
+        stmt = stmt.join(EvidenceVector, EvidenceVector.passage_id == EvidencePassage.id)
     if company_id is not None:
         stmt = stmt.where(in_group(company_id))
     if after is not None:
@@ -179,9 +199,9 @@ def _letters(
             company_id=cid, company=name or n.employer, title=f"{n.employer}: WARN letter",
             text=p.text, url=f"{site_base_url()}/notices/{n.notice_id}",
             source_name=f"WARN letter to {state_name(n.state) or n.state}",
-            published_on=published, topic=None, score=rank,
+            published_on=published, topic=None, score=value,
         ), (cid or n.employer, p.text))
-        for p, n, published, rank, cid, name in session.execute(stmt)
+        for p, n, published, value, cid, name in session.execute(stmt)
     ]
 
 
