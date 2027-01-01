@@ -60,8 +60,7 @@ Weak labels exist only where *both* rows are enriched. Those are mostly large, c
    - 90% are candidate pairs, stratified by model score band (0–0.1, 0.1–0.3, 0.3–0.7, 0.7–0.9, 0.9–1) × enriched/unenriched.
    - 10% are **pairs blocking dropped**, found by a looser trigram search (band `unblocked`). Without them, gold blocking recall would be 1 by construction. Pairs outside even the looser search stay invisible, so the reported figure is an upper bound.
    - Each row carries both names, states, cities, date ranges, notice counts and up to three addresses.
-2. **Model-assisted labelling.** Claude pre-labels every pair `same` = 1, 0 or ? (skip), with a one-line reason. A human audits a random ~100 of them and corrects them. The agreement rate is reported here.
-   - Disclosure: the labels are not fully independent of a model's judgement.
+2. **Labelling.** Claude labels every pair `same` = 1, 0 or ? (skip), with a one-line reason, without using the matcher's score. A second Claude pass labels the same pairs blind to the first labels and to the score. Pairs the two disagree on become `?`. The agreement rate is under Results.
 3. The labelled file goes back to `<reports>/er/gold.csv`. It never enters the repository, because it pairs real employer names with judgements. Only aggregate metrics leave the cluster.
 
 ## Operation: suggestions and the feedback loop
@@ -81,7 +80,7 @@ Weak labels exist only where *both* rows are enriched. Those are mostly large, c
 3. **Learn.** `ml-er-eval` turns every decided suggestion into extra gold pairs and reports them in their own section.
    - A decision covers two whole groups. A rejection labels the pairs across the two groups as different. An accept labels the accepted row against the rest of the joined group as the same company.
    - Each decision contributes at most 25 pairs.
-   - Only the model's own high-scoring proposals ever reach an admin, so this set is biased toward hard positives and flatters precision. It complements the audited gold set; it doesn't replace it.
+   - Only the model's own high-scoring proposals ever reach an admin, so this set is biased toward hard positives and flatters precision. It complements the gold set; it doesn't replace it.
    - System mode takes accepted merges as constraints, so it is left out of that section.
    - The read-only `warn_ml_ro` role needs SELECT on `company_merge_suggestions`. Until that grant exists, the section is skipped.
 
@@ -93,7 +92,40 @@ Merging employers changes the events themselves: one history replaces two, so `p
 
 ## Results
 
-Pending the first in-cluster run.
+In-cluster run of 2027-01-01: 55,868 company rows (34,069 enriched) → 474,912 candidate pairs (reduction ratio 0.9997).
+
+**Gold set.** 400 pairs: 216 same, 149 different, 35 skipped. The two labelling passes agreed on 391 of 400 (98%), and on 365 of the 366 pairs where both gave a definite answer.
+
+**Headline: `system` (what would run in production) against `heuristic` (today's consolidator).** Pairwise, on the 365 decided pairs:
+
+| slice | n | heuristic P / R / F1 | system P / R / F1 |
+|---|---|---|---|
+| unenriched | 129 | — / 0.000 / — | 0.907 / 0.684 / **0.780** |
+| enriched | 236 | 0.985 / 0.818 / 0.893 | 0.984 / 0.799 / 0.882 |
+| all | 365 | 0.985 / 0.602 / 0.747 | 0.965 / 0.769 / **0.856** |
+
+B-cubed over the gold mentions: heuristic 0.825 / 0.878 / 0.850, system 0.803 / 0.930 / 0.862.
+
+- **The gain is on unenriched pairs,** which is what the model was built for. The heuristic finds none of the 57 same-employer pairs there, and `system` finds 39 of them with 4 wrong merges. That meets the bar for running `ml-er-suggest`.
+- **Enriched pairs and B-cubed are ties** under the 0.05 rule in Known limitations.
+- **Precision is why an admin decides.** About 1 in 11 `system` merges on the unenriched slice is wrong. The gold sample is stratified by score band, so these rates describe the sample, not every merge in production.
+- **Scale.** `heuristic` merges away 12,192 rows, `system` 16,056. They share 87,673 merged pairs; 2,954 are only in `heuristic` and 19,539 only in `system`.
+
+**Matcher.** PR-AUC 0.962 on weak labels (out of fold), and 0.971 on gold (0.980 enriched, 0.951 unenriched). Jaro–Winkler alone gets 0.547 and 0.754.
+
+**Blocking recall.** 0.977 on gold positives (an upper bound, see above), 0.723 on weak positives and 0.595 on admin overrides. So more than a quarter of the weak positives never reach the matcher. Why hasn't been looked into.
+
+**Downstream: no measurable gain for the repeat-risk model.** The classifier backtest on today's grouping (2026-12-27) against the new one (2027-01-01):
+
+| | today's grouping | `--er-keys` |
+|---|---|---|
+| companies | 42,337 | 38,493 |
+| events | 66,383 | 63,774 |
+| labelled prevalence | 0.221 | 0.240 |
+| first-time filers, share of test events | 64% | 60% |
+| gradient boosting PR-AUC (95% CI) | 0.613 (0.571 to 0.648) | 0.611 (0.574 to 0.644) |
+
+The second run also tests 2025, so the pooled rows don't cover the same years. Year by year over 2010 to 2024, the new grouping scores higher in 4 of 15 years and lower in 11, mostly by 0.01 or less. The case for merging is correct company pages and totals, not better forecasts.
 
 ## Known limitations
 
