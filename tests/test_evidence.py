@@ -150,6 +150,19 @@ def test_common_words_of_the_greeting_are_not_names():
     assert prose(text.replace("The plant", "The Acme plant")).startswith("The Acme plant")
 
 
+@pytest.mark.parametrize("leak", [
+    "Foreman 1 Operator 3 Zelda Madeup June 4, 2025 Page 2 of 2 Jobs end due to the sale.",
+    "The jobs end due to the sale and the chief elected officer is as follows: Zelda Madeup.",
+    "Dislocated Worker Unit PO Box 1 Madison, WI 53707 Zelda Madeup jobs end due to the sale.",
+    "Maureen Madeup, Department of Labor, was told that the jobs end due to the sale.",
+])
+def test_names_that_once_got_through(leak):
+    from warn_v2.evidence.letters import prose
+
+    assert prose(f"{leak} The plant closes due to high costs.") == (
+        "The plant closes due to high costs.")
+
+
 def test_index_reads_each_letter_once(db, tmp_path, monkeypatch):
     from warn_v2.db.models import Notice
     from warn_v2.evidence import letters
