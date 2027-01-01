@@ -29,6 +29,7 @@ from datetime import date
 import httpx
 import pdfplumber
 
+from warn_v2.geo.city_centroids import lookup
 from warn_v2.scrapers import wayback
 from warn_v2.scrapers._helpers import as_date, as_int, as_str
 from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
@@ -187,10 +188,14 @@ def parse_la_pdf(raw: bytes, source_url: str) -> list[NoticeRow]:
             continue
         notice_cell = _norm(raw_row[col["noticedate"]])
         notice_date = as_date(notice_cell) or _first_date(notice_cell)
-        if notice_date is None:
+        effective_date = _layoff_date(raw_row[col["layoffdate"]])
+        # LWC publishes some notices with the date given as "Not specified";
+        # keep those undated. Footnote rows have every cell but the first empty.
+        if notice_date is None and not (notice_cell and effective_date):
             continue
 
         city, zip_code = _city_zip_la(address)
+        address_cell = raw_row[col.get("address", col["companyname"])]
 
         industry_idx = col.get("industry")
         industry = (
@@ -204,10 +209,11 @@ def parse_la_pdf(raw: bytes, source_url: str) -> list[NoticeRow]:
                 state="LA",
                 employer=employer,
                 notice_date=notice_date,
-                effective_date=_layoff_date(raw_row[col["layoffdate"]]),
+                effective_date=effective_date,
                 layoff_count=_employee_count(raw_row[col["employeesaffected"]]),
                 city=city,
                 zip=zip_code,
+                location_city=_location_city(address_cell, city),
                 address=as_str(address),
                 source_url=source_url,
                 extra={"industry": industry or ""},
@@ -333,6 +339,26 @@ def _city_zip_la(address: str) -> tuple[str | None, str | None]:
             break
     city = " ".join(city_tokens) if city_tokens else None
     return as_str(city), zip_code
+
+
+_CITY_LINE_RE = re.compile(r"([^\d,]+),\s*LA\b", re.I)
+
+
+def _location_city(cell, city: str | None) -> str | None:
+    """Worksite city from the cell's own "City, LA zip" line, or None.
+
+    ``_city_zip_la`` works on the joined address, so it cuts "St. Rose" to
+    "Rose" and turns "Hwy. 51 N / Roseland" into "N Roseland". Its value is
+    hashed into notice_id and must stay; this corrects the location only.
+    Returns None when the line agrees with ``city`` or isn't a known place
+    (a name wrapped across two lines).
+    """
+    for line in str(cell or "").splitlines():
+        m = _CITY_LINE_RE.match(line.strip())
+        if m:
+            found = m.group(1).strip()
+            return found if found != city and lookup("LA", found) else None
+    return None
 
 
 register(LAScraper())

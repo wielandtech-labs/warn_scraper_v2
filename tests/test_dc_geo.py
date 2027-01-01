@@ -24,7 +24,7 @@ def _seed_dc_city_centroid():
     # bundled data).
     city_centroids.reload_for_testing({"DC|washington": (38.9042, -77.0165)})
     yield
-    city_centroids.reload_for_testing({})
+    city_centroids._cache = None  # reload the real table on next use
 
 
 def _dc_row(**kw) -> NoticeRow:
