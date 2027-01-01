@@ -48,7 +48,8 @@ def read_letters(
     (the GPU is also used for games); the next run continues.
     """
     stop = time.monotonic() + max_minutes * 60
-    stats: Counter[str] = Counter(read=0, no_answer=0, no_text=0, missing=0, failed=0)
+    stats: Counter[str] = Counter(read=0, no_answer=0, no_text=0, missing=0, failed=0,
+                                  check_failed=0)
     stopped = ""
     failed: list[str] = []
     todo = (
@@ -95,7 +96,12 @@ def read_letters(
         if reading.answer is None:
             log.warning("%s %s: %s", notice_state, notice_id[:8], reading.problem)
             stats["no_answer"] += 1
-        facts = check(reading.answer, Letter(text)) if reading.answer else Facts()
+        try:
+            facts = check(reading.answer, Letter(text)) if reading.answer else Facts()
+        except Exception:  # a bug in the checks must not end the run; not stored, so retried
+            log.exception("%s %s: check failed", notice_state, notice_id[:8])
+            stats["check_failed"] += 1
+            continue
         # The model works, so what failed just before was the letter: done with it.
         for key, found in [*((f, Facts()) for f in failed), (notice_id, facts)]:
             row = session.get(NoticeLetterFacts, key) or NoticeLetterFacts(notice_id=key)
