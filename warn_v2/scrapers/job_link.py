@@ -41,13 +41,21 @@ log = logging.getLogger(__name__)
 
 
 def _build_url(host: str, year: int | None = None) -> str:
-    year = year or datetime.now().year
+    """Search URL for one calendar year, or for last year + this year.
+
+    The default spans two years so that a late-December notice posted in January
+    is still picked up, and so that the results aren't empty (no table, which
+    ``parse()`` rejects) until the new year's first notice. Low-volume states
+    can take months to post one.
+    """
+    this_year = datetime.now().year
+    first, last = (year, year) if year else (this_year - 1, this_year)
     return (
         f"https://{host}/search/warn_lookups"
         f"?utf8=%E2%9C%93"
         f"&q%5Bnotice_eq%5D=true"
-        f"&q%5Bnotice_on_gteq%5D={year}-01-01"
-        f"&q%5Bnotice_on_lteq%5D={year}-12-31"
+        f"&q%5Bnotice_on_gteq%5D={first}-01-01"
+        f"&q%5Bnotice_on_lteq%5D={last}-12-31"
         f"&q%5Bs%5D=notice_on+desc"
         f"&commit=Search"
     )
@@ -117,7 +125,8 @@ class JobLinkScraper:
         Missing or errored detail pages are silently omitted — the notice
         will still be stored, just without address / employee count.
 
-        Pass ``year`` to fetch a specific calendar year instead of the current one.
+        Pass ``year`` to fetch a specific calendar year instead of the
+        default, last year + this year.
         """
         url: str | None = _build_url(self.host, year=year) if year else self.source_url
         search_pages: list[str] = []

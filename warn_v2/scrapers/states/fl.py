@@ -35,6 +35,7 @@ from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
 from warn_v2.scrapers.registry import register
 
 URL_TEMPLATE = "https://reactwarn.floridajobs.org/WarnList/Records?year={year}"
+_LIVE_PREFIX = URL_TEMPLATE.format(year="")
 DOWNLOAD_BASE = "https://reactwarn.floridajobs.org/WarnList/DownloadAzureFile?file="
 
 _UA = {
@@ -57,13 +58,17 @@ class FLScraper:
         self.source_url = URL_TEMPLATE.format(year=datetime.now().year)
 
     def fetch(self) -> bytes:
-        # FL paginates at 100 rows/page. Fetch every page for the current year
-        # and concatenate the raw page bytes so parse() (which scans all
-        # DataTables) sees the whole year. A single-page fetch would silently cap
-        # the daily run at the newest 100 notices — older rows would never get
-        # re-scraped, so a value that was once stored wrong (e.g. a layoff_count
+        # FL paginates at 100 rows/page. Fetch every page for last year and this
+        # year and concatenate the raw page bytes so parse() (which scans all
+        # DataTables) sees them all. Last year is included so a late-December
+        # notice posted in January is still picked up, and because the new
+        # year's page has no table until its first notice. A single-page fetch
+        # would silently cap the daily run at the newest 100 notices — older rows
+        # would never get re-scraped, so a value that was once stored wrong (e.g. a layoff_count
         # mis-parse) could never be corrected. Reuses the historical paginator.
-        chunks = _fetch_fl_year(self, datetime.now().year)
+        year = datetime.now().year
+        # This year last: _fetch_fl_year leaves source_url on the year it fetched.
+        chunks = [c for y in (year - 1, year) for c in _fetch_fl_year(self, y) or []]
         if not chunks:
             raise ScrapeFailed(f"GET {self.source_url}: no result pages")
         return b"\n".join(chunks)
@@ -121,7 +126,12 @@ class FLScraper:
                     city=city,
                     zip=zip_code,
                     address=address,
-                    source_url=self.source_url,
+                    # A live fetch spans two year pages: cite the notice's own.
+                    source_url=(
+                        URL_TEMPLATE.format(year=notice_date.year)
+                        if self.source_url.startswith(_LIVE_PREFIX)
+                        else self.source_url
+                    ),
                     raw_notice_url=raw_notice_url,
                     extra={"industry": industry} if industry else {},
                 )

@@ -130,5 +130,32 @@ def test_fl_fetch_paginates_and_concatenates() -> None:
     page2 = b"<html><table id='DataTable'><tbody></tbody></table></html>"
     respx.get(base).mock(return_value=httpx.Response(200, content=page1))
     respx.get(f"{base}&page=2").mock(return_value=httpx.Response(200, content=page2))
+    last_year = b"<html><table id='DataTable'><tbody></tbody></table></html>"
+    respx.get(URL_TEMPLATE.format(year=year - 1)).mock(
+        return_value=httpx.Response(200, content=last_year)
+    )
 
-    assert FLScraper().fetch() == b"\n".join([page1, page2])
+    assert FLScraper().fetch() == b"\n".join([last_year, page1, page2])
+
+
+@respx.mock
+def test_fl_new_year_keeps_last_years_notices() -> None:
+    """2027-01-01: the new year's page has no table until its first notice."""
+    from warn_v2.scrapers.states.fl import URL_TEMPLATE, FLScraper
+
+    year = datetime.now().year
+    last_url = URL_TEMPLATE.format(year=year - 1)
+    row = _fl_row("LATE CO", "1 Main St", "TAMPA", "33592", f"12-30-{(year - 1) % 100:02d}", "9")
+    respx.get(last_url).mock(
+        return_value=httpx.Response(
+            200, text=f"<html><table id='DataTable'><tbody>{row}</tbody></table></html>"
+        )
+    )
+    respx.get(URL_TEMPLATE.format(year=year)).mock(
+        return_value=httpx.Response(200, text="<html>No, Record(s) found</html>")
+    )
+
+    scraper = FLScraper()
+    (notice,) = scraper.parse(scraper.fetch())
+    assert notice.notice_date == date(year - 1, 12, 30)
+    assert notice.source_url == last_url  # not the new year's page
