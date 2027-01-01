@@ -668,6 +668,37 @@ class ApiUsageDaily(Base):
     count: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
 
 
+class AskBudget(Base):
+    """What a UTC day's questions have cost, in millionths of a dollar, with the
+    most that the running ones can still cost. See warn_v2.ask.budget."""
+
+    __tablename__ = "ask_budget"
+
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    microusd: Mapped[int] = mapped_column(BigInteger, nullable=False)
+
+
+class AskQuestion(Base):
+    """What one question used. Neither its text nor who asked is kept."""
+
+    __tablename__ = "ask_questions"
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    asked_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
+    model: Mapped[str] = mapped_column(String(64), nullable=False)
+    outcome: Mapped[str] = mapped_column(String(32), nullable=False)
+    requests: Mapped[int] = mapped_column(Integer, nullable=False)
+    input_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    cache_write_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    cache_read_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    output_tokens: Mapped[int] = mapped_column(Integer, nullable=False)
+    microusd: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    milliseconds: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
 class Subscription(Base):
     """Email alert subscription (double opt-in).
 

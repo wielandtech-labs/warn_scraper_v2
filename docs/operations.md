@@ -64,7 +64,8 @@ critical and high findings in the repo's Security tab.
 | Secret | Key | Env var |
 |--------|-----|---------|
 | `warn-v2-db` | `url` | `DATABASE_URL` |
-| `warn-v2-anthropic` | `api-key` | `ANTHROPIC_API_KEY` |
+| `warn-v2-anthropic` | `api-key` | `ANTHROPIC_API_KEY` (enrichment) |
+| `warn-v2-ask` | `claude-api-key`, `deepseek-api-key` | `ASK_CLAUDE_API_KEY`, `ASK_DEEPSEEK_API_KEY` (only the chosen provider's) |
 
 > **Password rule**: `DATABASE_URL` must contain only URL-safe characters.
 > Use `openssl rand -hex 20` to generate the Postgres role password — never
@@ -118,6 +119,39 @@ kubectl run scrape-tx -n warn-v2 \
     }]}
   }'
 ```
+
+## Questions answered by a language model (`/api/ask`)
+
+Off while the chart's `ask.provider` is empty. The code is `warn_v2/ask/`.
+
+**What it costs.** Every request books the most it can cost in `ask_budget` before it is
+sent, and `ask.dailyUsd` (default $2, per UTC day) is never passed: past it the API
+answers 503 until midnight UTC. `ask_questions` has a row per question with its tokens and
+cost, never its text or who asked:
+
+```sql
+SELECT asked_at::date AS day, model, count(*), round(sum(microusd) / 1e6, 2) AS usd
+FROM ask_questions GROUP BY 1, 2 ORDER BY 1 DESC;
+```
+
+The costs are our count at list prices (`warn_v2/ask/provider.py`), so compare them with
+the provider's own bill now and then. In Prometheus: `warn_ask_spent_today_usd`,
+`warn_ask_cost_usd_total`, `warn_ask_tokens_total`, `warn_ask_results_total`. The chart's
+alerts fire at 80% of the limit, at the limit, when the provider refuses our key or is out of
+credit, and when many questions fail.
+
+The key is not the enricher's: its use shows up separately, it can be revoked alone, and a
+spending limit on its workspace in the Claude Console is a second stop outside our code.
+
+**Switching to DeepSeek.**
+
+1. Name DeepSeek in the privacy policy. Visitors' questions go to it, its privacy policy
+   stores data in China, and its API terms (29 April 2026) say nothing on training or how long
+   it keeps questions, but do oblige us to tell visitors.
+2. Put its key into `warn-v2-ask` as `deepseek-api-key` (w_homelab,
+   `generate-sealed-secrets.sh`).
+3. Run the evaluation on it: a cheaper model can be wrong more often.
+4. Set `ask.provider: deepseek` in the HelmRelease. Switching back is the same change.
 
 ## Coverage
 

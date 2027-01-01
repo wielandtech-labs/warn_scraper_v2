@@ -48,6 +48,21 @@ spec:
             - name: PDF_DIR
               value: /var/pdfs
             {{- end }}
+            {{- with .Values.ask }}
+            {{- if .provider }}
+            - name: ASK_PROVIDER
+              value: {{ .provider | quote }}
+            - name: ASK_MODEL
+              value: {{ .model | quote }}
+            - name: ASK_DAILY_USD
+              value: {{ .dailyUsd | quote }}
+            - name: {{ printf "ASK_%s_API_KEY" (upper .provider) }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .secretName }}
+                  key: {{ .provider }}-api-key
+            {{- end }}
+            {{- end }}
             {{- range $name, $value := .Values.api.extraEnv }}
             {{- if not (kindIs "string" $value) }}
             {{- fail (printf "api.extraEnv.%s must be a quoted string (a bare number can render as 1e+06)" $name) }}

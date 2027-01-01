@@ -27,6 +27,7 @@ _VALUES = {
     "api": {"ingress": {"enabled": True}},
     "enricher": {"providerImage": "example.test/provider:test"},
     "bqExport": {"enabled": True, "project": "test"},
+    "ask": {"provider": "deepseek"},
 } | {
     key: {"enabled": True}
     for key in (
@@ -196,3 +197,15 @@ def test_an_offline_state_neither_fails_the_scrape_nor_pages(manifests: list[dic
     for alert in ("WarnScraperFailing", "WarnScrapeStale", "WarnStateSilent"):
         assert 'state!~"MS"' in rules[alert]
     assert 'state=~"MS"' in rules["WarnOfflineSourceBack"]
+
+
+def test_questions_use_the_chosen_providers_own_key(manifests: list[dict]) -> None:
+    (container,) = _one(manifests, "Deployment")["spec"]["template"]["spec"]["containers"]
+    env = {e["name"]: e for e in container["env"]}
+    assert env["ASK_PROVIDER"]["value"] == "deepseek"
+    assert env["ASK_DEEPSEEK_API_KEY"]["valueFrom"]["secretKeyRef"] == {
+        "name": "warn-v2-ask", "key": "deepseek-api-key"}
+    assert "ASK_CLAUDE_API_KEY" not in env
+    (group,) = _one(manifests, "PrometheusRule")["spec"]["groups"]
+    assert {"WarnAskBudgetHigh", "WarnAskBudgetReached", "WarnAskProviderStopped",
+            "WarnAskFailing"} <= {r["alert"] for r in group["rules"]}

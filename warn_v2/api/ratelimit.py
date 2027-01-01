@@ -24,6 +24,7 @@ import threading
 import time
 from collections import deque
 from datetime import UTC, datetime
+from ipaddress import ip_network
 
 from fastapi import Depends, HTTPException, Request, Response
 from prometheus_client import Counter
@@ -229,6 +230,22 @@ def guard_mail_endpoint(request: Request, scope: str) -> None:
     can't also block password resets.
     """
     throttle(mail_ip_limiter, f"{scope}:{_client_ip(request)}", MAIL_IP_LIMIT)
+
+
+# Questions to the language model: each costs money, and the day's budget is for
+# everybody, so no one address may use up much of it.
+ASK_PER_MINUTE = int(os.getenv("RATE_ASK_PER_MIN", "4"))
+ASK_PER_DAY = int(os.getenv("RATE_ASK_PER_DAY", "20"))
+ask_minute_limiter = SlidingWindowLimiter()
+ask_day_limiter = SlidingWindowLimiter(window=86400)
+
+
+def guard_ask(request: Request) -> None:
+    ident = _client_ip(request)
+    if ":" in ident:  # one IPv6 connection has a whole /64 to switch between
+        ident = str(ip_network(f"{ident.partition('%')[0]}/64", strict=False))
+    throttle(ask_minute_limiter, ident, ASK_PER_MINUTE)
+    throttle(ask_day_limiter, ident, ASK_PER_DAY)
 
 
 # ...and a per-recipient budget on the mail itself. A repeat of the same mail

@@ -180,6 +180,17 @@ api:
     requests: { cpu: 50m, memory: 256Mi }
     limits:   { cpu: 500m, memory: 512Mi }
 
+# Questions in plain words, answered by a language model from our data (/api/ask).
+# Off while provider is empty. To switch, change provider: "claude" and "deepseek"
+# each read their own key (<provider>-api-key) from the secret. First name the new
+# provider in the privacy policy; docs/operations.md has the steps. The API loads
+# the search model for this, about 1 GB more memory: raise api.resources.
+ask:
+  provider: ""
+  model: ""        # "" = the provider's default (warn_v2/ask/provider.py)
+  dailyUsd: "2"    # no question is sent to the model past this, per UTC day
+  secretName: warn-v2-ask
+
 serviceMonitor:
   enabled: true   # picked up by your existing Prometheus
   interval: 30s
