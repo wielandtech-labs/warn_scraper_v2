@@ -112,6 +112,15 @@ def test_api_rollout_keeps_the_old_pod_until_the_new_one_is_ready(manifests: lis
     assert strategy["rollingUpdate"]["maxUnavailable"] == 0
 
 
+def test_api_keeps_serving_while_traefik_drops_it(manifests: list[dict]) -> None:
+    """The #602 rollout gave 502s: the old pod stopped before Traefik had
+    stopped sending it requests."""
+    pod = _one(manifests, "Deployment")["spec"]["template"]["spec"]
+    delay = pod["containers"][0]["lifecycle"]["preStop"]["sleep"]["seconds"]
+    # What is left of the grace period is for requests still running.
+    assert 5 <= delay <= pod.get("terminationGracePeriodSeconds", 30) - 15
+
+
 def test_no_container_starts_through_uv(manifests: list[dict]) -> None:
     """2026-11-10: `uv run` tried to rebuild the venv as a non-root user, the migrate
     hook failed, and every deploy rolled back (#475)."""

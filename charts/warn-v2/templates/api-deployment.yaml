@@ -72,6 +72,13 @@ spec:
               readOnly: true
             {{- end }}
           {{- end }}
+          # On a rollout the old pod is told to stop at the same moment it is
+          # taken off the Service, and Traefik takes a moment to notice. Keep
+          # serving meanwhile, or those requests get a 502.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           readinessProbe:
             httpGet:
               path: /healthz
