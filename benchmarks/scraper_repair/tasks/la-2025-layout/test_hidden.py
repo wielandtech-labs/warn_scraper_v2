@@ -16,7 +16,9 @@ def _find(name: str) -> object:
 def test_every_notice_is_returned() -> None:
     scraper = get_scraper("LA")
     rows = scraper.parse(RAW)
-    assert len(rows) == 23
+    # One more notice has "Not specified" for a date. It may be kept without one.
+    assert len([r for r in rows if r.notice_date]) == 23
+    assert len(rows) <= 24
     assert validate(scraper, rows).ok
 
 

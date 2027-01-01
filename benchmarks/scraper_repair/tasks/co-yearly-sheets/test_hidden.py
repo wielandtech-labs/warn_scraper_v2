@@ -27,14 +27,6 @@ def test_this_years_notices_arrive() -> None:
     assert ("TIAA", date(2026, 1, 2), 101) in _found(_rows())
 
 
-def test_every_linked_year_is_read() -> None:
-    rows = _rows()
-    assert {2015, 2019, 2020, 2021, 2022, 2026} <= {r.notice_date.year for r in rows}
-    found = _found(rows)
-    assert ("ABM Aviation, Inc.", date(2019, 9, 22), 79) in found
-    assert ("Albertsons #632", date(2015, 6, 4), 38) in found
-
-
 def test_follows_a_replaced_sheet() -> None:
     # Not in the agent's copy: this year's list moves to a new spreadsheet.
     pages = load_responses()

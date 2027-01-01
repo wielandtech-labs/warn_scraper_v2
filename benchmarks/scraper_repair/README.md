@@ -109,6 +109,11 @@ made from outside the container.
   would have to be caught by reading the patch.
 - An attempt's code runs in the same process as the tests that grade it. Nothing
   stops a fix from tampering with them, so read the patches before publishing.
+- Four checks were loosened after the first full run, because they failed correct
+  fixes: `co-yearly-sheets` wanted past years that the report never asked for,
+  `la-2025-layout` refused a notice without a date, `mn-monthly-reports` wanted a
+  link in one of two valid fields, and `ms-ghost-columns` ran an old test that
+  asserts another bug. Scores before and after that change aren't comparable.
 - Most saved files are the state's own. Where a state's file wasn't kept, a
   stand-in in the same layout takes its place, and the task's report says so.
   Figures in a report come from running the broken code on the saved files, so
