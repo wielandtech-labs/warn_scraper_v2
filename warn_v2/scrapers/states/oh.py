@@ -24,11 +24,14 @@ import functools
 import io
 import logging
 import re
+from bisect import bisect_right
 from datetime import date, timedelta
+from itertools import pairwise
 
 import httpx
 from bs4 import BeautifulSoup
 
+from warn_v2.geo.county_centroids import lookup as county_lookup
 from warn_v2.scrapers._helpers import as_date, as_int, as_str
 from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
 from warn_v2.scrapers.registry import register
@@ -280,46 +283,56 @@ _PORTAL_BASE = (
 
 _FETCH_UA = {"User-Agent": _CHROME_UA}
 
-# Anchors for the PDF-era line parser.
-_LEAD_DATE_RE = re.compile(r"^\d{1,2}/\d{1,2}/\d{2,4}$")
-_WID_RE = re.compile(r"(\d{1,3}-\d{1,2}-\d{3,4})\s*$")
-_PHONE_RE = re.compile(r"\(\d{3}\)\s*\d{3}\s*-?\s*\d{4}")
-_COUNT_LDATE_RE = re.compile(r"\s(\d(?:[\d ,]*\d)?)\s+(\d{1,2}\s*/\s*\S.*)$")
-# A layoff-date cell that lost its Excel date formatting renders as a bare
-# 5-digit serial ("... AD-EX Cincinnati 110 37971 (513) ..." in WARN_2003);
-# without this branch _COUNT_ONLY_RE swallows both numbers into one count.
-_COUNT_SERIAL_RE = re.compile(r"\s(\d[\d,]*)\s+(\d{5})\s*$")
-# .stm-era PDFs wrap long layoff-date cells across lines, leaving fragments
-# after the count on the notice's own line: a month-name date ("394 and
-# June 18, 2009"), or a bare year ("54 2009" from "...between May 26, | 2009").
+# Left edge of each column after the first (company, city, count, layoff date,
+# phone, union, WARN ID) in each year's PDF, in points. The files are closed
+# history, so the edges are written down rather than guessed: the 2005-08 and
+# 2012-19 tables have ruled columns, and in the others these x positions fall in
+# the blank strip between two columns on every page.
+_PDF_COLUMNS: dict[int, tuple[int, ...]] = {
+    1996: (65, 237, 306, 347, 404, 482, 538),
+    1997: (58, 218, 310, 347, 398, 466, 523),
+    1998: (62, 221, 306, 348, 404, 477, 527),
+    1999: (60, 214, 308, 350, 406, 478, 520),
+    2000: (54, 230, 326, 366, 411, 474, 542),
+    2001: (74, 312, 415, 458, 514, 598, 665),
+    2002: (68, 328, 446, 488, 550, 629, 695),
+    2003: (83, 312, 405, 456, 515, 612, 673),
+    2004: (105, 393, 540, 598, 671, 754, 821),
+    2005: (97, 222, 285, 327, 382, 443, 505),
+    2006: (133, 261, 362, 440, 517, 628, 709),
+    2007: (127, 310, 391, 451, 517, 595, 664),
+    2008: (127, 305, 391, 451, 517, 595, 664),
+    2009: (111, 266, 349, 395, 511, 588, 671),
+    2010: (104, 316, 433, 477, 546, 615, 670),
+    2011: (91, 263, 392, 450, 515, 575, 639),
+    2012: (108, 228, 342, 433, 505, 585, 661),
+    2013: (106, 216, 306, 365, 443, 523, 639),
+    2014: (124, 233, 324, 382, 460, 541, 657),
+    2015: (121, 225, 350, 407, 482, 559, 670),
+    2016: (121, 226, 360, 416, 491, 569, 680),
+    2017: (134, 397, 550, 645, 723, 808, 940),
+    2018: (99, 292, 405, 475, 532, 595, 693),
+    2019: (101, 284, 381, 456, 518, 579, 685),
+}
+# Page titles start above this line, and every table row below it.
+_PDF_TITLE_TOP = 45
+# Some received dates are mistyped: "1028/02", "03/0700", "3/26/209".
+_RECEIVED_RE = re.compile(r"(\d{1,2})/?(\d{2}|\d)/?(\d+)")
+_EXCEL_EPOCH = date(1899, 12, 30)
+# PDF-era files use 2-digit years ("2/28/01"); the live-table regex requires 4.
+_ANY_DATE_RE = re.compile(r"\d{1,2}/\d{1,2}/\d{2,4}")
 _MONTHS_ALT = (
     "january|february|march|april|may|june|july|august|september|october|"
     "november|december"
 )
-_COUNT_MONTHNAME_RE = re.compile(
-    rf"\s(\d[\d,]*)\s+(?:and\s+|until\s+|through\s+)?"
-    rf"((?:{_MONTHS_ALT})\s+\d{{1,2}},?\s+\d{{4}})\s*$",
+# Every way the PDF files write a full layoff date: 2/28/01, 06-03-2011,
+# 17-Jun-11 and "May 26, 2009".
+_LAYOFF_DATE_RE = re.compile(
+    rf"\d{{1,2}}([/-])\d{{1,2}}\1(?:\d{{4}}|\d{{2}})(?!\d)|\d{{1,2}}-[a-z]{{3}}-\d{{2}}\b"
+    rf"|(?:{_MONTHS_ALT})\s+\d{{1,2}},?\s+\d{{4}}",
     re.IGNORECASE,
 )
-_COUNT_YEAR_RE = re.compile(r"\s(\d[\d,]*)\s+((?:19|20)\d{2})\s*$")
-_COUNT_ONLY_RE = re.compile(r"\s(\d(?:[\d ,]*\d)?)\s*$")
-# The space/comma tolerance in _COUNT_ONLY_RE exists for extraction artifacts
-# that split ONE number ("1 ,200"); a merged result this large means it
-# swallowed a wrapped-cell fragment instead ("57 4525" from a split phone).
-_COUNT_MERGE_MAX = 20_000
-_EXCEL_EPOCH = date(1899, 12, 30)
-# Era PDFs use 2-digit years ("2/28/01"); the live-table regex requires 4.
-_ANY_DATE_RE = re.compile(r"\d{1,2}/\d{1,2}/\d{2,4}")
-# Greedy employer, single-word city before "(County)" — multi-word cities are
-# recovered by shifting prefix words (East, New, ...) in _split_employer_city.
-_CITY_COUNTY_RE = re.compile(
-    r"^(?P<emp>.+)\s+(?P<city>[A-Za-z.'-]+)\s*\(\s*(?P<county>[A-Za-z .'-]+?)\s*\)$"
-)
-# Directional/compound prefixes for the era-A two-word-city heuristic.
-_CITY_PREFIXES = frozenset({
-    "east", "west", "north", "south", "new", "saint", "st.", "st",
-    "upper", "lower", "mount", "mt.", "mt",
-})
+_COUNT_RANGE_RE = re.compile(r"(\d+)\s*(?:-|\u2010|to)\s*(\d+)")
 
 
 def _portal_url(year: int) -> str:
@@ -504,7 +517,7 @@ def _own_year_rows(rows: list[NoticeRow], year: int) -> list[NoticeRow]:
     cities). Each year's own file is the canonical source for its rows, so
     cross-year rows are dropped wholesale rather than cherry-picked.
     """
-    kept = [r for r in rows if r.notice_date and r.notice_date.year == year]
+    kept = [r for r in rows if r.notice_date is None or r.notice_date.year == year]
     if len(kept) != len(rows):
         log.info(
             "OH %d: dropped %d cross-year rows (the adjacent year's file is "
@@ -614,29 +627,28 @@ def _parse_oh_portal_json(raw: bytes, year: int) -> list[NoticeRow]:
     return rows
 
 
-def _split_employer_city(blob: str) -> tuple[str, str | None, str | None]:
-    """Split the PDF-era "Company City" blob into (employer, city, county).
+def _ohio_county(text: str) -> str | None:
+    """The Ohio county that ``text`` starts with, or None."""
+    words = re.sub(r"[,&]", " ", text).split()
+    for n in (2, 1):  # "Van Wert" before "Van"
+        name = " ".join(words[:n])
+        if county_lookup("OH", name):
+            name = re.sub(r"\s+county$", "", name, flags=re.IGNORECASE)
+            return name.title() if name.isupper() else name
+    return None
 
-    2007+ files carry "City (County)" — unambiguous. Earlier files have a bare
-    city name: take the last word, or the last two when the second-to-last is a
-    directional/compound prefix (East Liverpool, New Philadelphia, Mount Vernon).
+
+def _split_pdf_city(cell: str) -> tuple[str | None, str | None]:
+    """(city, county) from a PDF-era city cell.
+
+    1996-2007 files give a bare city, later ones "Toledo (Lucas)" or
+    "Toledo/Lucas". A notice for several places ("Conneaut (Ashtabula),
+    Grafton (Lorain)", "Columbus/Lewis Center") gets the first.
     """
-    m = _CITY_COUNTY_RE.match(blob)
-    if m:
-        emp_words = m.group("emp").split()
-        city_words = [m.group("city")]
-        # Pull directional/compound prefixes back into the city name
-        # ("... East" + "Liverpool (Columbiana)" -> "East Liverpool").
-        while len(emp_words) > 1 and emp_words[-1].lower() in _CITY_PREFIXES:
-            city_words.insert(0, emp_words.pop())
-        return " ".join(emp_words), as_str(" ".join(city_words)), as_str(m.group("county"))
-    words = blob.split()
-    if len(words) < 2:
-        return blob, None, None
-    take = 2 if len(words) > 2 and words[-2].lower() in _CITY_PREFIXES else 1
-    employer = " ".join(words[:-take])
-    city = " ".join(words[-take:])
-    return employer, as_str(city), None
+    candidates = re.findall(r"\(([^)]*)", cell) + cell.split("/")[1:]
+    county = next(filter(None, map(_ohio_county, candidates)), None)
+    city = re.split(r"[(/,]|\s(?:and|&)\s", cell)[0].strip(" ?")
+    return as_str(city.title() if cell.isupper() else city), county
 
 
 def _excel_serial_date(token: str, year: int) -> date | None:
@@ -649,111 +661,140 @@ def _excel_serial_date(token: str, year: int) -> date | None:
     return d if year <= d.year <= year + 1 else None
 
 
-def _parse_oh_pdf_line(date_str: str, line: str, year: int) -> NoticeRow | None:
-    notice_date = as_date(date_str)
-    if notice_date is None:
+def _pdf_received(cell: str, year: int) -> date | None:
+    # "8/15/2018 Revised 08/17/2018": the first date is when it was received.
+    m = _RECEIVED_RE.search(cell.replace(" ", ""))
+    if m is None:
         return None
+    month, day, y = m.groups()
+    # A year that is neither the file's nor the one before is a typo ("02/23/91"
+    # among the notices of February 2001). The year before is real: WARN_2013
+    # also lists 2012's notices.
+    if y not in {f(v) for v in (year, year - 1) for f in (str, lambda v: f"{v % 100:02}")}:
+        y = str(year)
+    return as_date(f"{month}/{day}/{y}")
 
-    extra = {}
-    m = _WID_RE.search(line)
-    if m:
-        extra["warn_id"] = m.group(1)
-        line = line[: m.start()].rstrip()
 
-    union = None
-    phones = list(_PHONE_RE.finditer(line))
-    if phones:
-        last = phones[-1]
-        union = as_str(line[last.end():])
-        line = line[: last.start()].rstrip()
+def _pdf_count(cell: str) -> int | None:
+    """Workers from a count cell; a range ("55 - 63") gives its upper end."""
+    cell = re.sub(r"\s*,\s*", "", cell)  # "1 ,200"
+    if m := _COUNT_RANGE_RE.search(cell):
+        return int(m.group(2))
+    if "/" in cell:
+        return None  # a date typed into the wrong column
+    numbers = re.findall(r"\d+", cell)
+    if re.fullmatch(r"\d( \d)+", cell):
+        return int("".join(numbers))  # "2 1 3": one number, spaced out
+    if re.fullmatch(r"\d+( \d+)+", cell):
+        *sites, last = map(int, numbers)  # "242 80": one number per site
+        return last if len(sites) > 1 and last == sum(sites) else sum(sites) + last
+    return int(numbers[0]) if numbers else None
 
-    layoff_count = None
-    effective_date = None
-    m = _COUNT_LDATE_RE.search(line)
-    if m:
-        layoff_count = as_int(m.group(1).replace(" ", "").replace(",", ""))
-        # Text extraction can insert spaces around slashes: "2/28 /11".
-        ldate = re.sub(r"\s*/\s*", "/", m.group(2))
-        dm = _ANY_DATE_RE.search(ldate)
-        effective_date = as_date(dm.group(0)) if dm else None
-        line = line[: m.start()].rstrip()
-    else:
-        m = _COUNT_SERIAL_RE.search(line)
-        serial_date = _excel_serial_date(m.group(2), year) if m else None
-        if m and serial_date:
-            layoff_count = as_int(m.group(1).replace(",", ""))
-            effective_date = serial_date
-            line = line[: m.start()].rstrip()
-        elif m2 := _COUNT_MONTHNAME_RE.search(line):
-            layoff_count = as_int(m2.group(1).replace(",", ""))
-            effective_date = as_date(m2.group(2))
-            line = line[: m2.start()].rstrip()
-        elif m3 := _COUNT_YEAR_RE.search(line):
-            # Bare year fragment from a wrapped date cell — count only.
-            layoff_count = as_int(m3.group(1).replace(",", ""))
-            line = line[: m3.start()].rstrip()
-        else:
-            m = _COUNT_ONLY_RE.search(line)
-            if m:
-                merged = as_int(m.group(1).replace(" ", "").replace(",", ""))
-                if (
-                    merged is not None
-                    and merged > _COUNT_MERGE_MAX
-                    and re.search(r"[\s,]", m.group(1).strip())
-                ):
-                    # Implausible merge of count + wrapped fragment: keep the
-                    # first number, drop the fragment.
-                    merged = as_int(m.group(1).split()[0].rstrip(","))
-                layoff_count = merged
-                line = line[: m.start()].rstrip()
 
-    employer, city, county = _split_employer_city(line)
-    employer = as_str(employer)
-    if not employer:
+def _pdf_layoff_date(cell: str, year: int) -> date | None:
+    if re.fullmatch(r"\d{5}", cell):
+        # The cell lost its Excel date formatting ("37971" in WARN_2003).
+        return _excel_serial_date(cell, year)
+    # Text extraction can insert spaces around slashes: "2/28 /11".
+    m = _LAYOFF_DATE_RE.search(re.sub(r"\s*/\s*", "/", cell))
+    return as_date(m.group(0)) if m else None
+
+
+def _pdf_row(cells: list[str], year: int) -> NoticeRow | None:
+    """One table row (date, company, city, count, layoff date, phone, union, id)."""
+    received, employer, city_cell, count, layoff_date, _, union, warn_id = cells
+    notice_date = _pdf_received(received, year)
+    # Titles, headers and footers have neither a date nor a WARN ID. A 1996
+    # notice has an ID but no date.
+    if not employer or (notice_date is None and not re.match(r"\d", warn_id)):
         return None
-    if union:
-        extra["union"] = union
-
+    city, county = _split_pdf_city(city_cell)
+    extra = {"warn_id": warn_id, "union": union}
     return NoticeRow(
         state="OH",
         employer=employer,
         notice_date=notice_date,
-        effective_date=effective_date,
-        layoff_count=layoff_count,
+        effective_date=_pdf_layoff_date(layoff_date, year),
+        layoff_count=_pdf_count(count),
         city=city,
         county=county,
         source_url=f"http://jfs.ohio.gov/warn/ ({year} archive)",
-        extra=extra,
+        extra={k: v for k, v in extra.items() if v},
     )
 
 
-def _parse_oh_pdf(raw: bytes, year: int) -> list[NoticeRow]:
-    """Parse a 1996-2019 era per-year PDF.
+def _pdf_page_cells(page, edges: tuple[int, ...], ruled: bool) -> list[list[str]]:
+    """The page's table as rows of 8 cell texts, wrapped lines joined.
 
-    extract_text preserves word spacing (table extraction splits words across
-    cells); each notice is one line starting with the received date.
+    A cell's lines are centred or bottom-aligned, so a wrapped company name has
+    lines above and below its row's date. The ruled line between two rows is
+    what says which row a line of text belongs to. The 1996-2004 files have no
+    such lines and never wrap: there, each line of text is a row.
     """
-    import io
+    from pdfplumber.utils import extract_words
 
+    columns: list[list[dict]] = [[] for _ in range(len(edges) + 1)]
+    for char in page.chars:
+        if char["top"] > _PDF_TITLE_TOP:
+            columns[bisect_right(edges, (char["x0"] + char["x1"]) / 2)].append(char)
+    words = [(i, w) for i, chars in enumerate(columns) for w in extract_words(chars, y_tolerance=1)]
+
+    # Only a rule across both the date and the WARN ID ends a notice: some
+    # have rules between their cities, or between "8/15/2018" and "Revised".
+    left = {round(e["top"]) for e in page.horizontal_edges
+            if min(e["x1"], edges[0]) - e["x0"] > 20}
+    right = {round(e["top"]) for e in page.horizontal_edges
+             if e["x1"] - max(e["x0"], edges[-1]) > 20}
+    rules = sorted(left & right)
+
+    rows: dict[int, list[list[dict]]] = {}
+    line_top, line_no = -99.0, 0
+    for i, w in sorted(words, key=lambda iw: iw[1]["top"]):
+        if w["top"] - line_top > 4:
+            line_top, line_no = w["top"], line_no + 1
+        w["line"] = line_no
+        row_no = bisect_right(rules, (w["top"] + w["bottom"]) / 2) if ruled else line_no
+        rows.setdefault(row_no, [[] for _ in columns])[i].append(w)
+
+    table = [rows[row_no] for row_no in sorted(rows)]
+    for above, row in pairwise(table):
+        # A company name too long for its row is drawn over the next row's
+        # name, a point or two higher (twice in 2012).
+        top = max((w["top"] for w in row[1] if w["line"] == row[1][0]["line"]), default=0)
+        spill = [w for w in row[1] if 1 < top - w["top"] < 4]
+        above[1] += spill
+        row[1] = [w for w in row[1] if w not in spill]
+    return [[_pdf_cell_text(cell) for cell in row] for row in table]
+
+
+def _pdf_cell_text(words: list[dict]) -> str:
+    text, line = "", None
+    for w in sorted(words, key=lambda w: (w["line"], w["x0"])):
+        # "Bon-" / "Ton Stores" wraps inside a word; "Inc. -" / "Magnolia" doesn't.
+        inside_word = w["line"] != line and re.search(r"\w[-\u2010]$", text)
+        text += w["text"] if inside_word or not text else f" {w['text']}"
+        line = w["line"]
+    return text
+
+
+def _parse_oh_pdf(raw: bytes, year: int) -> list[NoticeRow]:
+    """Parse a 1996-2019 per-year PDF."""
     import pdfplumber
 
-    rows: list[NoticeRow] = []
+    edges = _PDF_COLUMNS.get(year)
+    if edges is None:
+        raise ParseFailed(f"OH {year}: no column positions for this year's PDF")
     try:
         with pdfplumber.open(io.BytesIO(raw)) as pdf:
-            for page in pdf.pages:
-                for line in (page.extract_text() or "").split("\n"):
-                    line = line.strip()
-                    parts = line.split(None, 1)
-                    if len(parts) < 2 or not _LEAD_DATE_RE.match(parts[0]):
-                        continue
-                    parsed = _parse_oh_pdf_line(parts[0], parts[1], year)
-                    if parsed:
-                        rows.append(parsed)
-    except ParseFailed:
-        raise
+            ruled = year >= 2005
+            cells = [row for page in pdf.pages for row in _pdf_page_cells(page, edges, ruled)]
     except Exception as e:
         raise ParseFailed(f"OH {year}: PDF parse error: {e}") from e
-    return rows
+    # A notice split by a page break (WARN_2012) starts the next page with the
+    # rest of its name and the same cells again, without the WARN ID.
+    cells = [c for prev, c in pairwise([[], *cells])
+             if c[7] or not c[0] or prev[2:7] != c[2:7]]
+    return [row for c in cells if (row := _pdf_row(c, year))]
 
 
 register(OHScraper())

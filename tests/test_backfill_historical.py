@@ -4,8 +4,10 @@ from __future__ import annotations
 import io
 import json
 import logging
+from contextlib import nullcontext
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -1448,22 +1450,68 @@ def test_parse_oh_year_era_b_pdf():
     assert first.effective_date == date(2011, 2, 28)
 
 
-def test_parse_oh_pdf_line_excel_serial_layoff_date():
+def _oh_page_rows(name: str, year: int) -> dict[str, NoticeRow]:
+    """WARN ID -> notice, from one page of a year's PDF."""
+    from warn_v2.scrapers.states.oh import parse_oh_year
+
+    rows = parse_oh_year(_oh_fixture(name), year)
+    return {r.extra["warn_id"].replace("\u2010", "-"): r for r in rows}
+
+
+def _oh_trimmed_rows(monkeypatch, year: int) -> dict[str, NoticeRow]:
+    """WARN ID -> notice, from a few rows cut out of a year's PDF.
+
+    WARN_2012 and WARN_2018 weigh up to 430 KB a page, so their fixtures hold
+    only the characters and ruled lines of the rows under test, one entry a page.
+    """
+    import pdfplumber
+
+    from warn_v2.scrapers.states.oh import parse_oh_year
+
+    pages = [
+        SimpleNamespace(
+            chars=[
+                {"text": text, "x0": x0, "x1": x1, "top": top, "doctop": top,
+                 "bottom": bottom, "upright": True}
+                for text, x0, x1, top, bottom in page["chars"]
+            ],
+            horizontal_edges=[
+                {"x0": x0, "x1": x1, "top": top} for x0, x1, top in page["rules"]
+            ],
+        )
+        for page in json.loads(_oh_fixture(f"warn_{year}_rows.json"))
+    ]
+    pdf = nullcontext(SimpleNamespace(pages=pages))
+    monkeypatch.setattr(pdfplumber, "open", lambda _: pdf)
+    rows = parse_oh_year(b"%PDF", year)
+    assert len({r.extra["warn_id"] for r in rows}) == len(rows)
+    return {r.extra["warn_id"]: r for r in rows}
+
+
+def _place(row: NoticeRow) -> tuple[str, str | None, str | None]:
+    return row.employer, row.city, row.county
+
+
+def test_oh_pdf_multi_word_city():
+    """#563: a city's first word stayed on the company ("Woody's Market W." in
+    "Carrollton", Carroll county)."""
+    rows = _oh_page_rows("warn_1998_page.pdf", 1998)
+    assert len(rows) == 54  # 21-8-036 is two Harley hotels
+    assert _place(rows["04-8-011"]) == ("Woody's Market", "W. Carrollton", None)
+    assert _place(rows["25-8-037"]) == ("Harley Hotels, Inc.", "Willoughby Hills", None)
+
+
+def test_oh_pdf_excel_serial_layoff_date():
     """A layoff-date cell rendered as a bare Excel serial must not be
     concatenated into the count (WARN_2003's AD-EX line: '110 37971' became
     layoff_count=11037971)."""
-    from warn_v2.scrapers.states.oh import _excel_serial_date, _parse_oh_pdf_line
+    from warn_v2.scrapers.states.oh import _excel_serial_date
 
-    row = _parse_oh_pdf_line(
-        "09/23/03",
-        "Affinity Displays & Expositions Inc. dba AD-EX Cincinnati 110 37971 "
-        "(513) 771-2339 None 724-03-024",
-        2003,
-    )
-    assert row is not None
+    row = _oh_page_rows("warn_2003_page.pdf", 2003)["724-03-024"]
+    assert row.employer == "Affinity Displays & Expositions Inc. dba AD-EX"
+    assert row.city == "Cincinnati"
     assert row.layoff_count == 110
     assert row.effective_date == date(2003, 12, 16)  # serial 37971
-    assert row.city == "Cincinnati"
 
     # Only serials landing in the file's year window (Y..Y+1) decode; anything
     # else is not treated as a date.
@@ -1473,16 +1521,103 @@ def test_parse_oh_pdf_line_excel_serial_layoff_date():
     assert _excel_serial_date("37971", 2010) is None  # wrong file year
 
 
-def test_oh_split_employer_city_prefixes():
-    from warn_v2.scrapers.states.oh import _split_employer_city
+def test_oh_pdf_wrapped_company_name():
+    """#563: a wrapped company name kept only the line beside the date
+    ("Plant", "Inc.)")."""
+    rows = _oh_page_rows("warn_2008_page.pdf", 2008)
+    assert len(rows) == 16
+    assert _place(rows["007-08-053"]) == (
+        "Kautex Textron (A Division of Textron, Inc.)", "Wilmington", "Clinton"
+    )
+    assert _place(rows["007-08-044"]) == (
+        "General Motors - Moraine Assembly Plant", "Moraine", "Montgomery"
+    )
+    # "Begins 12/22/08 until 12/27/08", over two lines
+    assert rows["006-08-050"].effective_date == date(2008, 12, 22)
 
-    assert _split_employer_city("Acme Steel East Liverpool (Columbiana)") == (
-        "Acme Steel", "East Liverpool", "Columbiana"
+
+def test_oh_pdf_wrapped_layoff_date():
+    """A wrapped layoff date must not merge into the count (prod saw 394 and
+    June 18, 2009 -> 182009) or lose its first line."""
+    rows = _oh_page_rows("warn_2009_page.pdf", 2009)
+    assert len(rows) == 16
+    alliance = rows["006-08-171"]
+    assert _place(alliance) == ("Alliance Castings Company, LLC", "Alliance", "Stark")
+    assert alliance.layoff_count == 394
+    assert alliance.effective_date == date(2009, 6, 5)
+
+
+def test_oh_pdf_centred_cells(monkeypatch):
+    """WARN_2012 centres each cell, draws an overlong name over the next row's,
+    and splits one notice over two pages."""
+    rows = _oh_trimmed_rows(monkeypatch, 2012)
+    assert len(rows) == 5
+    assert _place(rows["006-12-035"]) == (
+        "Zhongding Sealing Parts USA", "Strasburg", "Tuscarawas"
     )
-    assert _split_employer_city("Acme Steel New Philadelphia") == (
-        "Acme Steel", "New Philadelphia", None
+    # Drawn over each other: "KencoU LSoAgistics"
+    assert _place(rows["011-12-034"]) == ("Kenco Logistics", "Lockbourne", "Franklin")
+    assert rows["002-11-053"].employer == (
+        "Graphic Packaging Int'l. and Graphic Flexible Packaging, LLC"
     )
-    assert _split_employer_city("Acme Steel Toledo") == ("Acme Steel", "Toledo", None)
+    assert _place(rows["007-11-052"]) == (
+        "Union City Non-Ferrous, Inc.", "Union City", "Darke"
+    )
+    # "Marble and Granite Works,LLC" is on both pages: 35 workers, once
+    assert _place(rows["003-11-051"]) == (
+        "Marble and Granite Works,LLC", "Cleveland", "Cuyahoga"
+    )
+    assert rows["003-11-051"].layoff_count == 35
+
+
+def test_oh_pdf_slash_county():
+    """From 2014 a cell holds "City/County"; it was stored whole as the city."""
+    rows = _oh_page_rows("warn_2014_page.pdf", 2014)
+    assert len(rows) == 10
+    assert _place(rows["007-14-006"]) == (
+        "Video Products Distributors", "Perrysburg", "Wood"
+    )
+    assert _place(rows["011-14-001"]) == (
+        "Walmart Distribution Center", "Grove City", "Franklin"
+    )
+    assert rows["001-14-005"].layoff_count == 505
+
+
+def test_oh_pdf_revised_notice_is_one_row(monkeypatch):
+    """A "Revised" date line inside a 2018 cell is the same notice, and its
+    union's number ("1199") is not a worker count."""
+    (row,) = _oh_trimmed_rows(monkeypatch, 2018).values()
+    assert _place(row) == ("Northside Regional Medical Center", "Youngstown", "Mahoning")
+    assert row.notice_date == date(2018, 8, 15)
+    assert row.layoff_count == 468
+
+
+@pytest.mark.parametrize(("cell", "count"), [
+    ("1 ,200", 1200),
+    ("2 1 3", 213),
+    ("55 - 63", 63),
+    ("242 80", 322),  # two sites
+    ("55 46 46 147", 147),  # three sites and their total
+    ("3/15/2009", None),
+    ("Unknown", None),
+])
+def test_oh_pdf_count(cell, count):
+    from warn_v2.scrapers.states.oh import _pdf_count
+
+    assert _pdf_count(cell) == count
+
+
+@pytest.mark.parametrize(("cell", "received"), [
+    ("8/15/2018 Revised 08/17/2018", date(2018, 8, 15)),
+    ("0815/18", date(2018, 8, 15)),
+    ("8/15/1998", date(2018, 8, 15)),  # a typo: the file lists 2018
+    ("12/20/17", date(2017, 12, 20)),
+    ("Date Rec'd", None),
+])
+def test_oh_pdf_received_date(cell, received):
+    from warn_v2.scrapers.states.oh import _pdf_received
+
+    assert _pdf_received(cell, 2018) == received
 
 
 _OH_PORTAL_HTML = (
@@ -1772,9 +1907,10 @@ def test_oh_own_year_rows_drops_cross_year():
         mk(2013, 8, 9, "Real Co"),
         mk(2012, 2, 28, "63"),        # wrapped-line fragment from the 2012 section
         mk(2012, 2, 21, "Kodak"),     # real notice, but 2012's file is canonical
+        NoticeRow(state="OH", employer="Undated Co", notice_date=None),  # one in 1996
     ]
     kept = _own_year_rows(rows, 2013)
-    assert [r.employer for r in kept] == ["Real Co"]
+    assert [r.employer for r in kept] == ["Real Co", "Undated Co"]
 
 
 def test_parse_pa_month_label_variants_2017_2020():
@@ -1893,45 +2029,6 @@ def test_parse_pa_month_monthname_effective_dates():
     assert cm.layoff_count == 100
     # Every row in this month resolves an effective date (source has none TBD).
     assert all(r.effective_date is not None for r in rows)
-
-
-def test_parse_oh_pdf_line_wrapped_date_fragments():
-    """.stm-era PDFs wrap long layoff-date cells, leaving fragments after the
-    count; those must not merge into the count (prod saw 65 2009 -> 652009,
-    57 4525 -> 574525, 394 and June 18, 2009 -> 182009)."""
-    from warn_v2.scrapers.states.oh import _parse_oh_pdf_line
-
-    # Month-name date fragment (optionally led by and/until/through).
-    row = _parse_oh_pdf_line(
-        "4/7/2009",
-        "Alliance Castings Company, LLC Alliance (Stark) 394 and June 18, 2009 "
-        "(330) 829-5600 Lodge DS30 006-08-171",
-        2009,
-    )
-    assert row.layoff_count == 394
-    assert row.effective_date == date(2009, 6, 18)
-
-    # Bare-year fragment: count only, no date.
-    row = _parse_oh_pdf_line(
-        "3/31/2009",
-        "Myers Industries Company) (Hancock) 54 2009 (419) 435-1811 #1915 007-08-167",
-        2009,
-    )
-    assert row.layoff_count == 54
-    assert row.effective_date is None
-
-    # Other fragment (split phone number): implausible merge keeps the first
-    # number.
-    row = _parse_oh_pdf_line(
-        "11/10/2008",
-        "Rexam Closure Systems, Inc. (Wood) 57 4525 (419) 373-4525 UAW 007-08-063",
-        2008,
-    )
-    assert row.layoff_count == 57
-
-    # Plausible single-number splits ("1 ,200") still merge as before.
-    row = _parse_oh_pdf_line("1/5/2000", "Acme Corp Dayton 1 ,200", 2000)
-    assert row.layoff_count == 1200
 
 
 # ---------------------------------------------------------------------------
