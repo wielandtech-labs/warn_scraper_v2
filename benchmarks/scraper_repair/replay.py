@@ -52,7 +52,7 @@ def _find(pages: dict[str, bytes], url: str) -> bytes | None:
 
 @contextmanager
 def replay(responses: dict[str, bytes] | None = None) -> Iterator[list[str]]:
-    pages = responses or load_responses()
+    pages = load_responses() if responses is None else responses
     requested: list[str] = []
 
     def handle(_transport: httpx.HTTPTransport, request: httpx.Request) -> httpx.Response:

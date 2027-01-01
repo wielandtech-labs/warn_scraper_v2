@@ -113,5 +113,7 @@ made from outside the container.
   stand-in in the same layout takes its place, and the task's report says so.
   Figures in a report come from running the broken code on the saved files, so
   they can differ from what was seen on the day.
+- Where the break is in the download, `responses.json` lists every saved address,
+  the right one among them. Finding it is easier than on the live site.
 - No browser download is covered: in `mn-monthly-reports`, `ny-crosstab-export`
   and `oh-csv-source` only `parse()` is checked.

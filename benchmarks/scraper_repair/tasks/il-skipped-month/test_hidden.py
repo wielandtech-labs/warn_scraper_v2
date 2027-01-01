@@ -10,7 +10,7 @@ from .replay import load_responses, replay
 
 PAGE = "https://www.illinoisworknet.com/LayoffRecovery/Pages/ArchivedWARNReports.aspx"
 FILES = "https://www.illinoisworknet.com/DownloadPrint/"
-NOVEMBER = Path(__file__).parent / "nov.xlsx"
+NOVEMBER = Path(__file__).parent / "2026-11.xlsx"
 
 
 def _rows(pages: dict[str, bytes] | None = None) -> list:

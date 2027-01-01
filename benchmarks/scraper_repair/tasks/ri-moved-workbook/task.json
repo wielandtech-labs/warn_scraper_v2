@@ -5,12 +5,12 @@
   "clock": "2026-12-12",
   "kind": "file moved, stale copy left",
   "incident": {
-    "old.xlsx": "warn_v2/scrapers/fixtures/ri/sample.xlsx"
+    "download-2.xlsx": "warn_v2/scrapers/fixtures/ri/sample.xlsx"
   },
   "responses": {
     "https://dlt.ri.gov/employers/worker-adjustment-and-retraining-notification-warn": "landing.html",
-    "https://dlt.ri.gov/sites/g/files/xkgbur571/files/2026-10/Warn%20Report%20%281%29.xlsx": "current.xlsx",
-    "https://dlt.ri.gov/sites/g/files/xkgbur571/files/2025-06/Warn%20Report.xlsx": "old.xlsx"
+    "https://dlt.ri.gov/sites/g/files/xkgbur571/files/2026-10/Warn%20Report%20%281%29.xlsx": "download-1.xlsx",
+    "https://dlt.ri.gov/sites/g/files/xkgbur571/files/2025-06/Warn%20Report.xlsx": "download-2.xlsx"
   },
   "regression_count": 382
 }
