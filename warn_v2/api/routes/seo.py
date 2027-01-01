@@ -1,4 +1,4 @@
-"""Routes: sitemap.xml, robots.txt, and RSS feeds.
+"""Routes: sitemap.xml, robots.txt, llms.txt, and RSS feeds.
 
 These live outside ``/api`` because crawlers and feed readers expect them at the
 site root. They're registered on the app directly (see ``warn_v2.api``) so they
@@ -37,6 +37,7 @@ _APP_PAGES = [
 ]
 
 _RSS_LIMIT = 50
+_MCP_GUIDE = "https://github.com/wielandtech-labs/warn_scraper_v2/blob/main/docs/mcp.md"
 _SITEMAP_NS = "http://www.sitemaps.org/schemas/sitemap/0.9"
 _SITEMAP_CHUNK = 20_000  # URLs per child sitemap (the protocol allows 50,000)
 _HTTP_DATE = "%a, %d %b %Y %H:%M:%S GMT"
@@ -50,6 +51,44 @@ def robots_txt() -> str:
         "Disallow: /api/\n"
         f"Sitemap: {site_base_url()}/sitemap.xml\n"
     )
+
+
+@router.get("/llms.txt", response_class=PlainTextResponse)
+def llms_txt() -> str:
+    """What this site offers an AI assistant (https://llmstxt.org)."""
+    base = site_base_url()
+    return f"""# WARN Index
+
+> US layoff notices filed under the WARN Act, collected daily from state labor agencies, \
+de-duplicated and free to use.
+
+WARN notices cover larger layoffs that employers had to report to a state, not every job \
+loss. States publish them differently, and their records start in different years. Count \
+each layoff once: several filings can restate the same one. Credit WARN Index and link the \
+page you used (CC BY 4.0).
+
+## For AI assistants
+
+- [MCP server]({base}/mcp): streamable HTTP, no key. Search notices, read one, get a \
+company's history, count layoffs by period, state or industry, and check data freshness.
+- [How to connect, with examples]({_MCP_GUIDE})
+- [REST API]({base}/docs): the same data as JSON. [OpenAPI schema]({base}/openapi.json)
+
+## Pages
+
+- [Notices]({base}/notices): every notice, with filters
+- [Companies]({base}/companies): filing history by employer
+- [States]({base}/states): one page per state
+- [Statistics]({base}/stats): trends by period, state and industry
+- [Reports]({base}/reports): weekly state and national reports
+- [Data status]({base}/status): when each state was last collected
+
+## Optional
+
+- [Full dataset](https://huggingface.co/datasets/warn-index/us-warn-layoffs): weekly \
+snapshot as Parquet and CSV
+- [Source code](https://github.com/wielandtech-labs/warn_scraper_v2)
+"""
 
 
 def _xml(root: Element) -> Response:

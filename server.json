@@ -1,0 +1,18 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.wielandtech-labs/warn-index",
+  "title": "WARN Index",
+  "description": "US layoff notices (WARN Act) from state agencies, updated daily, with source links. No key.",
+  "version": "1.0.0",
+  "websiteUrl": "https://warnindex.com",
+  "repository": {
+    "url": "https://github.com/wielandtech-labs/warn_scraper_v2",
+    "source": "github"
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://warnindex.com/mcp"
+    }
+  ]
+}

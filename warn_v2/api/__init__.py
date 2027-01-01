@@ -13,7 +13,7 @@ from prometheus_client import REGISTRY
 from prometheus_client.exposition import choose_encoder
 from starlette.responses import RedirectResponse, Response
 
-from warn_v2.api import ratelimit, timeline_warm
+from warn_v2.api import mcp_server, ratelimit, timeline_warm
 from warn_v2.api.canonical import CanonicalHostMiddleware, clean_query, redirect_hosts
 from warn_v2.api.routes import (
     admin,
@@ -48,14 +48,15 @@ log = logging.getLogger(__name__)
 
 
 @asynccontextmanager
-async def _lifespan(_app: FastAPI) -> AsyncIterator[None]:
+async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         REGISTRY.register(WarnCollector())
         log.info("WarnCollector registered with Prometheus REGISTRY")
     except Exception:
         log.warning("could not register WarnCollector at startup", exc_info=True)
     stop_warmer = timeline_warm.start()
-    yield
+    async with mcp_server.running(app):
+        yield
     if stop_warmer is not None:
         stop_warmer.set()
 
@@ -144,6 +145,8 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
     # Rate-limited like the data routes: every POST here sends mail, so an
     # unthrottled endpoint is a way to pump messages at an address.
     app.include_router(subscriptions.router, prefix="/api", dependencies=limited)
+
+    app.include_router(mcp_server.router, dependencies=limited)  # /mcp, for AI assistants
 
     # --- SEO + feeds (site root, not /api): sitemap.xml, robots.txt, RSS ---
     app.include_router(seo.router)
