@@ -376,7 +376,7 @@
  {
   "id": 34,
   "kind": "one",
-  "q": "Which plants did GM's 2018 plan affect?",
+  "q": "What did GM expect its 2018 restructuring to cost?",
   "filter": "company=General Motors",
   "grades": {
    "s63979": 2
@@ -485,7 +485,7 @@
  {
   "id": 46,
   "kind": "one",
-  "q": "Why did Cleveland-Cliffs stop making tinplate in Weirton?",
+  "q": "Why did Cleveland-Cliffs lay off workers in Weirton?",
   "filter": "",
   "grades": {
    "n269d9a96": 2
@@ -553,16 +553,16 @@
   "q": "Who shut down because customers stopped buying their products?",
   "filter": "",
   "grades": {
-   "nf2133b23": 2,
    "n9ab352a5": 2,
-   "n154ab400": 2,
    "n518313ea": 2,
    "n96d0810e": 2,
    "a42578": 2,
    "a14119": 2,
    "a52625": 1,
    "nfaa8cb70": 1,
-   "n269d9a96": 1
+   "n269d9a96": 1,
+   "nf2133b23": 1,
+   "n154ab400": 1
   }
  },
  {
@@ -573,11 +573,11 @@
   "grades": {
    "n2bc2fd98": 2,
    "n9f85b2c9": 2,
-   "n120c77a2": 2,
    "n9678ef9f": 2,
-   "n14df7b93": 2,
+   "n9194d385": 2,
    "nad044c0a": 1,
-   "n9194d385": 1
+   "n120c77a2": 1,
+   "n14df7b93": 1
   }
  },
  {
@@ -629,8 +629,8 @@
    "nb11d5df0": 2,
    "n618af3db": 2,
    "n0edc8cc1": 2,
+   "nad869f8f": 2,
    "nded0c5a0": 1,
-   "nad869f8f": 1,
    "n33b25cc0": 1
   }
  },
@@ -660,10 +660,10 @@
   "grades": {
    "nef7e35a6": 2,
    "nfa4f3c84": 2,
+   "nae042e6e": 2,
+   "nf208616e": 2,
    "n502c3824": 1,
-   "nee8d1825": 1,
-   "nae042e6e": 1,
-   "nf208616e": 1
+   "nee8d1825": 1
   }
  },
  {
@@ -850,9 +850,9 @@
   "filter": "",
   "grades": {
    "n976b13c8": 2,
-   "n6aa6c20b": 2,
    "nc8034935": 1,
-   "n7a1bdbe0": 1
+   "n7a1bdbe0": 1,
+   "n6aa6c20b": 1
   }
  },
  {
