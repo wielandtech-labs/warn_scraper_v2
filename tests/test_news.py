@@ -653,7 +653,7 @@ def test_notice_articles_order_and_merges(db):
     for years in (1, 2, 3, 4, 5):
         _store(db, canon, f"https://n.test/{years}", f"Acme closing Tennessee site {years}",
                d - timedelta(days=370 * years))
-    top = ["place", "near", "dupe", "1", "2", "3"]
+    top = ["dupe", "near", "place", "1", "2", "3"]
     assert [a.url.split("/")[-1] for a in articles_for_notice(db, notice)] == [*top, "4", "5"]
 
 

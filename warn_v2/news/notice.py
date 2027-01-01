@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import timedelta
+from datetime import date, timedelta
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -36,7 +36,8 @@ def articles_for_notice(
 ) -> list[CompanyArticle]:
     """The company's stories up to shortly after the notice. First the TOP ones:
     those whose headline names the notice's city or state, from the last year
-    before older ones, then the closest in time. Then the rest, newest first.
+    before older ones, then the closest in time. Then the rest. Both parts run
+    from the newest story to the oldest.
 
     Hiding a story hides every copy of its headline, also ones found later:
     wire stories run on many sites.
@@ -77,8 +78,12 @@ def articles_for_notice(
         if _key(a) not in hidden:
             picked.setdefault(_key(a), a)
     stories = list(picked.values())
-    rest = sorted(stories[TOP:], key=lambda a: (a.published_on, a.id), reverse=True)
-    return stories[:TOP] + rest[: MOST - TOP]
+    rest = sorted(stories[TOP:], key=_by_date, reverse=True)
+    return sorted(stories[:TOP], key=_by_date, reverse=True) + rest[: MOST - TOP]
+
+
+def _by_date(a: CompanyArticle) -> tuple[date, int]:
+    return a.published_on, a.id
 
 
 def _key(a: CompanyArticle) -> str:
