@@ -7,6 +7,7 @@ pages, prod held exactly 25 — same fingerprint on KS 2002-2014/2020, ME 2020).
 from __future__ import annotations
 
 import json
+from datetime import datetime
 
 import pytest
 
@@ -122,3 +123,17 @@ def test_parse_old_bundle_without_more_pages() -> None:
     ).encode()
     rows = _Scraper().parse(bundle)
     assert [r.employer for r in rows] == ["Solo"]
+
+
+def test_default_search_spans_last_year_and_this_year() -> None:
+    """A late-December notice posted in January must still be searched for."""
+    year = datetime.now().year
+    url = _Scraper().source_url
+    assert f"gteq%5D={year - 1}-01-01" in url
+    assert f"lteq%5D={year}-12-31" in url
+
+
+def test_explicit_year_searches_only_that_year(fake_pages) -> None:
+    _Scraper().fetch(year=2020)
+    assert "gteq%5D=2020-01-01" in fake_pages[0]
+    assert "lteq%5D=2020-12-31" in fake_pages[0]
