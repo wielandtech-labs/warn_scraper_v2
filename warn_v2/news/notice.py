@@ -37,7 +37,7 @@ def articles_for_notice(
     """The company's stories up to shortly after the notice. First the TOP ones:
     those whose headline names the notice's city or state, from the last year
     before older ones, then the closest in time. Then the rest. Both parts run
-    from the oldest story to the newest, as a timeline of what led to the notice.
+    from the newest story to the oldest.
 
     Hiding a story hides every copy of its headline, also ones found later:
     wire stories run on many sites.
@@ -78,8 +78,8 @@ def articles_for_notice(
         if _key(a) not in hidden:
             picked.setdefault(_key(a), a)
     stories = list(picked.values())
-    rest = sorted(stories[TOP:], key=_by_date)[-(MOST - TOP):]  # drops the oldest
-    return sorted(stories[:TOP], key=_by_date) + rest
+    rest = sorted(stories[TOP:], key=_by_date, reverse=True)
+    return sorted(stories[:TOP], key=_by_date, reverse=True) + rest[: MOST - TOP]
 
 
 def _by_date(a: CompanyArticle) -> tuple[date, int]:
