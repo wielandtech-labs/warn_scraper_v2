@@ -179,6 +179,8 @@ jobs:
       security-events: write
     steps:
     - uses: actions/checkout@v6
+      with:
+        persist-credentials: false  # keep the job token out of Trivy's reach
     # Trivy is pinned by digest and runs in a job that can't sign: its releases
     # were compromised in March 2026 ("Trivy ecosystem supply chain temporarily
     # compromised", aquasecurity/trivy advisories).

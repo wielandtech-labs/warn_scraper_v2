@@ -41,9 +41,11 @@ gh attestation verify "$IMAGE" --repo wielandtech-labs/warn_scraper_v2 \
   --format json --jq '.[0].verificationResult.statement.predicate' > sbom.json
 ```
 
-The signature lands a few minutes after the tag, and nothing in the cluster
-checks it before deploying. The same workflow run scans the image with Trivy
-and reports fixable critical and high findings in the repo's Security tab.
+The signature lands a few minutes after the tag. If another merge cancels the
+run in that time, the older tag stays unsigned; the newest one is always signed
+once its run is green. Nothing in the cluster checks signatures before
+deploying. The same workflow run scans the image with Trivy and reports fixable
+critical and high findings in the repo's Security tab.
 
 **Infrastructure stack:**
 - **Image**: `ghcr.io/wielandtech-labs/warn-v2` — built by `.github/workflows/docker.yml`,

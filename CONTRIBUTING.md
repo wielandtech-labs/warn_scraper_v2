@@ -90,6 +90,7 @@ before starting on one.
 ```bash
 uv run ruff check --fix .
 uv run mypy warn_v2
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1   # else each worker uses every core
 uv run python -m pytest -n 4                       # the full suite, slow tests included
 cd frontend && npm ci && npm run lint && npm run build   # if you changed the frontend
 ```
