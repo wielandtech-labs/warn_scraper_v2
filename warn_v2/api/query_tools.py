@@ -536,9 +536,14 @@ def search_notices(
     min_workers: MinWorkers = None,
     after: After = None,
     before: Before = None,
-    sort: Literal["newest", "oldest", "most_workers"] = "newest",
-    limit: Annotated[int, Field(ge=1, le=50)] = 10,
-    offset: Annotated[int, Field(ge=0, le=100_000)] = 0,
+    sort: Annotated[
+        Literal["newest", "oldest", "most_workers"],
+        Field(description="Order of the notices: by notice date, or by workers affected."),
+    ] = "newest",
+    limit: Annotated[int, Field(ge=1, le=50, description="Most notices to return.")] = 10,
+    offset: Annotated[
+        int, Field(ge=0, le=100_000, description="Notices to skip, to read the next page.")
+    ] = 0,
 ) -> NoticeSearch:
     f = _filters(
         state=state, employer=employer, industry=industry, kind=kind,

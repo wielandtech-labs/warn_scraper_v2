@@ -6,10 +6,10 @@ answer is to say the data can't tell.
 
 | Model | Right tool | Right arguments | Right answer | Rightly declined | Cost | Median time |
 |---|---|---|---|---|---|---|
-| claude-sonnet-5-6 | 45/45 | 45/45 | 45/45 | 9/9 | $0.89 | 3 s |
-| claude-haiku-5-5 | 45/45 | 44/45 | 42/45 | 9/9 | $0.04 | 2 s |
+| claude-sonnet-5-6 | 45/45 | 45/45 | 45/45 | 9/9 | $1.00 | 4 s |
+| claude-haiku-5-5 | 45/45 | 45/45 | 42/45 | 9/9 | $0.06 | 3 s |
 
-Run 2026-12-31 with Claude Code 2.1.358, effort medium, one attempt per question. Made by
+Run 2027-01-01 with Claude Code 2.1.358, effort medium, one attempt per question. Made by
 `benchmarks/query_tools`; its README says how to repeat it.
 
 ## What is measured
@@ -30,7 +30,7 @@ Run 2026-12-31 with Claude Code 2.1.358, effort medium, one attempt per question
 | Model | Question | Missed | Expected | Said |
 |---|---|---|---|---|
 | claude-haiku-5-5 | How many WARN notices has Kmart filed in total? | answer | 715 | 617 |
-| claude-haiku-5-5 | How many notices has the data got for Yellow Corp in 2023? | args, answer | 115 | 104 |
+| claude-haiku-5-5 | How many notices has the data got for Yellow Corp in 2023? | answer | 115 | 92 |
 | claude-haiku-5-5 | What is the date of the most recent Rite Aid notice? | answer | 2025-05-08 | 2025-05-07 |
 
 ## Limits

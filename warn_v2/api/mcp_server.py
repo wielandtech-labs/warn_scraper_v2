@@ -18,7 +18,7 @@ from fastapi import APIRouter, FastAPI, Request
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import ToolAnnotations
+from mcp.types import Icon, ToolAnnotations
 from prometheus_client import Counter, Histogram
 from starlette.datastructures import MutableHeaders
 from starlette.responses import Response
@@ -28,7 +28,7 @@ from warn_v2.api import query_tools
 from warn_v2.db import session as db_session
 
 # The version in server.json (the MCP Registry entry); a test keeps them equal.
-VERSION = "1.0.0"
+VERSION = "1.0.1"
 
 INSTRUCTIONS = """\
 US layoff notices (WARN Act filings) collected daily from state labor agencies \
@@ -108,6 +108,13 @@ def build_server() -> MCPServer:
         description="US layoff notices (WARN Act) from state labor agencies.",
         instructions=INSTRUCTIONS,
         website_url="https://warnindex.com",
+        icons=[
+            Icon(
+                src="https://warnindex.com/icon-512.png",
+                mime_type="image/png",
+                sizes=["512x512"],
+            )
+        ],
         version=VERSION,
     )
     for name, fn in query_tools.TOOLS.items():
