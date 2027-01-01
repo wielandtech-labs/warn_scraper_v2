@@ -191,6 +191,19 @@ def test_page_renders(ui: Ui, route: str) -> None:
     assert ui.errors == []
 
 
+def test_footer_leads_to_the_mcp_instructions(ui: Ui) -> None:
+    """The endpoint itself answers a browser with an error, so the footer links
+    to the section that explains it."""
+    ui.page.goto("/")
+    ui.page.get_by_role("link", name="AI assistants (MCP)").click()
+    heading = ui.page.get_by_role("heading", name="Ask an AI assistant")
+    expect(heading).to_be_in_viewport()
+    # In the viewport isn't enough: the sticky header used to cover it.
+    top, header = heading.bounding_box(), ui.page.locator("header").first.bounding_box()
+    assert top and header and top["y"] >= header["y"] + header["height"]
+    expect(ui.page.get_by_text("https://warnindex.com/mcp", exact=True)).to_be_visible()
+
+
 # ----- Maps -----
 
 

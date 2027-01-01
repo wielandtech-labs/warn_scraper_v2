@@ -7,6 +7,11 @@
 @tailwind utilities;
 
 @layer base {
+  /* Jump links stop below the sticky header instead of under it. */
+  html {
+    scroll-padding-top: 5rem;
+  }
+
   body {
     font-feature-settings: "cv11", "ss01";
   }
