@@ -446,7 +446,8 @@ class Letter:
         if 1 < count == len(found):  # a list with a line for each worker
             return True
         near = [(max(0, self._at[a] - _ROW_REACH), self._at[a]) for a, _ in found]
-        near += [(self._at[b - 1] + 1, self._at[b - 1] + _ROW_REACH) for _, b in found]
+        near += [(self._at[b - 1] + 1, min(len(self._text), self._at[b - 1] + _ROW_REACH))
+                 for _, b in found]
         for a, b in near:
             # Not with half a number at either end.
             while 0 < a < b and self._text[a - 1] in "0123456789,":

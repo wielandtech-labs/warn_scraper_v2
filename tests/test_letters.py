@@ -179,6 +179,12 @@ def test_a_count_that_is_not_with_its_title_is_dropped():
     assert Letter("Clerk, A. Clerk, B.").has_row("Clerk", 2)  # one line per worker
 
 
+def test_a_title_ending_in_a_digit_at_the_end_of_the_letter():
+    """The search for its count ran past the text and ended the prod run (w_homelab#2934)."""
+    assert not Letter("We will lay off Operator 2").has_row("Operator 2", 5)
+    assert Letter("We will lay off 5 Operator 2").has_row("Operator 2", 5)
+
+
 def test_only_whole_lists_of_roles_are_publishable():
     assert publishable([("Machinist", 60), ("Clerk", 13)], 73)
     assert not publishable([("Machinist", 60), ("Clerk", None)], 73)
@@ -292,6 +298,16 @@ def test_one_bad_letter_does_not_stop_the_others(db, pdfs):
     stats = read_letters(db, Reader(*[httpx.ReadTimeout("slow")] * 3), pdf_dir=pdfs)
     assert (stats["failed"], stats["stopped"]) == (3, "ReadTimeout")
     assert db.get(NoticeLetterFacts, "n3") is None  # the model was down
+
+
+def test_an_error_in_the_checks_skips_only_that_letter(db, pdfs):
+    """One letter ended the prod run, and every retry with it (w_homelab#2934)."""
+    notice(db, "n1")
+    notice(db, "n2")
+    with patch.object(backfill, "check", side_effect=[IndexError, backfill.Facts()]):
+        stats = read_letters(db, Reader(GOOD, GOOD), pdf_dir=pdfs)
+    assert (stats["check_failed"], stats["read"], stats["stopped"]) == (1, 1, "no")
+    assert db.get(NoticeLetterFacts, "n1") is None  # read again next time
 
 
 def test_a_letter_without_text_keeps_its_place_but_not_the_limit(db, pdfs):
