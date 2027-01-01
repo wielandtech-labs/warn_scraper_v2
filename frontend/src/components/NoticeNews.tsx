@@ -19,7 +19,8 @@ const TOPIC_LABEL: Record<string, string> = {
   tariffs: "Tariffs",
 };
 
-/** The API puts the most relevant ones first (TOP in warn_v2/news/notice.py). */
+/** The API puts the most relevant ones first (TOP in warn_v2/news/notice.py),
+ *  and both those and the rest in date order. */
 const TOP = 6;
 
 function googleNewsUrl(n: NoticeOut): string {
@@ -46,6 +47,10 @@ export function NoticeNews({ notice }: { notice: NoticeOut }) {
   const isAdmin = useAuth().data?.role === "admin";
   const [showAll, setShowAll] = useState(false);
   const more = articles.length - TOP;
+  // All of them together read as one timeline, oldest first.
+  const shown = showAll
+    ? [...articles].sort((a, b) => a.published_on.localeCompare(b.published_on) || a.id - b.id)
+    : articles.slice(0, TOP);
 
   return (
     <section className="card">
@@ -63,7 +68,7 @@ export function NoticeNews({ notice }: { notice: NoticeOut }) {
       {articles.length > 0 ? (
         <>
           <ul className="mt-3 divide-y divide-slate-200 dark:divide-slate-800">
-            {(showAll ? articles : articles.slice(0, TOP)).map((a) => (
+            {shown.map((a) => (
               <Story key={a.id} article={a} isAdmin={isAdmin} />
             ))}
           </ul>

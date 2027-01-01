@@ -177,7 +177,8 @@ def get_notice_event(notice_id: str, db: Session = Depends(get_db)) -> NoticeEve
 
 @router.get("/{notice_id}/news", response_model=list[ArticleOut])
 def get_notice_news(notice_id: str, db: Session = Depends(get_db)) -> list[CompanyArticle]:
-    """Stories about the company up to shortly after this notice, most relevant first."""
+    """Stories about the company up to shortly after this notice: the most
+    relevant ones, then the rest, each from oldest to newest."""
     notice = db.get(Notice, notice_id)
     if notice is None:
         raise HTTPException(status_code=404, detail="Notice not found")

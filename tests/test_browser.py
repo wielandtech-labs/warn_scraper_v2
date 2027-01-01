@@ -424,6 +424,9 @@ def test_notice_links_related_news(ui: Ui, seeded: Session) -> None:
     expect(ui.page.get_by_role("link", name="Archived copy")).to_have_count(6)
     ui.page.get_by_role("button", name="Show 2 more stories").click()
     expect(ui.page.get_by_role("link", name="Archived copy")).to_have_count(8)
+    # One timeline, oldest first.
+    expect(ui.page.get_by_role("link", name="Archived copy").last).to_have_accessible_name(
+        "Archived copy: Kmart to close Dallas warehouse")
     expect(ui.page.get_by_role("link", name="Search Google News")).to_have_attribute(
         "href", re.compile(r"^https://news\.google\.com/search\?q=%22Kmart\+Corporation%22\+Dallas"))
     expect(ui.page.get_by_role("button", name="Hide")).to_have_count(0)
