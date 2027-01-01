@@ -40,6 +40,19 @@ registered state:
 "$PY" -c "from warn_v2.scrapers.registry import all_states; print(' '.join(all_states()))"
 ```
 
+## Known-offline states (read once, before the per-state loop)
+
+`scraper.offlineStates` in `charts/warn-v2/values.yaml` lists states whose source
+is offline at the publisher's end, with the tracking issue in its comment. A
+person already knows, so for these states a `FETCH_FAILED` or a **silent** flag
+is **not** a target: still run step 1, but if it fails, report one line,
+`known offline (<issue>)`, and move on. Don't diagnose it, and don't list it as
+needing a person. If step 1 succeeds, open the source page: if it shows the
+agency's live WARN listing again, report `back online, needs a person (remove
+from offlineStates, see <issue>)`; if it's a stale copy or a placeholder, it's
+still `known offline`. A **drift** flag still makes the state a target: the data may have come back under
+new links that the scraper doesn't read yet.
+
 ## Staleness check (run once, before the per-state loop)
 
 A scraper that reads the **wrong** source never fails. It reports `not_modified`
@@ -84,8 +97,9 @@ PY
   change for benign reasons (a new monthly file the scraper does read), so
   drift means "look", not "broken".
 
-**Every flagged state is a target**, even if it isn't in `$ARGUMENTS`. In
-step 1, a flagged state's `VALIDATE ok=True` does **not** mean "ok": the
+**Every flagged state is a target**, even if it isn't in `$ARGUMENTS` (except
+known-offline ones that are only silent). In step 1, a flagged state's
+`VALIDATE ok=True` does **not** mean "ok": the
 scraper agreeing with itself proves nothing. For **drift**, start with
 `added_links` and `final_url`: is the new link (a renamed current-year file, a
 new fiscal/program-year or monthly report) or the moved page what the scraper
@@ -143,7 +157,8 @@ PY
   step 2. When repointing a URL, check that the new file's newest notice is not
   older than prod's: a look-alike can be a frozen copy (NV #303 did this).
 
-  **Persistent fetch failure** (no prod success for more than 3 days). Look up
+  **Persistent fetch failure** (no prod success for more than 3 days, and not a
+  known-offline state). Look up
   the last success before calling any `FETCH_FAILED` transient:
 
   ```bash
@@ -209,7 +224,8 @@ If an open PR already exists for `XX`, stop and report it. Otherwise:
 
 One line per state: `fixed (PR #N)` / `ok (no change)` / `skipped (fetch_failed)`
 / `existing PR #N` / `quiet (verified ...)` / `stale, unresolved (why)` /
-`blocked|down since <date>, needs a person (why)`. Put the "needs a person" lines
+`blocked|down since <date>, needs a person (why)` / `known offline (<issue>)` /
+`back online, needs a person (...)`. Put the "needs a person" lines
 first. End with a short roll-up.
 
 ---
