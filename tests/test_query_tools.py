@@ -271,7 +271,7 @@ def test_a_new_client_connects_without_a_key(client, data):
         "clientInfo": {"name": "test", "version": "0"},
     }).json()["result"]
     assert hello["serverInfo"]["version"] == mcp_server.VERSION
-    assert "warnindex.com" in hello["instructions"]
+    assert hello["instructions"] == mcp_server.INSTRUCTIONS
     tools = {t["name"]: t for t in _rpc(client, "tools/list").json()["result"]["tools"]}
     assert set(tools) == set(query_tools.TOOLS) == set(mcp_server.DESCRIPTIONS)
     for tool in tools.values():
