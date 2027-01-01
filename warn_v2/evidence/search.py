@@ -1,4 +1,4 @@
-"""Find the headlines and passages that bear on a question (Postgres only).
+"""Find the headlines, SEC passages and filing letters that bear on a question (Postgres only).
 
 The baseline: filter on company, date and topic, then rank with Postgres
 full-text search. Any word of the question can match, because a question never
@@ -15,30 +15,34 @@ from typing import Any
 
 from sqlalchemy import Select, Text, cast, func, literal_column, select
 from sqlalchemy.dialects.postgresql import TSQUERY
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
-from warn_v2.db.models import Company, CompanyArticle, EvidencePassage
+from warn_v2.api.seo import site_base_url
+from warn_v2.db.models import Company, CompanyArticle, EvidencePassage, Notice
 from warn_v2.news.notice import in_group
 from warn_v2.news.relevance import story_key
+from warn_v2.states import state_name
 
 _ENGLISH: Any = literal_column("'english'::regconfig")
 _BY_LENGTH = 1  # divide the rank by 1 + log(length)
 _COPIES = 20  # rows read per result wanted: one wire story runs on many sites
+_ROOT = func.coalesce(Company.canonical_company_id, Company.id)
 
 
 @dataclass(frozen=True)
 class Evidence:
-    kind: str  # 'news' | 'company' | 'sec'
-    article_id: int
+    kind: str  # 'news' | 'company' | 'sec' | 'letter'
+    article_id: int | None  # None: a letter
+    notice_id: str | None  # only a letter has one
     passage_id: int | None  # None: the text is the headline itself
-    company_id: int  # of the merged group
+    company_id: int | None  # of the merged group; a letter's notice may have none
     company: str
     title: str
     text: str
     url: str
     source_name: str
-    published_on: date
-    topic: str
+    published_on: date | None  # a letter's notice may have no date
+    topic: str | None  # None: a letter
     score: float
 
 
@@ -53,12 +57,13 @@ def search_evidence(
     limit: int = 10,
 ) -> list[Evidence]:
     """Best first. Stories that an admin hid or the vetting rejected never appear,
-    nor do other copies of a hidden one."""
+    nor do other copies of a hidden one. Letters have no topic, so a search for
+    one leaves them out."""
     # plainto_tsquery drops stop words and any operators in the question.
     any_word = cast(
         func.replace(cast(func.plainto_tsquery(_ENGLISH, query), Text), "&", "|"), TSQUERY
     )
-    root = func.coalesce(Company.canonical_company_id, Company.id)
+    root = _ROOT
     if company_id is not None:
         company_id = session.scalar(select(root).where(Company.id == company_id))
         if company_id is None:
@@ -97,7 +102,6 @@ def search_evidence(
 
     rows = [(a, cid, score, None, a.title, 0) for a, cid, score in session.execute(headlines)]
     rows += [tuple(row) for row in session.execute(filings)]
-    rows.sort(key=lambda r: (-r[2], -r[0].published_on.toordinal(), r[0].id, r[3] or 0))
 
     groups = {cid for _, cid, *_ in rows}
     # The name of the group, and the stories hidden for any of its records.
@@ -111,21 +115,74 @@ def search_evidence(
             .where(CompanyArticle.hidden_at.is_not(None), root.in_(groups))
         )
     }
-    seen: set[tuple[int, str, int]] = set()
-    found: list[Evidence] = []
+    # Each with what its copies share.
+    candidates: list[tuple[Evidence, tuple]] = []
     for a, cid, score, passage_id, text, position in rows:
-        key = (cid, _story(a), position)
-        if key in seen or key[:2] in hidden:
+        if (cid, _story(a)) in hidden:
             continue
-        seen.add(key)
-        found.append(Evidence(
-            kind=a.source, article_id=a.id, passage_id=passage_id, company_id=cid,
+        candidates.append((Evidence(
+            kind=a.source, article_id=a.id, notice_id=None, passage_id=passage_id, company_id=cid,
             company=names[cid], title=a.title, text=text, url=a.url,
             source_name=a.source_name, published_on=a.published_on, topic=a.topic, score=score,
-        ))
+        ), (cid, _story(a), position)))
+    if topic is None:
+        candidates += _letters(session, any_word, company_id, after, before, limit)
+    candidates.sort(key=lambda c: (
+        -c[0].score, -(c[0].published_on or date.min).toordinal(),
+        c[0].article_id or 0, c[0].notice_id or "", c[0].passage_id or 0))
+
+    seen: set[tuple] = set()
+    found: list[Evidence] = []
+    for evidence, key in candidates:
+        if key in seen:
+            continue
+        seen.add(key)
+        found.append(evidence)
         if len(found) == limit:
             break
     return found
+
+
+def _letters(
+    session: Session, any_word: Any, company_id: int | None,
+    after: date | None, before: date | None, limit: int,
+) -> list[tuple[Evidence, tuple]]:
+    """Passages of the letters behind the notices on the site. One letter is often
+    filed for several sites, so copies share the company and the text."""
+    day = func.coalesce(Notice.notice_date, Notice.effective_date)
+    words = func.to_tsvector(_ENGLISH, Notice.employer + " " + EvidencePassage.text)
+    score = func.ts_rank(words, any_word, _BY_LENGTH)
+    group = aliased(Company)  # the company that the notice's own was merged into
+    stmt = (
+        select(EvidencePassage, Notice, day, score, _ROOT, func.coalesce(group.name, Company.name))
+        .join(Notice, Notice.notice_id == EvidencePassage.notice_id)
+        .outerjoin(Company, Company.id == Notice.company_id)
+        .outerjoin(group, group.id == Company.canonical_company_id)
+        .where(
+            words.op("@@")(any_word),
+            EvidencePassage.text != "",
+            Notice.is_superseded.is_(False),
+            Notice.pdf_path.is_not(None),
+        )
+        .order_by(score.desc(), day.desc().nulls_last(), EvidencePassage.id)
+        .limit(limit * _COPIES)
+    )
+    if company_id is not None:
+        stmt = stmt.where(in_group(company_id))
+    if after is not None:
+        stmt = stmt.where(day >= after)
+    if before is not None:
+        stmt = stmt.where(day <= before)
+    return [
+        (Evidence(
+            kind="letter", article_id=None, notice_id=n.notice_id, passage_id=p.id,
+            company_id=cid, company=name or n.employer, title=f"{n.employer}: WARN letter",
+            text=p.text, url=f"{site_base_url()}/notices/{n.notice_id}",
+            source_name=f"WARN letter to {state_name(n.state) or n.state}",
+            published_on=published, topic=None, score=rank,
+        ), (cid or n.employer, p.text))
+        for p, n, published, rank, cid, name in session.execute(stmt)
+    ]
 
 
 def _story(a: CompanyArticle) -> str:

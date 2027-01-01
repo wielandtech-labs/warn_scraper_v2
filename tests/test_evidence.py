@@ -105,3 +105,86 @@ def test_one_odd_report_does_not_stop_the_rest(db, reports, monkeypatch):
     web = FakeWeb({"https://sec.test/odd": "odd", "https://sec.test/a": REPORT})
     stats = index_filings(db, web, sleep=lambda _: None)
     assert (stats.failed, stats.indexed) == (1, 1)
+
+
+LETTER = """ACME CORP
+May 1, 2026
+Attn: Jordan Example
+Dear Mayor Placeholder:
+
+Acme Corp will permanently close its Ohio plant because it lost the Navy contract.
+Jordan Example decided on the sale of the remaining stock last week.
+The decision was made by Sam Sample, Chief Executive Officer, after a loss of funding.
+Our union workers are represented because of a contract by Ms. Invented.
+The closing is due to high costs, so call Pat at (555) 010-0000.
+The reason was explained to William Pretend before the sale.
+Employees have no bumping rights and will be paid for sixty days.
+Is this separation a result of a State emergency?
+
+Sincerely,
+ACME HOLDINGS LLC
+Robin Q. Madeup, Jr.
+Plant Manager
+"""
+
+
+def test_only_reasons_without_people_are_kept_from_a_letter():
+    from warn_v2.evidence.letters import prose
+
+    assert prose(LETTER) == (
+        "Acme Corp will permanently close its Ohio plant because it lost the Navy contract.")
+    # A page header repeats the signer's name in the middle of a later page.
+    signed = LETTER.replace("Employees have no", "Due to costs Madeup and employees have no")
+    assert "Madeup" not in prose(signed)
+    assert prose("") == ""
+    capitals = "THE PLANT CLOSES DUE TO ITS SALE. IT WAS SOLD LAST WEEK BY WILLIAM PRETEND."
+    assert prose(capitals) == "THE PLANT CLOSES DUE TO ITS SALE."
+
+
+def test_common_words_of_the_greeting_are_not_names():
+    from warn_v2.evidence.letters import prose
+
+    text = ("To Whom It May Concern:\nThe plant closes on May 4 due to a lack of demand.\n"
+            "Very truly yours,\nAcme Corp\nRobin Madeup\n")
+    assert prose(text) == "The plant closes on May 4 due to a lack of demand."
+    assert prose(text.replace("The plant", "The Acme plant")).startswith("The Acme plant")
+
+
+def test_index_reads_each_letter_once(db, tmp_path, monkeypatch):
+    from warn_v2.db.models import Notice
+    from warn_v2.evidence import letters
+
+    def add(key: str, body: str | None, **kw) -> None:
+        if body is not None:
+            (tmp_path / f"{key}.pdf").write_text(body)
+        db.add(Notice(notice_id=key, state="OH", employer="Acme", pdf_path=f"{key}.pdf", **kw))
+
+    add("good", LETTER)
+    add("blank", "")
+    add("lost", None)
+    add("odd", "odd")
+    add("old", LETTER, is_superseded=True)
+    db.add(Notice(notice_id="none", state="OH", employer="Acme"))
+    db.commit()
+    asked = []
+
+    def extract(pdf: bytes) -> str:
+        asked.append(pdf.decode())
+        if pdf == b"odd":
+            raise ValueError("odd")
+        return pdf.decode()
+
+    monkeypatch.setattr(letters, "_extract_text", extract)
+    assert letters.index_letters(db, tmp_path, max_minutes=-1) == letters.Stats()
+    assert asked == []
+    assert letters.index_letters(db, tmp_path) == letters.Stats(
+        indexed=1, no_reason=1, missing=1, failed=1)
+    stored = {p.notice_id: p.text for p in db.scalars(select(EvidencePassage))}
+    assert set(stored) == {"good", "blank"}
+    assert stored["blank"] == "" and "lost the Navy contract" in stored["good"]
+
+    asked.clear()
+    letters.index_letters(db, tmp_path, state="ny")
+    assert asked == []
+    letters.index_letters(db, tmp_path)
+    assert asked == ["odd"]

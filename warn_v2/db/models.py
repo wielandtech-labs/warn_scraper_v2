@@ -7,6 +7,7 @@ from decimal import Decimal
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     ColumnElement,
     Date,
     DateTime,
@@ -181,23 +182,33 @@ class CompanyArticle(Base):
 
 
 class EvidencePassage(Base):
-    """A piece of a company's report to the SEC, for evidence search.
+    """A piece of a company's report to the SEC, or of a notice's letter, for
+    evidence search.
 
-    Written by warn_v2.evidence.filings. Never the text of a news article: those
-    have a headline and a link only.
+    Written by warn_v2.evidence.filings and .letters. Never the text of a news
+    article: those have a headline and a link only. A letter that gives no usable
+    reason has one empty passage, so it isn't read again.
     """
 
     __tablename__ = "evidence_passages"
 
     id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
-    article_id: Mapped[int] = mapped_column(
-        BigInteger, ForeignKey("company_articles.id", ondelete="CASCADE"), nullable=False
+    # Exactly one of these two is set.
+    article_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("company_articles.id", ondelete="CASCADE")
+    )
+    notice_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("notices.notice_id", ondelete="CASCADE")
     )
     position: Mapped[int] = mapped_column(Integer, nullable=False)  # 0 is the first
     text: Mapped[str] = mapped_column(Text, nullable=False)
 
     __table_args__ = (
         UniqueConstraint("article_id", "position", name="uq_evidence_passages_article_position"),
+        UniqueConstraint("notice_id", "position", name="uq_evidence_passages_notice_position"),
+        CheckConstraint(
+            "(article_id IS NULL) <> (notice_id IS NULL)", name="ck_evidence_passages_one_source"
+        ),
     )
 
 

@@ -1347,7 +1347,8 @@ def download_pdfs_cmd(
     Targets notices that have a raw_notice_url but no stored pdf_path.
     PDFs are saved to PDF_DIR/{state}/{notice_id}.pdf and notices are updated
     with any fields extractable from the PDF content (layoff_count, effective_date,
-    address, city, zip).
+    address, city, zip). Then stores the reasons the letters give for evidence
+    search, without anyone's name or contact details, for up to an hour.
 
     \b
     Examples:
@@ -1395,6 +1396,16 @@ def download_pdfs_cmd(
         f"fetched={stats['fetched']} enriched={stats['enriched']} "
         f"skipped={stats['skipped']} errors={stats['errors']}{suffix}"
     )
+    if not dry_run:
+        from warn_v2.db.session import session_scope
+        from warn_v2.evidence.letters import index_letters
+
+        with session_scope() as session:
+            letters = index_letters(session, pdf_dir, state=state)
+        click.echo(
+            f"letters_indexed={letters.indexed} no_reason={letters.no_reason} "
+            f"missing={letters.missing} failed={letters.failed}"
+        )
     # Individual HTTP/storage errors (404s, bad URLs, stale links) are expected
     # and retryable — the notice keeps pdf_path=NULL and will be retried next run.
     # Exiting non-zero on any error would mark the CronJob Failed every time a
