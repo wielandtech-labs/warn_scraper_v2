@@ -108,6 +108,14 @@ def test_a_quote_may_differ_in_line_breaks_but_not_in_words():
     assert not in_letter("an in-state office") and not in_letter("--")
 
 
+def test_a_shortened_quote_needs_its_parts_in_order_and_close():
+    in_letter = letter_lookup("None of the workers have rights and none are in a union." + "x" * 400
+                              + "The end.")
+    assert in_letter("None of the workers ... are in a union") and in_letter("none are\u2026union")
+    assert not in_letter("are in a union ... None of the workers")
+    assert not in_letter("None of the workers ... The end") and not in_letter("...")
+
+
 def ollama(content: str, reason: str = "stop") -> Ollama:
     def handle(request: httpx.Request) -> httpx.Response:
         assert json.loads(request.content)["format"]["required"]

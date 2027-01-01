@@ -308,9 +308,15 @@ def adds_up(titles: Sequence[Sequence[Any]], workers: int | None) -> bool:
 
 def letter_lookup(text: str) -> Callable[[str], bool]:
     """Compares letters and digits only: text from a scan or a table breaks lines
-    and splits words where the model doesn't."""
+    and splits words where the model doesn't. A quote shortened with "..." counts
+    when its parts follow each other closely."""
     def squeeze(passage: str) -> str:
         return re.sub(r"[\W_]", "", normalize(passage))
 
     whole = squeeze(text)
-    return lambda passage: bool(key := squeeze(passage)) and key in whole
+
+    def in_letter(passage: str) -> bool:
+        parts = [re.escape(p) for p in map(squeeze, re.split(r"\.{3,}|\u2026", passage)) if p]
+        return bool(parts) and re.search(".{0,300}?".join(parts), whole) is not None
+
+    return in_letter
