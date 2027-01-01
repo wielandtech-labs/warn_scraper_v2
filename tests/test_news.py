@@ -148,6 +148,45 @@ def test_is_about(title, desc, names, hit):
     assert is_about(title, desc, classify(title) or "", names, {"florida", "lakeland"}) is hit
 
 
+@pytest.mark.parametrize(("title", "company", "fits"), [
+    ("Aramark workers go on strike at Wells Fargo Center", "Wells Fargo Bank NA", False),
+    ("Wells Fargo announces 50 more layoffs at Wells Fargo Tower", "Wells Fargo", True),
+    ("First Citizens Bank to permanently close a local branch", "Citizens Bank", False),
+    ("Citizens Bank closing New Kensington branch", "Citizens Bank", True),
+    ("Block Energy acquires 10% share of Georgian oil, gas asset", "Block, Inc.", False),
+    ("Block to cut more than 4,000 jobs amid AI disruption", "Block, Inc.", True),
+    ("Block closed its Oakland office", "Block, Inc.", True),
+    ("Inside the Block layoffs", "Block, Inc.", True),
+    ("Oil change business moving into shuttered Wells Fargo building", "Wells Fargo", False),
+    ("Wells Fargo building new campus in Irving", "Wells Fargo", True),
+    ("Great Dane Pub & Brewing Co. closing its Hilldale spot", "Great Dane, LLC", False),
+    ("Great Dane to lay off 155", "Great Dane, LLC", True),
+    ("Nurses at St. Christopher\u2019s Hospital for Children go on strike",
+     "St. Christopher's Inc. - Jennie Clarkson Campus", False),
+    ("St. Christopher School to close for good June 30", "St. Christopher School", True),
+    ("St. Christopher\u2019s child care charity declares bankruptcy",
+     "St. Christopher's Inc. - Jennie Clarkson Campus", True),
+    ("Jones Lang LaSalle Incorporated: Sale of Richardson Heights closes",
+     "Jones Lang LaSalle, Inc.", False),
+    ("Cushman & Wakefield closes 85,000-square-foot lease in Ann Arbor",
+     "Cushman & Wakefield", False),
+    ("Cushman & Wakefield acquires Santa Clarita realty advisors", "Cushman & Wakefield", True),
+    ("CBRE to Shutter White Plains, New York Office", "CBRE, Inc.", True),
+    ("CBRE to lay off staff after sale of a unit", "CBRE, Inc.", True),
+])
+def test_names_that_mean_someone_else(title, company, fits):
+    names = search_names(company)
+    assert names
+    assert still_fits(title, names, set()) is fits
+    topic = classify(title)
+    assert is_about(title, "Florida", topic, names, {"florida"}) is fits
+
+
+def test_a_company_named_after_its_venue_still_matches():
+    assert still_fits("Aramark at Wells Fargo Center lays off 300 workers",
+                      ["aramark at wells fargo center"], set())
+
+
 def test_still_fits_a_shared_name_only_with_its_place():
     title = "Mercy Hospital plans to close in Chicago"
     assert still_fits(title, ["mercy hospital"], {"chicago", "illinois"})
