@@ -13,6 +13,7 @@ from warn_v2.enrichment.lookup import (
     naics_from_sic,
     normalize_name,
 )
+from warn_v2.scripts.fetch_sic_naics_crosswalk import _fetch_osha_page
 
 _EDGAR_URL = "https://efts.sec.gov/LATEST/search-index"
 
@@ -79,6 +80,17 @@ def test_naics_from_sic_known_code():
     naics_code, naics_desc = result
     assert naics_code
     assert naics_desc
+
+
+@respx.mock
+@pytest.mark.parametrize("dash", ["", "- ", "\u2013 ", "\u2014 "])
+def test_osha_page_keeps_the_whole_industry_name(dash: str) -> None:
+    """Regression (w_homelab#2933): the optional dash was written as a character
+    range, which swallowed the first letter of a name that had no dash."""
+    respx.get(url__startswith="https://www.osha.gov/").respond(
+        html=f"<p>NAICS: 333249 {dash}Widget Manufacturing</p>"
+    )
+    assert _fetch_osha_page("3559") == ("333249", "Widget Manufacturing")
 
 
 def test_naics_from_sic_unknown_returns_none():
