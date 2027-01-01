@@ -17,12 +17,6 @@ router = APIRouter(tags=["ask"])
 # Each takes a worker thread for up to a minute and shares half a CPU.
 _running = threading.BoundedSemaphore(3)
 
-SORRY = {
-    asking.UNSOURCED: "We found no answer that we can back with a source. "
-    "Try asking about one company, state or year.",
-    asking.REFUSED: "We can't answer this question.",
-    asking.OUT_OF_ROOM: "This question took too long to answer. Try a narrower one.",
-}
 TODAY_IS_OVER = "Questions have used up today's budget. They open again at midnight UTC."
 NOT_NOW = "Questions are not available right now. Please try again later."
 
@@ -81,7 +75,7 @@ def ask(body: Question, request: Request) -> AnswerOut:
         raise HTTPException(503, NOT_NOW)
     return AnswerOut(
         answered=answer.outcome == asking.ANSWERED,
-        answer=SORRY.get(answer.outcome, answer.text),
+        answer=asking.SORRY.get(answer.outcome, answer.text),
         sources=[Source(**s) for s in answer.sources],
         data_as_of=answer.data_as_of,
     )

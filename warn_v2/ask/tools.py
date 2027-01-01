@@ -12,7 +12,6 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy.orm import Session
 
 from warn_v2.api import mcp_server, query_tools
-from warn_v2.evidence.search import search_evidence
 from warn_v2.evidence.vectors import Embedder
 
 log = logging.getLogger(__name__)
@@ -57,6 +56,9 @@ def _meaning(query: str) -> list[float]:
 
 
 def _evidence(db: Session, **args: Any) -> dict[str, Any]:
+    # Not at the top: it imports the API package, which imports this module.
+    from warn_v2.evidence.search import search_evidence
+
     meaning = _meaning(args["query"])
     found = search_evidence(db, meaning=meaning, **args)
     return {

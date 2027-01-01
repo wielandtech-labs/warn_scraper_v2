@@ -51,6 +51,14 @@ for _outcome in OUTCOMES:
 SECONDS = Histogram("warn_ask_seconds", "Time to answer a question",
                     buckets=(1, 2, 5, 10, 15, 20, 30, 45, 60, 90))
 
+# What the visitor reads when there is no text to show.
+SORRY = {
+    UNSOURCED: "We found no answer that we can back with a source. "
+    "Try asking about one company, state or year.",
+    REFUSED: "We can't answer this question.",
+    OUT_OF_ROOM: "This question took too long to answer. Try a narrower one.",
+}
+
 CANNOT = "CANNOT ANSWER:"
 SYSTEM = f"""\
 You answer questions from visitors of warnindex.com about layoffs in the US, using only what \

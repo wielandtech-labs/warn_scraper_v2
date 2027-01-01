@@ -3,6 +3,8 @@ the HTTP level, so that the real client builds the requests and reads the replie
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import threading
 from datetime import date
 
@@ -20,6 +22,7 @@ from warn_v2.ask.provider import CLAUDE, DEEPSEEK, Model, from_env
 from warn_v2.ask.tools import Toolbox
 from warn_v2.db import session as db_session
 from warn_v2.db.models import AskBudget, AskQuestion, Notice
+from warn_v2.evidence import search
 
 QUESTION = "How many workers did Acme lay off?"
 NOTICE = "https://warnindex.com/notices/a1"
@@ -176,7 +179,7 @@ def test_a_bad_lookup_is_explained_to_the_model(db, name, arguments, says):
 def test_a_question_about_reasons_searches_by_meaning(db, monkeypatch):
     seen = {}
     monkeypatch.setattr(ask_tools, "_meaning", lambda q: [1.0])
-    monkeypatch.setattr(ask_tools, "search_evidence", lambda db, **kw: seen.update(kw) or [])
+    monkeypatch.setattr(search, "search_evidence", lambda db, **kw: seen.update(kw) or [])
     text, worked = Toolbox().run(db, "search_evidence", {"query": "why did Acme close"})
     assert worked and "only the ones we hold" in text
     assert seen["meaning"] == [1.0] and seen["query"] == "why did Acme close"
@@ -345,3 +348,13 @@ def test_an_ipv6_visitor_is_counted_by_network():
 def test_a_question_has_a_length_limit(monkeypatch):
     client = _client(monkeypatch, Provider(_say("x")))
     assert client.post("/api/ask", json={"question": "x" * 501}).status_code == 422
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("module", [
+    "warn_v2.evidence.search", "warn_v2.ask.answer", "warn_v2.ask.tools", "warn_v2.ask.budget",
+    "warn_v2.api.routes.ask", "warn_v2.observability.collector",
+])
+def test_each_module_can_be_imported_first(module):
+    """The API, the questions and the evidence search import each other (#631)."""
+    subprocess.run([sys.executable, "-c", f"import {module}"], check=True, timeout=60)
