@@ -32,9 +32,11 @@ jobs:
         with:
           languages: ${{ matrix.language }}
           build-mode: none
-          # Fixtures are saved copies of state websites, not our code.
+          # Fixtures are saved copies of state websites, not our code. Tests
+          # never run in prod, and their URL checks raise only false alarms.
           config: |
             paths-ignore:
+              - tests
               - warn_v2/scrapers/fixtures
       - uses: github/codeql-action/analyze@v4
         with:
