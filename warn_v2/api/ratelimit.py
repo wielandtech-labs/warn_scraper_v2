@@ -24,6 +24,7 @@ import threading
 import time
 from collections import deque
 from datetime import UTC, datetime
+from ipaddress import ip_network
 
 from fastapi import Depends, HTTPException, Request, Response
 from prometheus_client import Counter
@@ -241,6 +242,8 @@ ask_day_limiter = SlidingWindowLimiter(window=86400)
 
 def guard_ask(request: Request) -> None:
     ident = _client_ip(request)
+    if ":" in ident:  # one IPv6 connection has a whole /64 to switch between
+        ident = str(ip_network(f"{ident.partition('%')[0]}/64", strict=False))
     throttle(ask_minute_limiter, ident, ASK_PER_MINUTE)
     throttle(ask_day_limiter, ident, ASK_PER_DAY)
 

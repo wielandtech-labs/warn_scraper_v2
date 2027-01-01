@@ -3,14 +3,17 @@ the HTTP level, so that the real client builds the requests and reads the replie
 from __future__ import annotations
 
 import json
+import threading
 from datetime import date
 
 import anthropic
 import httpx2
 import pytest
+from fastapi import HTTPException, Request
 from fastapi.testclient import TestClient
 
 from warn_v2.api import create_app, query_tools, ratelimit
+from warn_v2.api.routes import ask as ask_route
 from warn_v2.ask import answer, budget
 from warn_v2.ask import tools as ask_tools
 from warn_v2.ask.provider import CLAUDE, DEEPSEEK, Model, from_env
@@ -126,8 +129,17 @@ def test_an_answer_without_a_source_is_not_shown():
     assert (got.outcome, got.text) == ("unsourced", "")
 
 
-def test_it_can_say_that_the_data_has_no_answer():
-    got = _ask(Provider(_say("CANNOT ANSWER: we have no data on pay.")))
+def test_a_source_address_may_contain_parentheses():
+    sources: set[str] = {"https://x.test/Acme_(company)"}
+    got = answer.Answer("")
+    answer._finish("It [closed](https://x.test/Acme_(company)).", sources, got)
+    assert (got.outcome, got.text) == (
+        "answered", "It [closed](https://x.test/Acme_(company)).")
+
+
+@pytest.mark.parametrize("marker", ["CANNOT ANSWER:", "**CANNOT ANSWER:**", "Cannot answer -"])
+def test_it_can_say_that_the_data_has_no_answer(marker):
+    got = _ask(Provider(_say(f"{marker} we have no data on pay.")))
     assert (got.outcome, got.text) == ("declined", "we have no data on pay.")
 
 
@@ -268,6 +280,11 @@ def test_deepseek_gets_the_same_question_without_them(db):
     assert db.query(AskQuestion).one().microusd == 2 * round(1000 * 0.3 + 100 * 1.2)
 
 
+def test_a_version_name_in_the_reply_keeps_the_price(db):
+    _ask(Provider(_say("CANNOT ANSWER: no", model="DeepSeek-V4.1-Flash"), provider=DEEPSEEK))
+    assert db.query(AskQuestion).one().microusd == round(1000 * 0.3 + 100 * 1.2)
+
+
 def test_one_setting_picks_the_provider(monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "the-enrichers")
     monkeypatch.delenv("ASK_PROVIDER", raising=False)
@@ -303,6 +320,26 @@ def test_the_endpoint_answers_and_limits_each_visitor(monkeypatch):
     codes = [client.post("/api/ask", json={"question": QUESTION}).status_code
              for _ in range(ratelimit.ASK_PER_MINUTE)]
     assert codes == [200] * (ratelimit.ASK_PER_MINUTE - 1) + [429]
+
+
+def test_a_busy_reply_does_not_count_against_the_visitor(monkeypatch):
+    client = _client(monkeypatch, Provider(_say("CANNOT ANSWER: no")))
+    monkeypatch.setattr(ask_route, "_running", threading.BoundedSemaphore(1))
+    with ask_route._running:
+        for _ in range(ratelimit.ASK_PER_MINUTE + 1):
+            assert client.post("/api/ask", json={"question": QUESTION}).status_code == 503
+    assert client.post("/api/ask", json={"question": QUESTION}).status_code == 200
+
+
+def test_an_ipv6_visitor_is_counted_by_network():
+    def guard(host):
+        ratelimit.guard_ask(Request({"type": "http", "client": (host, 1)}))
+
+    for n in range(ratelimit.ASK_PER_MINUTE):
+        guard(f"2001:db8::{n + 1}")
+    with pytest.raises(HTTPException):
+        guard("2001:db8::ffff")
+    guard("2001:db8:0:1::1")
 
 
 def test_a_question_has_a_length_limit(monkeypatch):

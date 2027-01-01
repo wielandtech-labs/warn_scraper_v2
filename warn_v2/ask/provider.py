@@ -115,8 +115,8 @@ class Model:
         # With a fallback, the totals cover only the attempt that answered.
         for part in getattr(response.usage, "iterations", None) or [response.usage]:
             name = getattr(part, "model", None) or response.model
-            dearest = max(self.provider.prices.values(), key=lambda p: p.output)
-            price = self.provider.prices.get(name, dearest)
+            # It may report a version name that isn't in our list.
+            price = self.provider.prices.get(name) or self.provider.prices[self.name]
             fresh, written = part.input_tokens, part.cache_creation_input_tokens or 0
             read, out = part.cache_read_input_tokens or 0, part.output_tokens
             usage.add(Usage(0, fresh, written, read, out, round(

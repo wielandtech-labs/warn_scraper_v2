@@ -67,11 +67,11 @@ def ask(body: Question, request: Request) -> AnswerOut:
     found = asking.service()
     if found is None:
         raise HTTPException(503, NOT_NOW)
-    ratelimit.guard_ask(request)
     if not _running.acquire(blocking=False):
         raise HTTPException(503, "Too many questions at once. Please try again in a minute.",
                             headers={"Retry-After": "30"})
     try:
+        ratelimit.guard_ask(request)
         answer = asking.ask(body.question, *found, db_session.get_session_factory())
     finally:
         _running.release()

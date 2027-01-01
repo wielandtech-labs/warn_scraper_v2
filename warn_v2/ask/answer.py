@@ -234,12 +234,17 @@ def _links(value: Any) -> Iterator[str]:
             yield from _links(item)
 
 
-_LINK = re.compile(r"!?\[([^\[\]]*)\]\(\s*<?([^\s<>]+?)>?\s*\)|<?(https?://[^\s<>)\]]+)>?")
+_LINK = re.compile(
+    r"!?\[([^\[\]]*)\]\(\s*<?((?:[^\s<>()]|\([^\s<>()]*\))+)>?\s*\)"  # [label](address)
+    r"|<?(https?://[^\s<>)\]]+)>?"  # a bare address
+)
+_CANNOT = re.compile(rf"\W*{CANNOT.rstrip(':')}\W*", re.IGNORECASE)
 
 
 def _finish(text: str, links: set[str], answer: Answer) -> None:
-    text = text.strip()
-    declined = text.startswith(CANNOT)
+    declined = _CANNOT.match(text)
+    if declined:
+        text = text[declined.end():]
     sources: dict[str, str] = {}
 
     def check(match: re.Match[str]) -> str:
@@ -251,7 +256,7 @@ def _finish(text: str, links: set[str], answer: Answer) -> None:
         sources.setdefault(url, label)
         return f"[{label}]({url})"
 
-    answer.text = _LINK.sub(check, text.removeprefix(CANNOT)).strip()
+    answer.text = _LINK.sub(check, text).strip()
     answer.sources = [{"url": url, "label": label} for url, label in sources.items()]
     if declined:
         answer.outcome = DECLINED
