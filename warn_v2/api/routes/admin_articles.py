@@ -157,16 +157,6 @@ def audit_articles(
     if not wrong <= set(body.checked):
         raise HTTPException(status_code=422, detail="wrong must be part of checked")
     now = datetime.now(UTC)
-    recent = CompanyArticle.audited_at > now - timedelta(hours=20)
-    read, rejected_today = db.execute(select(
-        func.count(), func.count().filter(CompanyArticle.fits.is_(False)),
-    ).where(recent)).one()
-    most = max(MAX_AUDIT_REJECTS, int(MAX_AUDIT_REJECT_SHARE * (read + len(set(body.checked)))))
-    if rejected_today + len(wrong) > most:
-        raise HTTPException(
-            status_code=409,
-            detail=f"{rejected_today} rejected today and {len(wrong)} more: over {most}",
-        )
 
     def record(ids: set[int], fits: bool) -> int:
         return len(db.scalars(
@@ -184,5 +174,15 @@ def audit_articles(
 
     rejected = record(wrong, False)
     kept = record(set(body.checked) - wrong, True)
+    # Counted after recording: ids that were no open story must not raise the limit.
+    read, rejected_today = db.execute(
+        select(func.count(), func.count().filter(CompanyArticle.fits.is_(False)))
+        .where(CompanyArticle.audited_at > now - timedelta(hours=20))
+    ).one()
+    most = max(MAX_AUDIT_REJECTS, int(MAX_AUDIT_REJECT_SHARE * read))
+    if rejected and rejected_today > most:
+        db.rollback()
+        raise HTTPException(
+            status_code=409, detail=f"{rejected_today} rejections in a day: over {most}")
     db.commit()
     return AuditResult(checked=rejected + kept, rejected=rejected)
