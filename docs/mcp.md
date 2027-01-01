@@ -6,8 +6,8 @@ Ask an AI assistant about US layoff notices, with links to the filings.
 
 ## Connect
 
-**Claude** (web, desktop, phone): Settings → Connectors → Add custom connector, then paste the
-address.
+**Claude:** on the [connectors page](https://claude.ai/customize/connectors), choose Add, then Add
+custom connector, and paste the address. No sign-in is needed.
 
 **Claude Code:**
 

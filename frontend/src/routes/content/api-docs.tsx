@@ -18,6 +18,41 @@ export function ApiDocsPage() {
         <a href="/openapi.json">/openapi.json</a>.
       </p>
 
+      <h2 id="ai-assistants">Ask an AI assistant</h2>
+      <p>
+        Assistants that support MCP, such as Claude, can look up this data for
+        you and link to the notices. It&apos;s free and needs no key. Add this
+        address as a remote MCP server:
+      </p>
+      <pre className="overflow-x-auto rounded-md bg-slate-100 p-3 text-xs dark:bg-slate-800">
+        https://warnindex.com/mcp
+      </pre>
+      <ul>
+        <li>
+          <strong>Claude:</strong> on the{" "}
+          <a href="https://claude.ai/customize/connectors">connectors page</a>,
+          choose Add, then Add custom connector, and paste the address.
+        </li>
+        <li>
+          <strong>Claude Code:</strong>
+          <pre className="mt-1 overflow-x-auto rounded-md bg-slate-100 p-3 text-xs dark:bg-slate-800">
+            claude mcp add --transport http warn-index https://warnindex.com/mcp
+          </pre>
+        </li>
+      </ul>
+      <p>Then ask, for example:</p>
+      <ul>
+        <li>How many workers were affected by WARN notices in Texas in 2023?</li>
+        <li>Which companies filed the most layoff notices in California last year?</li>
+        <li>When did Boeing last file a WARN notice?</li>
+      </ul>
+      <p>
+        Assistants can make mistakes, so check the linked notices. See the{" "}
+        <a href="https://github.com/wielandtech-labs/warn_scraper_v2/blob/main/docs/mcp.md">setup guide</a>{" "}
+        and{" "}
+        <a href="https://github.com/wielandtech-labs/warn_scraper_v2/blob/main/docs/evals/query-tools.md">how often they get it right</a>.
+      </p>
+
       <h2>Free API keys and limits</h2>
       <p>
         The API is free. Anonymous requests work without signing up; for a
