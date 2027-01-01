@@ -39,6 +39,7 @@ _INDUSTRIES: tuple[str, ...] = tuple(
             "Mining/Oil/Gas Extraction",
             "Accommodation/Food Services",
             "Educational Services",
+            "Dining Establishments",
             "Real Estate",
             "Manufacturing",
             "Retail",
@@ -60,6 +61,8 @@ _MAX_CITY_WORDS = 3
 # The bundled Census gazetteer keys saint-prefixed cities with a period
 # ("St. Paul"); the MN source drops it ("St Paul").
 _ST_RE = re.compile(r"\bSt\b")
+# "<name> 2025 <city>", also "IV Media 2025-2 Eden Prairie" (second filing).
+_YEAR_CITY_RE = re.compile(r"(?P<name>.+?)[\s,-]+20\d{2}(?:-\d|\s+2nd)?\s+\D+$")
 
 
 def _lookup_city(candidate: str) -> str | None:
@@ -68,6 +71,40 @@ def _lookup_city(candidate: str) -> str | None:
         if city_centroids.lookup("MN", variant) is not None:
             return variant
     return None
+
+
+def _strip_industry(label: str) -> str:
+    low = label.lower()
+    for industry in _INDUSTRIES:
+        if low.endswith(" " + industry.lower()):
+            return label[: len(label) - len(industry)].rstrip()
+    return label
+
+
+def split_employer_from_label(label: str) -> str:
+    """The employer part of a wide-format label; the label itself if unsure.
+
+    The city has to be recognised, or follow the report year the source puts
+    after the name. An industry word alone proves nothing: "Elkay
+    Manufacturing" is an employer.
+
+    >>> split_employer_from_label("Transaxle St Paul St Paul Manufacturing")
+    'Transaxle St Paul'
+    >>> split_employer_from_label("Green Plains- Fairmont 2024 Omaha Manufacturing")
+    'Green Plains- Fairmont'
+    """
+    s = _strip_industry(label.strip())
+    if s == label.strip():
+        return s
+    m = _YEAR_CITY_RE.match(s)
+    if m:
+        return m.group("name").rstrip(" -")
+    words = s.split()
+    # Longest match first, and never the whole label: some word must be the name.
+    for n in range(min(_MAX_CITY_WORDS, len(words) - 1), 0, -1):
+        if _lookup_city(" ".join(words[-n:])) is not None:
+            return " ".join(words[:-n]).rstrip(" -")
+    return label.strip()
 
 
 def split_city_from_label(label: str | None) -> str | None:
@@ -81,14 +118,7 @@ def split_city_from_label(label: str | None) -> str | None:
     """
     if not label:
         return None
-    s = label.strip()
-    low = s.lower()
-    for industry in _INDUSTRIES:
-        if low.endswith(industry.lower()):
-            s = s[: len(s) - len(industry)].rstrip()
-            break
-
-    words = s.split()
+    words = _strip_industry(label.strip()).split()
     for n in range(min(_MAX_CITY_WORDS, len(words)), 0, -1):
         city = _lookup_city(" ".join(words[-n:]))
         if city is not None:

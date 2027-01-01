@@ -10,7 +10,7 @@ import pytest
 from warn_v2.pipeline.validate import validate
 from warn_v2.scrapers.base import ParseFailed
 from warn_v2.scrapers.registry import get_scraper
-from warn_v2.scrapers.states.mn import _parse_pdf
+from warn_v2.scrapers.states.mn import _parse_pdf, _parse_text_lines
 
 FIXTURES = Path(__file__).resolve().parent.parent / "warn_v2" / "scrapers" / "fixtures" / "mn"
 # Trimmed live capture of DEED's Layoff Resources page (2026-10-07).
@@ -93,3 +93,21 @@ def test_mn_monthly_report_parser_still_works() -> None:
     assert rows
     assert all(r.employer and r.notice_date for r in rows)
     assert any(r.layoff_count is not None for r in rows)
+
+
+def test_mn_text_lines_split_the_label_and_read_comma_counts(monkeypatch) -> None:
+    from warn_v2.geo import city_centroids
+
+    class _Page:
+        def extract_text(self, **_: object) -> str:
+            return "HyLife Foods Windom 2023 Windom Retail 6/2/23 YES 4/10/23 Closing NO 1,007"
+
+    class _Pdf:
+        pages = (_Page(),)
+
+    city_centroids.reload_for_testing({"MN|windom": (43.87, -95.12)})
+    try:
+        (row,) = _parse_text_lines(_Pdf(), "https://x")
+    finally:
+        city_centroids.reload_for_testing({})
+    assert (row.employer, row.city, row.layoff_count) == ("HyLife Foods Windom", "Windom", 1007)
