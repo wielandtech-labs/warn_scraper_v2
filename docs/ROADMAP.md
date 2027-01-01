@@ -246,7 +246,8 @@ Ordered by recoverable rows:
   live HECC tracker has gone near-empty (prod 2024: 3 vs 71; 2026: 1 vs 33).
   Backfill from Socrata; keep the HECC scraper for freshness; consider a
   recurring top-up (the dataset lags ~2 months). Watch cross-source dedup —
-  `company_name` is sometimes a facility name. (A+gate)
+  `company_name` is sometimes a facility name. (A+gate) **The dataset
+  has been private since 2026** (#566); `--state OR` now reads only the bundle.
 - [x] ~~**MI 2000–2024 milmi.org Wayback** (~1,500 rows — the biggest Wave-3
   prize)~~ — DONE 2026-07-10 (parsers #247; dry-run w_homelab #695, real run
   merged via #696): **+2,063 rows, MI 105 → 2,168, floor 2024-11 → 2000**
