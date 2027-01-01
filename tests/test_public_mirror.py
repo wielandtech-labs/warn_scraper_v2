@@ -427,3 +427,20 @@ def test_frame_blanks_unverified_industry(db):
     assert pd.isna(df.loc["Fuzzy Co", "naics_code"])
     assert pd.isna(df.loc["Fuzzy Co", "naics_desc"])
     assert df.loc["Fuzzy Co", "company_name"] == "Fuzzy Co"  # only the industry goes
+
+
+def test_csv_neutralizes_formula_cells_but_parquet_keeps_text(db, tmp_path):
+    """#542: the CSV prefixes `'` to text starting with = + - @; parquet is unchanged."""
+    _seed(db)
+    db.add(Notice(notice_id="f1", state="NY", employer="=HYPERLINK(\"x\")", notes="@cmd",
+                  notice_date=date(2026, 9, 2), layoff_count=30,
+                  source_url="https://labor.ny.gov/warn"))
+    db.commit()
+    mirror.write_mirror(db, tmp_path, now=NOW)
+    csv_df = pd.read_csv(tmp_path / mirror.CSV_GZ).set_index("notice_id")
+    assert csv_df.loc["f1", "employer"] == "'=HYPERLINK(\"x\")"
+    assert csv_df.loc["f1", "notes"] == "'@cmd"
+    assert csv_df.loc["f1", "layoff_count"] == 30
+    assert csv_df.loc["a1", "employer"] == "ACME CORP"
+    parquet = pd.read_parquet(tmp_path / mirror.PARQUET).set_index("notice_id")
+    assert parquet.loc["f1", "employer"] == '=HYPERLINK("x")'

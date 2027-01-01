@@ -89,6 +89,19 @@ def _coerce(v: object) -> object:
     return v
 
 
+_FORMULA_LEADS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def neutralize_cell(v: object) -> object:
+    """Stop a spreadsheet evaluating scraped text: prefix `'` (OWASP, #542).
+
+    Only text is touched; numbers (a -3 count) pass through as they are.
+    """
+    if isinstance(v, str) and v.startswith(_FORMULA_LEADS):
+        return "'" + v
+    return v
+
+
 def _stream_rows(db: Session, stmt) -> Iterator[Mapping]:
     """Execute with a server-side cursor; yields one RowMapping at a time.
 
@@ -124,7 +137,7 @@ def _respond(
         buf.seek(0)
         buf.truncate(0)
         for r in rows:
-            writer.writerow([_coerce(r.get(c)) for c in columns])
+            writer.writerow([neutralize_cell(_coerce(r.get(c))) for c in columns])
             yield buf.getvalue()
             buf.seek(0)
             buf.truncate(0)
