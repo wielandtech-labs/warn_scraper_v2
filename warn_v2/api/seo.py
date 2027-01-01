@@ -134,6 +134,11 @@ _APP_PAGES_META: dict[str, tuple[str, str]] = {
         "employer, industry, and date. Download CSV/JSON records from our "
         "nationwide WARN tracker.",
     ),
+    "/radar": (
+        "Upcoming Layoffs Calendar — WARN Radar — WARN Index",
+        "A calendar of upcoming US layoffs and plant closures from WARN notices, "
+        "by the day they take effect. Filter by state, industry, and size.",
+    ),
     "/companies": (
         "Companies & Corporate Families — WARN Layoff Database — WARN Index",
         "Track the employers behind US WARN layoffs, de-duplicated and enriched "
@@ -166,7 +171,7 @@ _APP_PAGES_META: dict[str, tuple[str, str]] = {
 # outside these and the parametrised routes get the SPA with a 404 status, so
 # crawlers don't index an unlimited space of soft-404s.
 _OTHER_SPA_ROUTES = frozenset({
-    "/", "/states", "/status", "/radar", "/timelapse", "/terms",
+    "/", "/states", "/status", "/timelapse", "/terms",
 })
 # Account/admin views: real pages, but nothing a search engine should index.
 _PRIVATE_ROUTES = frozenset({"/login", "/signup", "/alerts", "/account"})

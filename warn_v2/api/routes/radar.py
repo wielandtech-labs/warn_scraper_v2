@@ -1,10 +1,14 @@
-"""Routes: /radar + /notices/{id}/occupation-mix — the forward-looking view.
+"""Routes: /radar, /radar/calendar + /notices/{id}/occupation-mix — the forward-looking view.
 
 WARN notices must be filed at least 60 days before the separation date, so
 ``effective_date`` is a forward signal: it says when an affected cohort
 actually hits the labor market. Every other view is retrospective on
 ``notice_date``; the radar lists notices whose effective date is still
-ahead, soonest first.
+ahead, soonest first. ``/radar/calendar`` serves one month of them by day,
+which is what the /radar page shows.
+
+Withdrawn layoffs are left out of both: sources keep a rescinded notice listed
+with "Rescinded" in the employer name (VA) or a count of 0 (MI).
 
 The occupation mix has two sources, flagged per response by ``source``:
 
@@ -26,7 +30,7 @@ from datetime import UTC, date, datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, joinedload, selectinload
 
 from warn_v2.api.deps import PaginationParams, get_db
@@ -41,6 +45,9 @@ router = APIRouter(tags=["radar"])
 # Occupations shown inline per radar row; the full pattern (≤12) stays on the
 # per-notice occupation-mix endpoint to keep list payloads small.
 _PREVIEW_OCCUPATIONS = 3
+# How far ahead the calendar's month list and upcoming totals look. Effective
+# dates beyond this are mostly typos at the source.
+_CALENDAR_MONTHS = 24
 
 
 class OccupationEstimate(BaseModel):
@@ -76,6 +83,42 @@ class RadarNoticeOut(BaseModel):
     oews_vintage: str | None
 
 
+class CalendarNoticeOut(BaseModel):
+    notice_id: str
+    employer: str
+    company_id: int | None
+    has_logo: bool
+    state: str
+    city: str | None
+    county: str | None
+    notice_date: date | None
+    effective_date_estimated: bool
+    layoff_count: int | None
+    closure_category: str | None
+
+
+class CalendarDayOut(BaseModel):
+    date: date
+    workers: int  # sums counted_layoffs, so a re-filed layoff counts once
+    notices: list[CalendarNoticeOut]  # largest first
+
+
+class CalendarMonthOut(BaseModel):
+    month: str  # YYYY-MM
+    notices: int
+    workers: int
+
+
+class RadarCalendarOut(BaseModel):
+    month: str  # YYYY-MM
+    today: date
+    upcoming_notices: int  # from today on
+    upcoming_workers: int
+    # This month, then each later month with a notice.
+    months: list[CalendarMonthOut]
+    days: list[CalendarDayOut]  # days of `month` with a notice, in order
+
+
 class OccupationMixOut(BaseModel):
     notice_id: str
     available: bool
@@ -94,6 +137,21 @@ class OccupationMixOut(BaseModel):
 def _today() -> date:
     """Current UTC date. Module-level so tests can monkeypatch it."""
     return datetime.now(UTC).date()
+
+
+def _month_start(month: date, offset: int = 0) -> date:
+    """First day of the month ``offset`` months after ``month``'s."""
+    index = month.year * 12 + month.month - 1 + offset
+    return date(index // 12, index % 12 + 1, 1)
+
+
+def _still_planned(stmt: Select) -> Select:
+    """Live notices only: not superseded, not withdrawn by the employer."""
+    return stmt.where(
+        Notice.is_superseded.is_(False),
+        Notice.employer.not_ilike("%rescinded%"),
+        Notice.layoff_count.is_distinct_from(0),
+    )
 
 
 def _estimates(
@@ -203,7 +261,7 @@ def radar(
     count_stmt = select(func.count()).select_from(Notice)
 
     def _conditions(s):
-        s = s.where(Notice.is_superseded.is_(False), Notice.effective_date >= today)
+        s = _still_planned(s).where(Notice.effective_date >= today)
         # No industry filter ⇒ no Company join ⇒ notices with no linked
         # company (NAICS unknown) are included, per the graceful-degradation
         # requirement; an industry filter correctly excludes them.
@@ -230,6 +288,110 @@ def radar(
         total=total,
         limit=pagination.limit,
         offset=pagination.offset,
+    )
+
+
+@router.get("/radar/calendar", response_model=RadarCalendarOut)
+def radar_calendar(
+    month: str | None = Query(
+        None,
+        pattern=r"^(19|20)\d{2}-(0[1-9]|1[0-2])$",
+        description="Month to list, YYYY-MM; default the current one",
+    ),
+    state: str | None = Query(None, description="Two-letter state code, e.g. CA"),
+    closure_category: str | None = Query(
+        None, description="Normalized closure type: Closure | Layoff | Non-WARN"
+    ),
+    industry: str | None = Query(
+        None, description="NAICS sector id (e.g. 31-33) of the linked company"
+    ),
+    subsector: str | None = Query(
+        None, description="3-digit NAICS subsector (e.g. 311); narrows within a sector"
+    ),
+    min_layoffs: int = Query(
+        0, ge=0, description="Only notices of at least this many workers (drops unknown counts)"
+    ),
+    db: Session = Depends(get_db),
+) -> RadarCalendarOut:
+    """One month of layoffs by the day they take effect, with every notice.
+
+    The current month includes its days already past. ``months`` and the
+    upcoming totals look 24 months ahead, whichever ``month`` is asked for.
+    """
+    today = _today()
+    first = date.fromisoformat(f"{month}-01") if month else _month_start(today)
+
+    def _between(stmt: Select, start: date, end: date) -> Select:
+        """Filtered notices with start <= effective_date < end."""
+        return apply_notice_filters(
+            _still_planned(stmt).where(
+                Notice.effective_date >= start, Notice.effective_date < end
+            ),
+            state=state,
+            closure_category=closure_category,
+            industry=industry,
+            subsector=subsector,
+            min_layoffs=min_layoffs,
+        )
+
+    this_month = _month_start(today)
+    per_day = db.execute(
+        _between(
+            select(Notice.effective_date, func.count(), func.sum(Notice.counted_layoffs)),
+            this_month,
+            _month_start(today, _CALENDAR_MONTHS),
+        ).group_by(Notice.effective_date)
+    ).all()
+    months = {f"{this_month:%Y-%m}": [0, 0]}
+    upcoming = [0, 0]
+    for day, notices, workers in sorted(per_day, key=lambda r: r[0]):
+        month_total = months.setdefault(f"{day:%Y-%m}", [0, 0])
+        for total in (month_total, upcoming) if day >= today else (month_total,):
+            total[0] += notices
+            total[1] += workers or 0
+
+    rows = db.scalars(
+        _between(
+            select(Notice).options(joinedload(Notice.company), joinedload(Notice.location)),
+            first,
+            _month_start(first, 1),
+        ).order_by(
+            Notice.effective_date,
+            Notice.layoff_count.desc().nullslast(),
+            Notice.employer,
+            Notice.notice_id,
+        )
+    )
+    days: list[CalendarDayOut] = []
+    for n in rows:
+        assert n.effective_date is not None
+        if not days or days[-1].date != n.effective_date:
+            days.append(CalendarDayOut(date=n.effective_date, workers=0, notices=[]))
+        days[-1].workers += n.counted_layoffs or 0
+        days[-1].notices.append(
+            CalendarNoticeOut(
+                notice_id=n.notice_id,
+                employer=n.employer,
+                company_id=n.company_id,
+                has_logo=bool(n.company and n.company.has_logo),
+                state=n.state,
+                city=n.location.city if n.location else None,
+                county=n.location.county if n.location else None,
+                notice_date=n.notice_date,
+                effective_date_estimated=n.effective_date_estimated,
+                layoff_count=n.layoff_count,
+                closure_category=n.closure_category,
+            )
+        )
+    return RadarCalendarOut(
+        month=f"{first:%Y-%m}",
+        today=today,
+        upcoming_notices=upcoming[0],
+        upcoming_workers=upcoming[1],
+        months=[
+            CalendarMonthOut(month=m, notices=c[0], workers=c[1]) for m, c in months.items()
+        ],
+        days=days,
     )
 
 

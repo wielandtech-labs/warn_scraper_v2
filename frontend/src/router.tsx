@@ -148,18 +148,21 @@ const radarRoute = createRoute({
     industry?: string;
     subsector?: string;
     min_layoffs?: number;
-    days?: number;
-    page?: number;
+    month?: string;
+    day?: string;
   } => ({
     state: (search.state as string) || undefined,
     closure_category: (search.closure_category as string) || undefined,
     industry: (search.industry as string) || undefined,
     subsector: (search.subsector as string) || undefined,
-    // numParam (not Number()): junk like ?days=abc must become undefined, not
-    // NaN — NaN survives ?? defaults and reaches the API as literal "NaN".
+    // numParam (not Number()): junk like ?min_layoffs=abc must become undefined,
+    // not NaN — NaN survives ?? defaults and reaches the API as literal "NaN".
     min_layoffs: numParam(search.min_layoffs),
-    days: numParam(search.days),
-    page: numParam(search.page),
+    // A mangled month shows the current one instead of a 422 error.
+    month: /^20\d{2}-(0[1-9]|1[0-2])$/.test(String(search.month))
+      ? String(search.month)
+      : undefined,
+    day: strParam(search.day),
   }),
   component: RadarPage,
 });
