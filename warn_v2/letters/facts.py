@@ -19,8 +19,9 @@ from pydantic import BaseModel, ConfigDict
 
 from warn_v2.states import state_name
 
-# Change with any edit to the prompt, the schema or the checks: stored facts
+# Change with any edit to the prompt, the schema or ``check``: stored facts
 # carry it, and the recorded outputs in tests/fixtures/letters belong to it.
+# ``counts_losses`` and ``publishable`` run later, on stored facts.
 VERSION = "1"
 
 # Longer letters are cut here (1 of the 200 evaluated): they are appendices of
@@ -165,6 +166,7 @@ _SURNAMES = frozenset("baker carpenter cook driver guard head host leader mason 
 _GENERIC_RE = re.compile(r"\W*(?:(?:all|hourly|salar(?:y|ied)|full|part|time|temporary|union|non"
                          r"|team|affected|employees?|workers?|staff|associates?|members?|positions?"
                          r"|personnel)\W*)+", re.I)
+_GROUP_RE = re.compile(r"\b(?:employees|workers|positions|impacted)\b", re.I)
 _MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august",
            "september", "october", "november", "december")
 _ONES = dict(zip(
@@ -371,6 +373,26 @@ def _may_name_someone(title: str) -> bool:
     return False
 
 
+_LOSS_RE = re.compile(
+    r"\btotal\b|affect|impact|terminat|separat|\blay|\blaid\b|furlough|eliminat|\bjobs?\b"
+    r"|\blos[et]|\breduc|dismiss|releas|displac|\bnot be able to work")
+_NOT_ALL_LOST_RE = re.compile(
+    r"\bemploy(?:s|ed)\b|\bthere (?:are|is) (?:currently|presently)"  # how many work there
+    r"|\bin addition\b|\b(?:non-?)?(?:union|represented|bargaining)\b|\bout of\b"  # one group
+    r"|\b\d+ [\w. ]{2,30}\b(?:street|st|avenue|ave|road|rd|drive|dr|blvd|boulevard)\b")  # one site
+
+
+def counts_losses(quote: str, count: int, employer: str) -> bool:
+    """Whether a worker count's quote speaks of jobs lost, by everyone in the notice.
+
+    The state gives no number to compare with, and the model also quotes the size of
+    a workforce whose buyer keeps everyone, one row of a job list, or one site.
+    """
+    q = normalize(quote)
+    return (_LOSS_RE.search(q) is not None and _NOT_ALL_LOST_RE.search(q) is None
+            and count not in _numbers(employer))  # "121 Restaurant"
+
+
 def publishable(titles: Sequence[Sequence[Any]], workers: int | None) -> bool:
     """Whether a list of (title, count) is the whole of this notice's workers, and
     of roles: not one with a worker's name in it, nor just "employees 60".
@@ -380,7 +402,13 @@ def publishable(titles: Sequence[Sequence[Any]], workers: int | None) -> bool:
     """
     if (2 * sum(_ROLE_RE.search(t) is not None for t, _ in titles) < len(titles)
             or all(_GENERIC_RE.fullmatch(t) for t, _ in titles)
-            or any(n == 1 and _may_name_someone(t) for t, n in titles)):
+            or any(n == 1 and _may_name_someone(t) for t, n in titles)
+            or any("(cid:" in t for t, _ in titles)  # a font without letters
+            # "employees involved in the plant operations" is not a job
+            or (len(titles) == 1 and _GROUP_RE.search(titles[0][0]))
+            # "Concierge 26": the list's own counts taken for grades, which are small
+            or (2 * sum(t[-1:].isdigit() for t, _ in titles) > len(titles)
+                and any(re.search(r" \d\d$", t) for t, _ in titles))):
         return False
     counts = [n for _, n in titles]
     return bool(counts and workers and None not in counts

@@ -21,14 +21,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from warn_v2.letters.facts import Answer, check, normalize, publishable
+from warn_v2.letters.facts import Answer, check, counts_losses, normalize, publishable
 
 FIELDS = ("worker_count", "letter_date", "first_separation", "last_separation",
           "reason", "union")
+# The worker count again, only when its quote is about jobs lost: what the backfill
+# stores (there it also compares with the employer's name).
+FILLED = "worker_count that is filled"
 # The job titles again, only from lists that add up to the worker count: what
 # the backfill stores.
 PUBLISHED = "job_titles that add up"
-ALL = (*FIELDS, "job_titles", PUBLISHED)
+ALL = (*FIELDS, FILLED, "job_titles", PUBLISHED)
 # US dollars per million tokens (input, output), 2026-12. Local models cost power only.
 PRICES = {"claude-opus-5-6": (4.0, 20.0), "claude-haiku-5-5": (0.1, 0.5)}
 
@@ -89,6 +92,8 @@ def predicted(line: dict[str, Any]) -> dict[str, Any]:
     facts = check(Answer.model_validate(line["answer"]), Recorded(line["missing"]))
     values: dict[str, Any] = {
         f: v.isoformat() if hasattr(v := getattr(facts, f), "isoformat") else v for f in FIELDS}
+    if facts.worker_count and counts_losses(facts.quotes["worker_count"], facts.worker_count, ""):
+        values[FILLED] = facts.worker_count
     values["job_titles"] = [{"title": t, "count": n} for t, n in facts.job_titles]
     return values
 
@@ -106,8 +111,8 @@ def score(labels: dict[str, dict[str, Any]], lines: dict[str, dict[str, Any]],
         if gold["split"] != split:
             continue
         got = predicted(lines[key]) if key in lines else {}
-        for f in FIELDS:
-            s, want, have = out[f], gold[f], got.get(f)
+        for f in (*FIELDS, FILLED):
+            s, want, have = out[f], gold["worker_count" if f == FILLED else f], got.get(f)
             s.total += 1
             s.stated += want is not None
             s.answered += have is not None

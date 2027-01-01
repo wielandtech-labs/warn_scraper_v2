@@ -12,10 +12,10 @@ from pathlib import Path
 import pytest
 
 from warn_v2.letters import facts
-from warn_v2.letters.evaluate import PUBLISHED, load, score, tables
+from warn_v2.letters.evaluate import FILLED, PUBLISHED, load, score, tables
 
 # Least precision on the held-out letters of what the backfill writes.
-FLOORS = {"worker_count": 0.85, "first_separation": 0.95, PUBLISHED: 0.9}
+FLOORS = {"worker_count": 0.85, FILLED: 0.9, "first_separation": 0.95, PUBLISHED: 0.9}
 ROOT = Path(__file__).resolve().parent.parent
 RECORDED = ROOT / "tests" / "fixtures" / "letters"
 REPORT = ROOT / "docs" / "ml" / "letter-facts.md"

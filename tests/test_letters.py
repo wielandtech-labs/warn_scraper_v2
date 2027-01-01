@@ -18,6 +18,7 @@ from warn_v2.letters.facts import (
     _holds_date,
     _numbers,
     check,
+    counts_losses,
     has_contact,
     publishable,
     user_prompt,
@@ -197,6 +198,38 @@ def test_only_whole_lists_of_roles_are_publishable():
         assert not publishable([(group, 73)], 73), group
     assert not publishable([], 73)
     assert publishable([("Muffin Wrapping", 5), ("Clerk", 13)], 18)
+    assert not publishable([("administra(cid:415)ve", 36), ("sales", 11)], 47)
+    assert not publishable([("employees involved in the plant operations", 90)], 90)
+    assert publishable([("Office Employees", 35), ("Truck Driver", 117)], 152)
+    assert not publishable([("Concierge 26", 10), ("Concierge Lead 6", 5), ("Agent 1", 4)], 19)
+    assert publishable([("Operator 1", 10), ("Operator 2", 5), ("Helper 1", 4)], 19)
+
+
+@pytest.mark.parametrize("quote", [
+    "approximately seventy-three (73) employees will be affected",
+    "Grand Total 73", "73 are expected to be laid off or terminated.",
+    "resulting in a total of 73 jobs lost", "73 of 90 individuals were put into furlough status",
+])
+def test_a_count_of_lost_jobs_is_filled(quote):
+    assert counts_losses(quote, 73, "Acme")
+
+
+@pytest.mark.parametrize("quote", [
+    "Seller currently employs 73 employees.", "The number of employees at the Hotel is 73.",
+    "The total number of employees currently employed by the Company is 73.",
+    "Room Attendant 73", "Number of employees covered: 73", "35 out of 73 affected",
+    "In addition, there are 73 employees who are also affected",
+    "73 non-represented employees will be terminated",
+    "Headquarters, 333 Ludlow Street, Stamford: 73 affected employees",
+])
+def test_a_workforce_or_a_part_of_it_is_not_filled(quote):
+    """What the first dry run would have filled; in some of those letters a buyer
+    keeps everyone."""
+    assert not counts_losses(quote, 73, "Acme")
+
+
+def test_a_number_from_the_employers_name_is_not_filled():
+    assert not counts_losses("121 at Oxford LLC will lay off all employees", 121, "121 Restaurant")
 
 
 @pytest.mark.parametrize("number", ["(555)010-1234", "555\u2013010\u20131234", "555.010.1234"])
@@ -258,7 +291,7 @@ def notice(db, nid: str = "n1", **over: object) -> Notice:
 
 
 GOOD = answer(
-    worker_count={"quote": "(73) employees", "value": 73},
+    worker_count={"quote": "(73) employees will be affected", "value": 73},
     first_separation={"quote": "March 19, 2026", "value": "2026-03-19"},
     job_titles=["60 | Machinist", "13 | Clerk"])
 
@@ -360,6 +393,15 @@ def test_never_replaces_what_is_there(db, pdfs):
     assert (n.layoff_count, n.effective_date) == (72, date(2026, 4, 1))
     assert [o.job_title for o in n.occupations] == ["Welder"]
     assert db.get(NoticeLetterFacts, "n1").applied is None
+
+
+def test_a_workforce_size_fills_neither_count_nor_titles(db, pdfs):
+    n = notice(db)
+    size = GOOD.model_copy(update={"worker_count": {"quote": "(73) employees", "value": 73}})
+    read_letters(db, Reader(type(GOOD).model_validate(size.model_dump())), pdf_dir=pdfs)
+    assert apply_facts(db) == {
+        "notices": 1, "layoff_count": 0, "effective_date": 1, "occupations": 0}
+    assert n.layoff_count is None and n.occupations == []
 
 
 def test_titles_of_another_group_and_far_dates_are_left_out(db, pdfs):

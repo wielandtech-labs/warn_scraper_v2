@@ -23,6 +23,7 @@ Code is in `warn_v2/letters/`. Recordings are in `tests/fixtures/letters/`, and 
 | last_separation | qwen3-14b | 88% (23/26) | 88% (23/26) | 74% | 99% |
 | reason | qwen3-14b | 73% (47/64) | 81% (47/58) | 36% | 81% |
 | union | qwen3-14b | 98% (60/61) | 92% (60/65) | 39% | 97% |
+| worker_count that is filled | qwen3-14b | 95% (53/56) | 59% (53/90) | 44% | 100% |
 | job_titles | qwen3-14b | 63% (769/1226) | 55% (769/1387) | - | - |
 | job_titles | regex-old-text | 100% (18/18) | 1% (18/1387) | - | - |
 | job_titles | regex | 100% (18/18) | 1% (18/1387) | - | - |
@@ -35,6 +36,7 @@ Code is in `warn_v2/letters/`. Recordings are in `tests/fixtures/letters/`, and 
 | qwen3-14b | 3.4 | 1665 / 361 | 0 (own GPU) |
 
 - **precision**: of the values given, how many equal the label. **recall**: of the values the letter states, how many were given and right. **no answer**: share of letters without a value. **rightly silent**: of the letters that do not state it, how many got no value. Job titles are counted per row, and a row is right only when title and count both are.
+- **worker_count that is filled** counts only numbers whose quote speaks of jobs lost by everyone in the notice. Only those are written to notices. The rule was written from the first dry run over the 3,852 stored letters, not from these letters, and was not changed after it was scored here.
 - **job_titles that add up** counts only lists whose numbers add up to the worker count (within 5%). Those are the only ones written to notices.
 - The regex rules look only for the worker count, first separation date and job titles. They are shown on the same text as the model (`regex`), on the text production had before scans with a near-empty text layer were read by OCR (`regex-old-text`), and as production first stored them (`regex-at-download`, worker count only).
 
@@ -59,15 +61,16 @@ The letters name contact people, so the letters themselves are not in this repos
 
 `warn-v2 read-letters` stores what was read, with its quotes, in `notice_letter_facts`. It changes no notice. `warn-v2 apply-letter-facts` then fills:
 
-- the worker count, only if the state published none;
-- the effective date, only if there is none or it is our own estimate;
-- job titles, only if there are none, they add up to the worker count, and no row looks like a person's name. That screen is a word list, so look through a dry run before applying it.
+- the worker count, only if the state published none and the quote speaks of jobs lost: not of how many work there, one group, one job or one site, nor a number in the employer's name;
+- the effective date, only if there is none or it is our own estimate, and not when it is over 180 days before the notice or three years after it;
+- job titles, only if there are none, they add up to the worker count, no row looks like a person's name, and they are not garbled or one general group. That screen is a word list, so look through a dry run before applying it.
 
 A value that is already there is never changed. `notice_letter_facts.applied` lists the fields that came from the letter. Reason and union status are stored but not shown anywhere.
 
 ## Limits
 
 - A quote proves that the words are in the letter, not that they mean what the model says. In the development letters the wrong worker counts were real numbers with another meaning: one job, the union members, or the company-wide total. A quote cut off just before a "not" could also turn a union status around.
+- Hawaii also wants notice of a sale of the business, and many of those letters give the size of a workforce that the buyer keeps. The labels count it, as the guide said to; the fill rule leaves it out. In the first dry run that and single rows of a job list were most of the 196 counts' mistakes, and 84 of them are now left empty, some of them right.
 - OCR runs only when the whole PDF has next to no text. In 13 of the 200 PDFs some pages have text and others are only pictures, and the pictures are not read. They often hold the list of job titles.
 - A few PDFs have an unreadable text layer that is long enough to pass for text, so nothing is found in them.
 - "Reason" is partly a matter of judgement ("changes in our network"), for the labels too.
@@ -79,7 +82,7 @@ A value that is already there is never changed. `notice_letter_facts.applied` li
 python -m warn_v2.letters.evaluate tests/fixtures/letters
 ```
 
-prints the tables from the recordings, without a key, GPU or letter. Change `VERSION` in `facts.py` with any edit to the prompt, the schema or the checks; production then reads every letter again. After an edit to the prompt or schema the models also have to answer for these 200 letters again. Replace the recordings and the tables on this page to match. The letters can be downloaded again from the site by notice id.
+prints the tables from the recordings, without a key, GPU or letter. Change `VERSION` in `facts.py` with any edit to the prompt, the schema or `check`; production then reads every letter again. After an edit to the prompt or schema the models also have to answer for these 200 letters again. Replace the recordings and the tables on this page to match. The letters can be downloaded again from the site by notice id.
 
 ## Development letters
 
@@ -98,6 +101,7 @@ The prompt and checks were adjusted on these, so read them as optimistic.
 | last_separation | qwen3-14b | 93% (25/27) | 81% (25/31) | 73% | 97% |
 | reason | qwen3-14b | 78% (47/60) | 78% (47/60) | 40% | 85% |
 | union | qwen3-14b | 100% (61/61) | 91% (61/67) | 39% | 100% |
+| worker_count that is filled | qwen3-14b | 98% (52/53) | 58% (52/90) | 47% | 100% |
 | job_titles | qwen3-14b | 71% (582/816) | 62% (582/933) | - | - |
 | job_titles | regex-old-text | 85% (53/62) | 6% (53/933) | - | - |
 | job_titles | regex | 85% (53/62) | 6% (53/933) | - | - |

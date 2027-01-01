@@ -20,7 +20,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from warn_v2.db.models import Notice, NoticeLetterFacts, NoticeOccupation
-from warn_v2.letters.facts import VERSION, Facts, Letter, check, publishable
+from warn_v2.letters.facts import VERSION, Facts, Letter, check, counts_losses, publishable
 from warn_v2.letters.models import Model
 from warn_v2.pdf_extract import _extract_text
 from warn_v2.pipeline.events import assign_events
@@ -29,8 +29,8 @@ log = logging.getLogger(__name__)
 
 MAX_FAILURES = 3  # in a row: then it is the model, not the letter
 OCR_PAGES = 8  # job title lists come after the letter
-# A separation this far from the notice is a misread year, or about another event.
-_BEFORE, _AFTER = timedelta(days=365), timedelta(days=3 * 365)
+# A separation this far from the notice is a wrong year, or about another event.
+_BEFORE, _AFTER = timedelta(days=180), timedelta(days=3 * 365)
 
 
 def read_letters(
@@ -120,6 +120,9 @@ def fillable(notice: Notice, facts: dict[str, Any]) -> dict[str, Any]:
     """The notice fields the letter can fill: only empty ones, or our own estimate."""
     fill: dict[str, Any] = {}
     count = facts["worker_count"]
+    if count is not None and not counts_losses(
+            facts["quotes"]["worker_count"], count, notice.employer):
+        count = None
     if notice.layoff_count is None and count is not None:
         fill["layoff_count"] = count
     if facts["first_separation"] and (
