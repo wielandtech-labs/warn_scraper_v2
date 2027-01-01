@@ -50,7 +50,7 @@ class Ollama:
             "stream": False,
             "think": False,
             "format": Answer.model_json_schema(),
-            "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 4096},
+            "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 3000},
             "messages": [
                 {"role": "system", "content": SYSTEM},
                 {"role": "user", "content": user_prompt(text, state)},

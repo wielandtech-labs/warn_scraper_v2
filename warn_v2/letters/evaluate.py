@@ -21,10 +21,14 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from warn_v2.letters.facts import Answer, check, normalize
+from warn_v2.letters.facts import Answer, adds_up, check, normalize
 
 FIELDS = ("worker_count", "letter_date", "first_separation", "last_separation",
           "reason", "union")
+# The job titles again, only from lists that add up to the worker count: what
+# the backfill stores.
+PUBLISHED = "job_titles that add up"
+ALL = (*FIELDS, "job_titles", PUBLISHED)
 # US dollars per million tokens (input, output), 2026-12. Local models cost power only.
 PRICES = {"claude-opus-5-6": (4.0, 20.0), "claude-haiku-5-5": (0.1, 0.5)}
 
@@ -56,7 +60,7 @@ class Score:
     def rightly_silent(self) -> float | None:
         """Of the letters without the value, how often none was given."""
         empty = self.total - self.stated
-        return self.silent / empty if empty else None
+        return self.silent / empty if empty > 0 else None
 
 
 def load(path: Path) -> dict[str, dict[str, Any]]:
@@ -85,7 +89,7 @@ def _rows(titles: list[dict[str, Any]] | None) -> set[tuple[str, int | None]]:
 def score(labels: dict[str, dict[str, Any]], lines: dict[str, dict[str, Any]],
           split: str) -> dict[str, Score]:
     """A letter a method has no line for counts as no answer."""
-    out = {f: Score() for f in (*FIELDS, "job_titles")}
+    out = {f: Score() for f in ALL}
     for key, gold in labels.items():
         if gold["split"] != split:
             continue
@@ -99,11 +103,15 @@ def score(labels: dict[str, dict[str, Any]], lines: dict[str, dict[str, Any]],
             s.silent += want is None and have is None
         if gold["titles_complete"]:  # else there is nothing to compare the rows with
             want_rows, have_rows = _rows(gold["job_titles"]), _rows(got.get("job_titles"))
-            s = out["job_titles"]
-            s.stated += len(want_rows)
-            s.answered += len(have_rows)
-            s.correct += len(want_rows & have_rows)
-    out["job_titles"].total = 0  # rows, so there is no share of letters
+            listed = [(t["title"], t["count"]) for t in got.get("job_titles") or []]
+            for name, rows in (
+                ("job_titles", have_rows),
+                (PUBLISHED, have_rows if adds_up(listed, got.get("worker_count")) else set()),
+            ):
+                s = out[name]
+                s.stated += len(want_rows)
+                s.answered += len(rows)
+                s.correct += len(want_rows & rows)
     return out
 
 
@@ -117,7 +125,7 @@ def tables(folder: Path, split: str) -> str:
     out = ["| field | method | precision | recall | no answer | rightly silent |",
            "|---|---|---|---|---|---|"]
     scores = {m: score(labels, lines, split) for m, lines in methods.items()}
-    for f in (*FIELDS, "job_titles"):
+    for f in ALL:
         for m in methods:
             s = scores[m][f]
             if s.answered or "regex" not in m:  # the rules don't look for every field

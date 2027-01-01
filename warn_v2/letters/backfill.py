@@ -20,7 +20,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from warn_v2.db.models import Notice, NoticeLetterFacts, NoticeOccupation
-from warn_v2.letters.facts import VERSION, Facts, check, letter_lookup
+from warn_v2.letters.facts import VERSION, Facts, adds_up, check, letter_lookup
 from warn_v2.letters.models import Model
 from warn_v2.pdf_extract import _extract_text
 from warn_v2.pipeline.events import assign_events
@@ -62,7 +62,7 @@ def read_letters(
     )
     if state is not None:
         todo = todo.where(Notice.state == state.upper())
-    for notice_id, notice_state, pdf_path in session.execute(todo).tuples().all():
+    for notice_id, notice_state, pdf_path in session.execute(todo).all():
         if time.monotonic() > stop:
             stopped = "time"
             break
@@ -113,11 +113,7 @@ def fillable(notice: Notice, facts: dict[str, Any]) -> dict[str, Any]:
             fill["effective_date"] = day
     titles = facts["job_titles"]
     workers = notice.layoff_count if notice.layoff_count is not None else count
-    if (not notice.occupations and titles and workers
-            and all(n is not None for _, n in titles)
-            # A list that adds up to something else is another site's, the whole
-            # company's, or incomplete. "Approximately 80" may list 79.
-            and abs(sum(n for _, n in titles) - workers) <= max(1, workers * 0.05)):
+    if not notice.occupations and adds_up(titles, workers):
         fill["occupations"] = titles
     return fill
 
