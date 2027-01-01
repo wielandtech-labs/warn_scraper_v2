@@ -98,6 +98,11 @@ export function ApiDocsPage() {
         the API and grab the free bulk snapshot below.
       </p>
 
+      <p>
+        Web pages on other sites can call the data endpoints directly from the
+        browser, without a key. Keep keys on your server.
+      </p>
+
       <h2>Bulk WARN dataset download</h2>
       <p>
         <strong>Full dataset, no key needed:</strong> a weekly snapshot of every
@@ -133,7 +138,9 @@ export function ApiDocsPage() {
       <h2>Common endpoints</h2>
       <ul>
         <li>
-          <code>/api/notices</code> — filter, sort, paginate layoff notices
+          <code>/api/notices</code> — filter, sort, paginate layoff notices. For
+          upcoming layoffs, filter by the date they take effect with{" "}
+          <code>effective_after</code> and <code>effective_before</code>
         </li>
         <li>
           <code>/api/companies</code> — employers, enrichment status, families

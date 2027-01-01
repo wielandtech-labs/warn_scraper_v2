@@ -344,3 +344,38 @@ def test_json_export_keeps_formula_text_unchanged(api_client, db):
 
     data = api_client.get("/api/notices/export?format=json").json()
     assert data[0]["employer"] == "=SUM(A1)"
+
+
+def test_notices_export_uses_the_canonical_company_name(api_client, db):
+    meta = Company(name="Meta Platforms, Inc.")
+    db.add(meta)
+    db.flush()
+    variant = Company(name="Meta Platforms, Inc", canonical_company_id=meta.id)
+    db.add(variant)
+    db.flush()
+    _notice(db, employer="Meta A", company=meta)
+    _notice(db, employer="Meta B", company=variant)
+    _notice(db, employer="Unmatched")
+    db.commit()
+
+    body = api_client.get("/api/notices/export?format=json").json()
+    assert {r["employer"]: r["company_name"] for r in body} == {
+        "Meta A": "Meta Platforms, Inc.", "Meta B": "Meta Platforms, Inc.", "Unmatched": None,
+    }
+
+
+@pytest.mark.parametrize("path", ["/api/notices", "/api/notices/export?format=json"])
+def test_effective_date_filter(api_client, db, path):
+    _notice(db, employer="Early", effective_date=date(2027, 1, 1))
+    _notice(db, employer="Middle", effective_date=date(2027, 1, 15))
+    _notice(db, employer="Late", effective_date=date(2027, 2, 1))
+    _notice(db, employer="Undated")
+    db.commit()
+
+    def employers(**params):
+        body = api_client.get(path, params={"format": "json", **params}).json()
+        return {r["employer"] for r in (body["items"] if isinstance(body, dict) else body)}
+
+    assert employers(effective_after="2027-01-15") == {"Middle", "Late"}
+    assert employers(effective_before="2027-01-15") == {"Early", "Middle"}
+    assert employers(effective_after="2027-01-02", effective_before="2027-01-31") == {"Middle"}

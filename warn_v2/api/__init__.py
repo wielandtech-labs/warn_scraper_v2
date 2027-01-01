@@ -15,6 +15,7 @@ from starlette.responses import RedirectResponse, Response
 
 from warn_v2.api import mcp_server, ratelimit, timeline_warm
 from warn_v2.api.canonical import CanonicalHostMiddleware, clean_query, redirect_hosts
+from warn_v2.api.cors import PublicCORSMiddleware
 from warn_v2.api.routes import (
     admin,
     admin_articles,
@@ -81,6 +82,9 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
     # /api/map-pins (~1 MB → ~150 KB). Level 6, not the default 9 — the pod
     # is CPU-limited and 9 buys ~1% extra ratio for noticeably more CPU.
     app.add_middleware(GZipMiddleware, minimum_size=1024, compresslevel=6)
+
+    # Lets other sites' pages read the public data. See warn_v2.api.cors.
+    app.add_middleware(PublicCORSMiddleware)
 
     # 301 the site's secondary hostnames at the canonical origin. Added after
     # GZip so it wraps it (add_middleware prepends), letting a redirect
