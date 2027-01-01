@@ -180,7 +180,12 @@ def extract_warn_fields(pdf_bytes: bytes, state: str | None = None) -> dict:
         return {}
 
 
-def _extract_text(pdf_bytes: bytes) -> str:
+# A letter is a page of prose. Less text than this is a stamp or a page number on
+# top of a scan (Ohio: 15 characters), not the letter.
+_MIN_TEXT_LAYER_CHARS = 200
+
+
+def _extract_text(pdf_bytes: bytes, *, ocr_pages: int = _OCR_MAX_PAGES) -> str:
     """Extract all text from a PDF, falling back to OCR for scanned-image PDFs."""
     parts: list[str] = []
     with pdfplumber.open(io.BytesIO(pdf_bytes)) as pdf:
@@ -189,10 +194,10 @@ def _extract_text(pdf_bytes: bytes) -> str:
             if t:
                 parts.append(t)
     text = "\n".join(parts)
-    if text.strip():
+    if len(text.strip()) >= _MIN_TEXT_LAYER_CHARS:
         return text
     # No embedded text layer (scanned image, e.g. WV/HI) → OCR fallback.
-    return _ocr_text(pdf_bytes)
+    return max(_ocr_text(pdf_bytes, ocr_pages), text, key=lambda t: len(t.strip()))
 
 
 def _ocr_text(pdf_bytes: bytes, max_pages: int = _OCR_MAX_PAGES) -> str:

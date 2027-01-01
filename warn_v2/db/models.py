@@ -435,6 +435,35 @@ class NoticeOccupation(Base):
     )
 
 
+class NoticeLetterFacts(Base):
+    """What a language model read in a notice's filing letter (warn_v2.letters).
+
+    One row per letter read, also when nothing was found, so it is not read
+    again. ``applied`` is the provenance: the notice's own columns hold the
+    letter's value only for the fields named there; everything else came from
+    the state (or the regex rules). A state that publishes a count later
+    replaces ours through the normal upsert, so for a field named here, the
+    letter is the source as long as the two values agree.
+    """
+
+    __tablename__ = "notice_letter_facts"
+
+    notice_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("notices.notice_id", ondelete="CASCADE"), primary_key=True
+    )
+    model: Mapped[str] = mapped_column(String(64), nullable=False)
+    version: Mapped[str] = mapped_column(String(16), nullable=False)  # letters.facts.VERSION
+    read_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    # JSON of letters.facts.Facts: the checked values, the quote for each, and
+    # what was dropped and why. Internal: not served by the API.
+    facts: Mapped[str] = mapped_column(Text, nullable=False)
+    # Comma-separated notice fields filled from this row; null = none.
+    applied: Mapped[str | None] = mapped_column(Text)
+    applied_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class NoticeSocialPost(Base):
     """One notice announced on one outbound channel (Bluesky, a webhook, ...).
 
