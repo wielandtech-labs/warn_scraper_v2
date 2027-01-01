@@ -30,6 +30,17 @@ def _rate_limiting_off(monkeypatch: pytest.MonkeyPatch):
 
 
 @pytest.fixture(autouse=True)
+def _real_centroids(monkeypatch: pytest.MonkeyPatch):
+    """Start every test with the bundled centroid tables and undo whatever a
+    test seeds. They are module state: a test that left one empty used to break
+    later tests in the same worker, depending on which files it was given."""
+    from warn_v2.geo import city_centroids, zip_centroids
+
+    for module in (city_centroids, zip_centroids):
+        monkeypatch.setattr(module, "_cache", module._load())
+
+
+@pytest.fixture(autouse=True)
 def _fresh_abuse_limiters():
     """The login and mail limiters are module state too, keyed on addresses
     that many tests reuse; empty them for every test. (They ignore ENABLED.)"""
