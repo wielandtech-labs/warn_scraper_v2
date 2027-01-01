@@ -175,6 +175,26 @@ def test_enrichment_fills_layoff_count(db, tmp_path):
 
 
 @respx.mock
+def test_enrichment_keeps_the_count_the_state_published(db, tmp_path):
+    """#603: a letter covering five sites replaced each site's own count with its
+    total (FL 2025-12-22: 7, 4, 34, 10 and 24 all became 33)."""
+    notice = _insert_notice(db, layoff_count=7)
+    db.commit()
+
+    respx.get(_PDF_URL).mock(return_value=httpx.Response(200, content=_FAKE_PDF))
+    with patch("warn_v2.scripts.download_pdfs.session_scope") as mock_scope:
+        mock_scope.return_value.__enter__ = lambda _: db
+        mock_scope.return_value.__exit__ = MagicMock(return_value=False)
+        with patch("warn_v2.scripts.download_pdfs.extract_warn_fields",
+                   return_value={"layoff_count": 33}):
+            download_pdfs("AK", pdf_dir=tmp_path)
+
+    db.refresh(notice)
+    assert notice.pdf_path is not None
+    assert notice.layoff_count == 7
+
+
+@respx.mock
 def test_enrichment_overwrites_60day_effective_date(db, tmp_path):
     """If effective_date is the 60-day WARN estimate, replace it with the real PDF date."""
     notice_dt = date(2024, 1, 15)
