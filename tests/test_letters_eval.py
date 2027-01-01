@@ -43,4 +43,4 @@ def test_no_contact_details_are_published():
         for line in path.read_text().splitlines():
             row = json.loads(line)
             row.pop("id")
-            assert not facts.has_contact(json.dumps(row)), path.name
+            assert not facts.has_contact(json.dumps(row, ensure_ascii=False)), path.name

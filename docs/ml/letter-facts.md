@@ -8,7 +8,7 @@ Code is in `warn_v2/letters/`. Recordings are in `tests/fixtures/letters/`, and 
 
 ## Results: held-out letters
 
-100 letters that neither the prompt nor the checks were adjusted on. The prompt was frozen before they were read, and they were read once. The checks were tightened after that, following a code review, but before any of these answers was scored or looked at.
+100 letters that neither the prompt nor the checks were adjusted on. The prompt was frozen before they were read, and they were read once. The checks were tightened twice after that, following code reviews: once before these answers were scored and once after. The second time changed only the job title rows here (those that add up: from 151 of 156 right to 100 of 104). Both were judged on the development letters only, and the wrong held-out answers were not looked at.
 
 | field | method | precision | recall | no answer | rightly silent |
 |---|---|---|---|---|---|
@@ -23,10 +23,10 @@ Code is in `warn_v2/letters/`. Recordings are in `tests/fixtures/letters/`, and 
 | last_separation | qwen3-14b | 88% (23/26) | 92% (23/25) | 74% | 99% |
 | reason | qwen3-14b | 73% (47/64) | 81% (47/58) | 36% | 81% |
 | union | qwen3-14b | 98% (60/61) | 94% (60/64) | 39% | 97% |
-| job_titles | qwen3-14b | 70% (854/1225) | 63% (854/1350) | - | - |
+| job_titles | qwen3-14b | 63% (769/1225) | 57% (769/1350) | - | - |
 | job_titles | regex-old-text | 100% (18/18) | 1% (18/1350) | - | - |
 | job_titles | regex | 100% (18/18) | 1% (18/1350) | - | - |
-| job_titles that add up | qwen3-14b | 97% (151/156) | 11% (151/1350) | - | - |
+| job_titles that add up | qwen3-14b | 96% (100/104) | 7% (100/1350) | - | - |
 | job_titles that add up | regex-old-text | 100% (18/18) | 1% (18/1350) | - | - |
 | job_titles that add up | regex | 100% (18/18) | 1% (18/1350) | - | - |
 
@@ -38,7 +38,7 @@ Code is in `warn_v2/letters/`. Recordings are in `tests/fixtures/letters/`, and 
 - **job_titles that add up** counts only lists whose numbers add up to the worker count (within 5%). Those are the only ones written to notices.
 - The regex rules look only for the worker count, first separation date and job titles. They are shown on the same text as the model (`regex`), on the text production had before scans with a near-empty text layer were read by OCR (`regex-old-text`), and as production first stored them (`regex-at-download`, worker count only).
 
-The model finds far more than the rules and is right more often when it answers: 90% against 75% for the worker count, 98% against 92% for the first separation date. For about one in five letters that state a worker count it gives none. The rules remain exact on the few job title tables they recognise. The model's raw title rows are right only 70% of the time (in the development letters, mostly because of the count), which is why only lists that add up are used.
+The model finds far more than the rules and is right more often when it answers: 90% against 75% for the worker count, 98% against 92% for the first separation date. For about one in five letters that state a worker count it gives none. The rules remain exact on the few job title tables they recognise. The model's raw title rows are right only 63% of the time (in the development letters, mostly because of the count), which is why only lists that add up are used.
 
 ## The test set
 
@@ -61,7 +61,7 @@ The letters name contact people, so the letters themselves are not in this repos
 
 - the worker count, only if the state published none;
 - the effective date, only if there is none or it is our own estimate;
-- job titles, only if there are none, they add up to the worker count, and no row could be a person's name.
+- job titles, only if there are none, they add up to the worker count, and no row looks like a person's name. That screen is a word list, so look through a dry run before applying it.
 
 A value that is already there is never changed. `notice_letter_facts.applied` lists the fields that came from the letter. Reason and union status are stored but not shown anywhere.
 
@@ -97,12 +97,12 @@ The prompt and checks were adjusted on these, so read them as optimistic.
 | last_separation | qwen3-14b | 93% (25/27) | 81% (25/31) | 73% | 97% |
 | reason | qwen3-14b | 78% (47/60) | 78% (47/60) | 40% | 85% |
 | union | qwen3-14b | 100% (61/61) | 91% (61/67) | 39% | 100% |
-| job_titles | qwen3-14b | 74% (605/816) | 67% (605/907) | - | - |
+| job_titles | qwen3-14b | 71% (582/816) | 64% (582/907) | - | - |
 | job_titles | regex-old-text | 85% (53/62) | 6% (53/907) | - | - |
 | job_titles | regex | 85% (53/62) | 6% (53/907) | - | - |
-| job_titles that add up | qwen3-14b | 94% (180/191) | 20% (180/907) | - | - |
-| job_titles that add up | regex-old-text | 88% (53/60) | 6% (53/907) | - | - |
-| job_titles that add up | regex | 88% (53/60) | 6% (53/907) | - | - |
+| job_titles that add up | qwen3-14b | 93% (133/143) | 15% (133/907) | - | - |
+| job_titles that add up | regex-old-text | 88% (50/57) | 6% (50/907) | - | - |
+| job_titles that add up | regex | 88% (50/57) | 6% (50/907) | - | - |
 
 | method | median s per letter | tokens in / out | $ per 1,000 letters |
 |---|---|---|---|

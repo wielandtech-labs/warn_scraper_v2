@@ -139,23 +139,32 @@ _CONTACT_RE = re.compile(
 _UNION_RE = re.compile(
     r"\bunion|represent|bargain|\blocal\b|\blodge\b|brotherhood|teamster|\bcba\b|labor org", re.I
 )
-_NEGATION_RE = re.compile(r"\b(?:not|none|neither|nor|without|non-?union)\b|n't\b"
-                          r"|\bno\b(?!\.?\s*\d)", re.I)  # "Local No. 12" is not one
+_NEGATION_RE = re.compile(r"\b(?:not|cannot|none|neither|nor|without|non-?union|un-?represented)\b"
+                          r"|n't\b|\bno\b(?!\.?\s*\d)", re.I)  # "Local No. 12" is not one
 # Words of job titles, to tell a list of them from a list of the workers' names.
+# Short ones are whole words, because "Headley" and "Shipley" are names.
 _ROLE_RE = re.compile(
-    r"\b(?:account|admin|advis|advocate|agent|aide|analys|apprentice|architect|artist|assembl|assist|assoc|asst"
-    r"|attendant|audit|baker|barista|bartender|bell|billing|blaster|buyer|captain|care|carpenter|cashier"
-    r"|chef|chief|clean|clerk|clinic|coach|communic|consult|control|cook|coord|counsel|crew|custod|cutter"
-    r"|design|develop|dietary|dir\b|director|dishwash|dispatch|driver|electric|engineer|eng\b|entry|examin|exec|editor"
-    r"|fabricat|facilit|finish|fire|float|foreman|forklift|general|grind|guard|guest|handler|head|help|host|house"
-    r"|human|hr\b|inspect|install|instruct|intern\b|inventory|it\b|janitor|journey|labor|lab\b|laundry"
-    r"|lead|leasing|librar|licens|load|logist|machin|maint|manag|manufactur|market|material|mechanic"
-    r"|merch|mgr|mill|mixer|nurs|office|oper|opr|optic|optom|owner|pack|paint|paralegal|partner"
-    r"|payroll|pharm|phlebot|photo|physician|picker|pilot|planner|plumb|porter|president|press|prod|program|project"
-    r"|purchas|quality|recept|recruit|rep\b|repair|represent|research|resource|rn\b|lpn\b|cna\b|safety"
-    r"|sales|sanit|sched|scien|secre|secur|server|service|setup|ship|special|staff|stock|store|strateg"
-    r"|superint|superv|supv|supply|support|system|teach|team|tech|teller|therap|trainer|truck|utility"
-    r"|vice|vp\b|wait|warehouse|web|weld|work|writer)", re.I)
+    r"\b(?:(?:account|admin|advis|advocate|agent|aide|analys|apprentice|architect|artist|assembl"
+    r"|assist|assoc|asst|attendant|audit|barista|bartend|billing|blaster|buyer|captain|caregiv"
+    r"|cashier|clerk|clinic|coach|communic|consult|control|coord|counsel|custod|cutter|design"
+    r"|develop|dietary|director|dishwash|dispatch|electric|engineer|entry|examin|exec|editor"
+    r"|fabricat|facilit|foreman|forklift|general|handler|human|inspect|install|instruct|inventory"
+    r"|janitor|journey|labor|laundry|leasing|librar|licens|logist|machin|maint|manag|manufactur"
+    r"|market|material|mechanic|merch|millw|mixer|nurs|office|oper|optic|optom|paralegal"
+    r"|payroll|pharm|phlebot|photo|physician|picker|planner|plumb|president|prod|program|project"
+    r"|purchas|quality|recept|recruit|repair|represent|research|resource|safety|sanit|sched"
+    r"|scien|secre|secur|service|special|strateg|superint|superv|supv|support|system"
+    r"|teach|tech|teller|therap|trainer|truck|utility|warehouse|weld|writer)\w*"
+    r"|(?:clean|finish|float|grind|help|load|pack|press|ship|stock|work)(?:s|ers?|ing)?"
+    r"|bell|care|chefs?|chief|cna|cooks?|crew|dir|drivers?|eng|fire|guards?|guest|head|hosts?"
+    r"|hostess|house|housekeep\w*|hr|intern|it|lab|leads?|leaders?|lpn|mgr|mill|opr|owner"
+    r"|partners?|pilots?|porters?|rep|reps|rn|sales|servers?|setup|staff|store|supply|team|vice"
+    r"|vp|waiters?|waitress|web|bakers?|carpenters?|painters?|millers?|masons?)\b", re.I)
+_SURNAMES = frozenset("baker carpenter cook driver guard head host leader mason miller painter "
+                      "pilot porter packer server shipper staff store waiter".split())
+_GENERIC_RE = re.compile(r"\W*(?:(?:all|hourly|salar(?:y|ied)|full|part|time|temporary|union|non"
+                         r"|team|affected|employees?|workers?|staff|associates?|members?|positions?"
+                         r"|personnel)\W*)+", re.I)
 _MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august",
            "september", "october", "november", "december")
 _ONES = dict(zip(
@@ -218,14 +227,20 @@ def _holds_date(quote: str, day: date) -> bool:
     """Whether the passage has this date. Its year may stand elsewhere in the
     letter, but not be another one."""
     q = normalize(quote)
-    numeric = re.findall(r"(?<![\d/.-])(\d{1,2})\s?[/.-]\s?(\d{1,2})"
-                         r"(?:\s?[/.-]\s?(\d{4}|\d{2}))?(?!\d)", q)
-    if any((int(m), int(d)) == (day.month, day.day) and (not y or int(y) % 100 == day.year % 100)
-           for m, d, y in numeric) or day.isoformat() in q:
+    if day.isoformat() in q:
         return True
-    years = {int(y) for y in re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", q)}
-    if years and day.year not in years:
+    full = re.compile(r"(?<!\d)(\d{1,2})\s?([/.-])\s?(\d{1,2})\s?\2\s?(\d{4}|\d{2})(?![\d/])")
+    dates = [(int(m), int(d), int(y) % 100) for m, _, d, y in full.findall(q)]
+    if (day.month, day.day, day.year % 100) in dates:
+        return True
+    years = {int(y) % 100 for y in re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", q)}
+    years |= {y for _, _, y in dates}
+    if years and day.year % 100 not in years:
         return False
+    if (str(day.month), str(day.day)) in [
+            (m.lstrip("0"), d.lstrip("0"))
+            for m, d in re.findall(r"(?<![\d/])(\d{1,2})/(\d{1,2})(?![\d/])", full.sub(" ", q))]:
+        return True
     name = _MONTHS[day.month - 1]
     month = rf"\b{name[:3]}(?:{name[3:]}|t)?\b\.?"
     number = r"\d{1,2}(?!\d)(?:st|nd|rd|th)?"
@@ -322,7 +337,8 @@ def _holds_union(quote: str, yes: bool) -> bool:
     if not (_UNION_RE.search(quote) or "union" in re.sub(r"\s", "", quote).casefold()):
         return False
     # What was left out of a shortened quote could be the "not".
-    return bool(_NEGATION_RE.search(quote)) != yes and not (yes and _GAP_RE.search(quote))
+    negated = _NEGATION_RE.search(normalize(quote)) is not None
+    return negated != yes and not (yes and _GAP_RE.search(quote))
 
 
 def _check_titles(rows: list[str], letter: Source, facts: Facts) -> None:
@@ -344,6 +360,17 @@ def _check_titles(rows: list[str], letter: Source, facts: Facts) -> None:
     facts.job_titles = list(merged.values())
 
 
+def _may_name_someone(title: str) -> bool:
+    """ "Jane Doe", "Jane Doe, Clerk" or "John Miller": words without a role in them."""
+    for part in re.split(r"[,;:()/|]|\s-\s|[\u2013\u2014]", title):
+        words = re.findall(r"[^\W\d_]{2,}", part)
+        roles = [w for w in words if _ROLE_RE.fullmatch(w)]
+        if len(words) > 1 and (not roles or (
+                len(roles) == 1 and words[-1] == roles[0] and roles[0].casefold() in _SURNAMES)):
+            return True
+    return False
+
+
 def publishable(titles: Sequence[Sequence[Any]], workers: int | None) -> bool:
     """Whether a list of (title, count) is the whole of this notice's workers, and
     of roles: not one with a worker's name in it, nor just "employees 60".
@@ -351,10 +378,9 @@ def publishable(titles: Sequence[Sequence[Any]], workers: int | None) -> bool:
     One that adds up to something else is another site's, the whole company's,
     misread or incomplete. "Approximately 80" may list 79.
     """
-    roles = [_ROLE_RE.search(t) is not None for t, _ in titles]
-    if 2 * sum(roles) < len(roles) or any(
-            not role and n == 1 and len(t.split()) > 1  # "Jane Doe"
-            for role, (t, n) in zip(roles, titles, strict=True)):
+    if (2 * sum(_ROLE_RE.search(t) is not None for t, _ in titles) < len(titles)
+            or all(_GENERIC_RE.fullmatch(t) for t, _ in titles)
+            or any(n == 1 and _may_name_someone(t) for t, n in titles)):
         return False
     counts = [n for _, n in titles]
     return bool(counts and workers and None not in counts
@@ -396,7 +422,8 @@ class Letter:
         a, b = self._whole[i - 1], self._whole[i]
         between = self._text[self._at[i - 1] + 1:self._at[i]]
         if a.isdigit() and b.isdigit():
-            return between in ("", ",", ".")
+            return between in ("", ".") or (  # 1,173 but not "January 5,2026"
+                between == "," and re.match(r"\d{3}(?!\d)", self._text[self._at[i]:]) is not None)
         return not between and a.isalpha() and b.isalpha()
 
     def has(self, quote: str) -> bool:
@@ -416,9 +443,16 @@ class Letter:
 
     def has_row(self, title: str, count: int) -> bool:
         found = self._find(title)
-        if len(found) == count:  # a list with a line for each worker
+        if 1 < count == len(found):  # a list with a line for each worker
             return True
-        return any(
-            count in _numbers(self._text[max(0, self._at[a] - _ROW_REACH):self._at[a]])
-            or count in _numbers(self._text[self._at[b - 1] + 1:self._at[b - 1] + _ROW_REACH])
-            for a, b in found)
+        near = [(max(0, self._at[a] - _ROW_REACH), self._at[a]) for a, _ in found]
+        near += [(self._at[b - 1] + 1, self._at[b - 1] + _ROW_REACH) for _, b in found]
+        for a, b in near:
+            # Not with half a number at either end.
+            while 0 < a < b and self._text[a - 1] in "0123456789,":
+                a += 1
+            while a < b < len(self._text) and self._text[b] in "0123456789,":
+                b -= 1
+            if count in _numbers(self._text[a:b]):
+                return True
+        return False

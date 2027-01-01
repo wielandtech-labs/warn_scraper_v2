@@ -130,6 +130,7 @@ def test_a_quote_cannot_cut_a_number_or_a_word():
     letter = Letter("1,173 employees. The concerns of 12 RN staff.")
     assert letter.has("1,173 employees") and letter.has("RN staff")
     assert not letter.has("173 employees") and not letter.has("once")
+    assert Letter("January 5,2026").has("January 5")
 
 
 def test_a_list_with_dot_leaders_is_searched_quickly():
@@ -146,6 +147,10 @@ def test_a_list_with_dot_leaders_is_searched_quickly():
     ("effective 3/6/26", date(2026, 3, 6), True),
     ("effective 3/6/25", date(2026, 3, 6), False),
     ("2026-03-06", date(2026, 3, 6), True),
+    ("3/6/2026-3/19/2026", date(2026, 3, 19), True),
+    ("3/6-10/19/2026", date(2026, 3, 6), True),
+    ("March 6-19, 2026", date(2026, 6, 19), False),
+    ("3/6 to 3/19 of 2025", date(2026, 3, 6), False),
 ])
 def test_a_date_has_its_own_day_month_and_year(quote, day, held):
     assert _holds_date(quote, day) is held
@@ -156,9 +161,12 @@ def test_a_date_has_its_own_day_month_and_year(quote, day, held):
     ("not represented by a union", "yes", None),
     ("The employees are ... represented by a union", "yes", None),
     ("represented by Teamsters Local No. 12", "yes", "yes"),
+    ("They aren\u2019t in a union", "yes", None),
+    ("They aren\u2019t in a union", "no", "no"),
 ])
 def test_union_status_agrees_with_the_quote(quote, value, kept):
-    letter = Letter(LETTER + "Drivers are represented by Teamsters Local No. 12.")
+    letter = Letter(LETTER + "Drivers are represented by Teamsters Local No. 12. "
+                    "They aren\u2019t in a union.")
     assert check(answer(union={"quote": quote, "value": value}), letter).union == kept
 
 
@@ -166,6 +174,8 @@ def test_a_count_that_is_not_with_its_title_is_dropped():
     letter = Letter("We will lay off 73 workers: Machinist, Clerk. " + "x " * 99)
     f = check(answer(job_titles=["60 | Machinist", "13 | Clerk"]), letter)
     assert f.job_titles == [("Machinist", None), ("Clerk", None)]
+    assert not letter.has_row("Clerk", 1)  # named once is not a count
+    assert not Letter("Clerk " + "x" * 74 + " 1,173").has_row("Clerk", 1)
     assert Letter("Clerk, A. Clerk, B.").has_row("Clerk", 2)  # one line per worker
 
 
@@ -174,7 +184,12 @@ def test_only_whole_lists_of_roles_are_publishable():
     assert not publishable([("Machinist", 60), ("Clerk", None)], 73)
     assert not publishable([("Machinist", 60)], 73)
     assert not publishable([("Machinist", 1), ("Jane Doe", 1)], 2)
-    assert not publishable([("Employees", 73)], 73) and not publishable([], 73)
+    for name in ("John Miller", "Jane Doe, Clerk", "Clerk - Jane Doe", "Ann Headley"):
+        assert not publishable([("Machinist", 60), (name, 1)], 61), name
+    assert publishable([("Machinist", 60), ("Line Cook", 2), ("Plant Manager", 1)], 63)
+    for group in ("Employees", "Workers", "Team Members", "part-time hourly employees"):
+        assert not publishable([(group, 73)], 73), group
+    assert not publishable([], 73)
     assert publishable([("Muffin Wrapping", 5), ("Clerk", 13)], 18)
 
 
@@ -271,17 +286,22 @@ def test_one_bad_letter_does_not_stop_the_others(db, pdfs):
         notice(db, f"n{i}")
     stats = read_letters(db, Reader(httpx.ReadTimeout("slow"), GOOD, GOOD), pdf_dir=pdfs)
     assert (stats["read"], stats["failed"], stats["stopped"]) == (2, 1, "no")
+    assert read_letters(db, Reader(), pdf_dir=pdfs)["read"] == 0  # the bad one is done with
     for i in range(3, 7):
         notice(db, f"n{i}")
     stats = read_letters(db, Reader(*[httpx.ReadTimeout("slow")] * 3), pdf_dir=pdfs)
     assert (stats["failed"], stats["stopped"]) == (3, "ReadTimeout")
+    assert db.get(NoticeLetterFacts, "n3") is None  # the model was down
 
 
-def test_a_letter_without_text_is_not_tried_again(db, pdfs):
+def test_a_letter_without_text_keeps_its_place_but_not_the_limit(db, pdfs):
+    """OCR may fail for a while, so it is tried again and older facts stay."""
     notice(db, "n1")
-    with patch.object(backfill, "_extract_text", return_value=" "):
-        assert read_letters(db, Reader(), pdf_dir=pdfs, limit=1)["no_text"] == 1
-        assert read_letters(db, Reader(), pdf_dir=pdfs, limit=1)["no_text"] == 0
+    notice(db, "n2")
+    with patch.object(backfill, "_extract_text", side_effect=[" ", LETTER]):
+        stats = read_letters(db, Reader(GOOD), pdf_dir=pdfs, limit=1)
+    assert (stats["no_text"], stats["read"]) == (1, 1)
+    assert db.get(NoticeLetterFacts, "n1") is None
 
 
 def test_facts_of_an_older_version_are_not_applied(db, pdfs):

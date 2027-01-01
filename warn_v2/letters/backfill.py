@@ -21,7 +21,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from warn_v2.db.models import Notice, NoticeLetterFacts, NoticeOccupation
 from warn_v2.letters.facts import VERSION, Facts, Letter, check, publishable
-from warn_v2.letters.models import Model, Reading
+from warn_v2.letters.models import Model
 from warn_v2.pdf_extract import _extract_text
 from warn_v2.pipeline.events import assign_events
 
@@ -49,7 +49,8 @@ def read_letters(
     """
     stop = time.monotonic() + max_minutes * 60
     stats: Counter[str] = Counter(read=0, no_answer=0, no_text=0, missing=0, failed=0)
-    stopped, failures = "", 0
+    stopped = ""
+    failed: list[str] = []
     todo = (
         select(Notice.notice_id, Notice.state, Notice.pdf_path)
         .outerjoin(NoticeLetterFacts, NoticeLetterFacts.notice_id == Notice.notice_id)
@@ -74,39 +75,38 @@ def read_letters(
         except Exception as exc:  # a broken PDF must not end the run
             log.warning("%s %s: no text: %s", notice_state, notice_id[:8], exc)
             text = ""
+        if not text.strip():  # not stored: OCR may have failed only this time
+            stats["no_text"] += 1
+            continue
         try:
-            # Stored without text too, or every run would try OCR on it again.
-            reading = model.read(text, notice_state) if text.strip() else Reading(None)
+            reading = model.read(text, notice_state)
         except (httpx.HTTPStatusError, httpx.TimeoutException) as exc:
             # Perhaps only this letter, which must not keep the older ones waiting.
             log.warning("%s %s: %s", notice_state, notice_id[:8], exc)
             stats["failed"] += 1
-            failures += 1
-            if failures == MAX_FAILURES:
+            failed.append(notice_id)
+            if len(failed) == MAX_FAILURES:
                 stopped = type(exc).__name__
                 break
             continue
         except httpx.HTTPError as exc:
             stopped = type(exc).__name__
             break
-        failures = 0
-        if not text.strip():
-            stats["no_text"] += 1
-            facts = Facts()
-        elif reading.answer is None:
+        if reading.answer is None:
             log.warning("%s %s: %s", notice_state, notice_id[:8], reading.problem)
             stats["no_answer"] += 1
-            facts = Facts()
-        else:
-            facts = check(reading.answer, Letter(text))
-        row = session.get(NoticeLetterFacts, notice_id) or NoticeLetterFacts(notice_id=notice_id)
-        # `applied` stays: the notice still holds what the earlier reading filled.
-        row.model, row.version = model.name, VERSION
-        row.read_at = datetime.now(UTC)
-        row.facts = json.dumps(asdict(facts), default=str, ensure_ascii=False)
-        session.add(row)
+        facts = check(reading.answer, Letter(text)) if reading.answer else Facts()
+        # The model works, so what failed just before was the letter: done with it.
+        for key, found in [*((f, Facts()) for f in failed), (notice_id, facts)]:
+            row = session.get(NoticeLetterFacts, key) or NoticeLetterFacts(notice_id=key)
+            # `applied` stays: the notice still holds what the earlier reading filled.
+            row.model, row.version = model.name, VERSION
+            row.read_at = datetime.now(UTC)
+            row.facts = json.dumps(asdict(found), default=str, ensure_ascii=False)
+            session.add(row)
+        failed = []
         session.commit()
-        stats["read"] += bool(text.strip())
+        stats["read"] += 1
     return {**stats, "stopped": stopped or "no"}
 
 
