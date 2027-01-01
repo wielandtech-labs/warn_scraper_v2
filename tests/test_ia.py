@@ -4,12 +4,13 @@ from __future__ import annotations
 import io
 from datetime import date
 
-import httpx
 import openpyxl
 import pytest
+from curl_cffi.requests.exceptions import HTTPError
 
 from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
 from warn_v2.scrapers.registry import get_scraper
+from warn_v2.scrapers.states import ia
 from warn_v2.scrapers.states.ia import _SOURCE_URL, _dedup_zip_variance
 
 # ---------------------------------------------------------------------------
@@ -150,10 +151,21 @@ _LANDING = b"""
 """
 
 
+class _Resp:
+    def __init__(self, status: int, content: bytes) -> None:
+        self.status, self.content = status, content
+
+    def raise_for_status(self) -> None:
+        if self.status >= 400:
+            raise HTTPError(f"HTTP Error {self.status}")
+
+
 def _fake_get(pages: dict[str, tuple[int, bytes]]):
-    def get(url: str, **_: object) -> httpx.Response:
-        status, content = pages[url]
-        return httpx.Response(status, content=content, request=httpx.Request("GET", url))
+    def get(url: str, **kwargs: object) -> _Resp:
+        # Cloudflare 403s anything without a browser TLS fingerprint.
+        if kwargs.get("impersonate") != "chrome":
+            return _Resp(403, b"Just a moment...")
+        return _Resp(*pages[url])
 
     return get
 
@@ -163,19 +175,19 @@ def test_ia_fetch_follows_event_log_link_not_data_by_year(monkeypatch: pytest.Mo
         _SOURCE_URL: (200, _LANDING),
         "https://workforce.iowa.gov/media/3276/download?inline": (200, b"event-log-bytes"),
     }
-    monkeypatch.setattr(httpx, "get", _fake_get(pages))
+    monkeypatch.setattr(ia.cffi_requests, "get", _fake_get(pages))
     assert get_scraper("IA").fetch() == b"event-log-bytes"
 
 
 def test_ia_fetch_fails_when_event_log_link_missing(monkeypatch: pytest.MonkeyPatch) -> None:
     pages = {_SOURCE_URL: (200, b'<a href="/media/3250/download?inline">by year</a>')}
-    monkeypatch.setattr(httpx, "get", _fake_get(pages))
+    monkeypatch.setattr(ia.cffi_requests, "get", _fake_get(pages))
     with pytest.raises(ScrapeFailed, match="WARN Event Log"):
         get_scraper("IA").fetch()
 
 
 def test_ia_fetch_wraps_http_errors(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(httpx, "get", _fake_get({_SOURCE_URL: (404, b"")}))
+    monkeypatch.setattr(ia.cffi_requests, "get", _fake_get({_SOURCE_URL: (404, b"")}))
     with pytest.raises(ScrapeFailed, match=r"IA: GET .*warn/notices"):
         get_scraper("IA").fetch()
 
@@ -185,7 +197,7 @@ def test_ia_fetch_finds_link_by_text_without_aria_label(monkeypatch: pytest.Monk
         _SOURCE_URL: (200, b'<a href="/media/9/download"><h3>WARN Event Log</h3></a>'),
         "https://workforce.iowa.gov/media/9/download": (200, b"event-log-bytes"),
     }
-    monkeypatch.setattr(httpx, "get", _fake_get(pages))
+    monkeypatch.setattr(ia.cffi_requests, "get", _fake_get(pages))
     assert get_scraper("IA").fetch() == b"event-log-bytes"
 
 
