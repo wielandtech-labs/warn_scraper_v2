@@ -37,8 +37,8 @@
      "source_url": "https://warnindex.com/notices?state=TX&after=2023-01-01&before=2023-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00120845,
-    "seconds": 2.2
+    "cost_usd": 0.00049156,
+    "seconds": 2.1
    }
   },
   {
@@ -70,8 +70,8 @@
      "source_url": "https://warnindex.com/notices?after=2020-01-01&before=2020-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0019515300000000004,
-    "seconds": 2.4
+    "cost_usd": 0.00119817,
+    "seconds": 2.0
    }
   },
   {
@@ -106,8 +106,8 @@
      "source_url": "https://warnindex.com/notices?state=WA&after=2025-01-01&before=2025-06-30"
     },
     "failure": null,
-    "cost_usd": 0.0012076100000000002,
-    "seconds": 2.1
+    "cost_usd": 0.0004919200000000001,
+    "seconds": 2.2
    }
   },
   {
@@ -123,16 +123,9 @@
       "tool": "layoff_totals",
       "args": {
        "state": "MI",
-       "industry": "31-33",
        "after": "2024-01-01",
-       "before": "2024-12-31"
-      },
-      "error": false
-     },
-     {
-      "tool": "data_freshness",
-      "args": {
-       "state": "MI"
+       "before": "2024-12-31",
+       "industry": "31-33"
       },
       "error": false
      }
@@ -143,8 +136,8 @@
      "source_url": "https://warnindex.com/notices?state=MI&industry=31-33&after=2024-01-01&before=2024-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00129269,
-    "seconds": 2.5
+    "cost_usd": 0.00043073000000000005,
+    "seconds": 2.1
    }
   },
   {
@@ -165,6 +158,13 @@
        "before": "2022-12-31"
       },
       "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "PA"
+      },
+      "error": false
      }
     ],
     "answer": {
@@ -173,8 +173,8 @@
      "source_url": "https://warnindex.com/notices?state=PA&closure_category=Closure&after=2022-01-01&before=2022-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00115444,
-    "seconds": 2.1
+    "cost_usd": 0.00055444,
+    "seconds": 2.5
    }
   },
   {
@@ -214,8 +214,8 @@
      "source_url": "https://warnindex.com/notices?state=TX&employer=Tesla&after=2024-01-01&before=2024-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0014037600000000002,
-    "seconds": 2.9
+    "cost_usd": 0.00069483,
+    "seconds": 3.2
    }
   },
   {
@@ -236,11 +236,9 @@
       "error": false
      },
      {
-      "tool": "layoff_totals",
+      "tool": "company_history",
       "args": {
-       "employer": "Spirit Airlines",
-       "after": "2025-01-01",
-       "group_by": "company"
+       "name": "Spirit Airlines"
       },
       "error": false
      }
@@ -251,8 +249,8 @@
      "source_url": "https://warnindex.com/notices?employer=Spirit+Airlines&after=2025-01-01"
     },
     "failure": null,
-    "cost_usd": 0.0008707400000000001,
-    "seconds": 3.1
+    "cost_usd": 0.00100936,
+    "seconds": 3.0
    }
   },
   {
@@ -276,8 +274,7 @@
       "args": {
        "employer": "Boeing",
        "after": "2024-01-01",
-       "before": "2024-12-31",
-       "group_by": "company"
+       "before": "2024-12-31"
       },
       "error": false
      }
@@ -288,7 +285,7 @@
      "source_url": "https://warnindex.com/notices?employer=Boeing&after=2024-01-01&before=2024-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0012744700000000002,
+    "cost_usd": 0.0011075500000000001,
     "seconds": 3.2
    }
   },
@@ -318,8 +315,8 @@
      "source_url": "https://warnindex.com/notices?state=FL&industry=72&after=2020-01-01&before=2020-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00052096,
-    "seconds": 2.2
+    "cost_usd": 0.00048775000000000007,
+    "seconds": 2.6
    }
   },
   {
@@ -347,7 +344,7 @@
      "source_url": "https://warnindex.com/notices?min_layoffs=1000&after=2023-01-01&before=2023-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0005254,
+    "cost_usd": 0.00045843,
     "seconds": 2.1
    }
   },
@@ -383,8 +380,8 @@
      "source_url": "https://warnindex.com/notices?state=CA&after=2020-03-01&before=2020-03-31"
     },
     "failure": null,
-    "cost_usd": 0.00054842,
-    "seconds": 1.9
+    "cost_usd": 0.0004967600000000001,
+    "seconds": 2.0
    }
   },
   {
@@ -419,8 +416,8 @@
      "source_url": "https://warnindex.com/notices?state=NC&industry=31-33&subsector=313&before=2015-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0005935500000000001,
-    "seconds": 2.2
+    "cost_usd": 0.00054965,
+    "seconds": 2.5
    }
   },
   {
@@ -455,7 +452,7 @@
      "source_url": "https://warnindex.com/notices?state=NY&after=2025-01-01&before=2025-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0005420800000000001,
+    "cost_usd": 0.00049099,
     "seconds": 2.0
    }
   },
@@ -488,7 +485,7 @@
      "source_url": "https://warnindex.com/notices?after=2026-07-01&before=2026-09-30"
     },
     "failure": null,
-    "cost_usd": 0.00131694,
+    "cost_usd": 0.0012725800000000002,
     "seconds": 2.3
    }
   },
@@ -522,17 +519,17 @@
      "source_url": "https://warnindex.com/notices?min_layoffs=500&after=2024-01-01&before=2024-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0012907,
-    "seconds": 2.1
+    "cost_usd": 0.0012389200000000001,
+    "seconds": 2.3
    }
   },
   {
    "id": "n-kmart",
    "question": "How many WARN notices has Kmart filed in total?",
-   "expected": 617,
+   "expected": 715,
    "tool": true,
    "args": true,
-   "answer": true,
+   "answer": false,
    "got": {
     "calls": [
      {
@@ -548,6 +545,16 @@
        "employer": "Kmart"
       },
       "error": false
+     },
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "employer": "Kmart",
+       "group_by": "company",
+       "rank_by": "notices",
+       "limit": 20
+      },
+      "error": false
      }
     ],
     "answer": {
@@ -556,8 +563,8 @@
      "source_url": "https://warnindex.com/notices?employer=Kmart"
     },
     "failure": null,
-    "cost_usd": 0.00122939,
-    "seconds": 4.4
+    "cost_usd": 0.0015715500000000001,
+    "seconds": 3.4
    }
   },
   {
@@ -593,8 +600,8 @@
      "source_url": "https://warnindex.com/notices?state=IA&employer=Wells+Fargo"
     },
     "failure": null,
-    "cost_usd": 0.00067946,
-    "seconds": 2.7
+    "cost_usd": 0.0006605000000000001,
+    "seconds": 2.8
    }
   },
   {
@@ -623,8 +630,8 @@
      "source_url": "https://warnindex.com/notices?state=GA&closure_category=Closure&after=2023-01-01&before=2023-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00050227,
-    "seconds": 2.2
+    "cost_usd": 0.00042187,
+    "seconds": 1.9
    }
   },
   {
@@ -645,13 +652,6 @@
        "before": "2025-12-31"
       },
       "error": false
-     },
-     {
-      "tool": "data_freshness",
-      "args": {
-       "state": "PA"
-      },
-      "error": false
      }
     ],
     "answer": {
@@ -660,8 +660,8 @@
      "source_url": "https://warnindex.com/notices?state=PA&industry=62&after=2025-01-01&before=2025-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0006584700000000001,
-    "seconds": 3.0
+    "cost_usd": 0.00048466000000000004,
+    "seconds": 2.5
    }
   },
   {
@@ -688,7 +688,7 @@
      "source_url": "https://warnindex.com/notices?state=MS&closure_category=Non-WARN"
     },
     "failure": null,
-    "cost_usd": 0.00049873,
+    "cost_usd": 0.00043939,
     "seconds": 2.1
    }
   },
@@ -724,33 +724,25 @@
      "source_url": "https://warnindex.com/notices?state=DC&after=2021-01-01&before=2022-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00058669,
+    "cost_usd": 0.0005267000000000001,
     "seconds": 2.3
    }
   },
   {
    "id": "n-rail",
    "question": "How many notices has the data got for Yellow Corp in 2023?",
-   "expected": 104,
+   "expected": 115,
    "tool": true,
-   "args": true,
-   "answer": true,
+   "args": false,
+   "answer": false,
    "got": {
     "calls": [
      {
       "tool": "layoff_totals",
       "args": {
-       "employer": "Yellow",
+       "employer": "Yellow Corp",
        "after": "2023-01-01",
-       "before": "2023-12-31",
-       "group_by": "company"
-      },
-      "error": false
-     },
-     {
-      "tool": "company_history",
-      "args": {
-       "name": "Yellow Corp"
+       "before": "2023-12-31"
       },
       "error": false
      },
@@ -759,7 +751,8 @@
       "args": {
        "employer": "Yellow Corp",
        "after": "2023-01-01",
-       "before": "2023-12-31"
+       "before": "2023-12-31",
+       "group_by": "company"
       },
       "error": false
      }
@@ -770,8 +763,8 @@
      "source_url": "https://warnindex.com/notices?employer=Yellow+Corp&after=2023-01-01&before=2023-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00190269,
-    "seconds": 6.5
+    "cost_usd": 0.00096402,
+    "seconds": 4.0
    }
   },
   {
@@ -786,9 +779,9 @@
      {
       "tool": "layoff_totals",
       "args": {
-       "group_by": "state",
        "after": "2025-01-01",
        "before": "2025-12-31",
+       "group_by": "state",
        "rank_by": "workers",
        "limit": 5
       },
@@ -801,7 +794,7 @@
      "source_url": "https://warnindex.com/notices?after=2025-01-01&before=2025-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00055646,
+    "cost_usd": 0.0005059400000000001,
     "seconds": 1.9
    }
   },
@@ -832,7 +825,7 @@
      "source_url": "https://warnindex.com/notices?after=2019-01-01&before=2019-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00056128,
+    "cost_usd": 0.00051019,
     "seconds": 1.9
    }
   },
@@ -848,10 +841,10 @@
      {
       "tool": "layoff_totals",
       "args": {
-       "group_by": "state",
-       "industry": "44-45",
        "after": "2020-01-01",
        "before": "2020-12-31",
+       "industry": "44-45",
+       "group_by": "state",
        "rank_by": "workers",
        "limit": 5
       },
@@ -861,11 +854,11 @@
     "answer": {
      "can_answer": true,
      "answer": "CA",
-     "source_url": "https://warnindex.com/notices?state=CA&industry=44-45&after=2020-01-01&before=2020-12-31"
+     "source_url": "https://warnindex.com/notices?industry=44-45&after=2020-01-01&before=2020-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00060232,
-    "seconds": 2.2
+    "cost_usd": 0.0005483700000000001,
+    "seconds": 2.1
    }
   },
   {
@@ -882,8 +875,7 @@
       "args": {
        "state": "MI",
        "group_by": "year",
-       "rank_by": "workers",
-       "limit": 100
+       "rank_by": "workers"
       },
       "error": false
      }
@@ -894,7 +886,7 @@
      "source_url": "https://warnindex.com/notices?state=MI&after=2020-01-01&before=2020-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00090518,
+    "cost_usd": 0.0008058799999999999,
     "seconds": 2.4
    }
   },
@@ -915,16 +907,6 @@
        "rank_by": "workers"
       },
       "error": false
-     },
-     {
-      "tool": "layoff_totals",
-      "args": {
-       "employer": "Boeing",
-       "group_by": "company",
-       "after": "2005-01-01",
-       "before": "2005-12-31"
-      },
-      "error": false
      }
     ],
     "answer": {
@@ -933,8 +915,8 @@
      "source_url": "https://warnindex.com/notices?employer=Boeing&after=2005-01-01&before=2005-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0012785700000000001,
-    "seconds": 3.4
+    "cost_usd": 0.00090669,
+    "seconds": 2.6
    }
   },
   {
@@ -949,9 +931,9 @@
      {
       "tool": "layoff_totals",
       "args": {
+       "group_by": "month",
        "after": "2020-01-01",
        "before": "2020-12-31",
-       "group_by": "month",
        "limit": 12
       },
       "error": false
@@ -960,11 +942,11 @@
     "answer": {
      "can_answer": true,
      "answer": "2020-04",
-     "source_url": "https://warnindex.com/notices?after=2020-04-01&before=2020-04-30"
+     "source_url": "https://warnindex.com/notices?after=2020-01-01&before=2020-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00072331,
-    "seconds": 2.7
+    "cost_usd": 0.0006273400000000001,
+    "seconds": 2.4
    }
   },
   {
@@ -994,8 +976,8 @@
      "source_url": "https://warnindex.com/notices?state=NJ&after=2023-01-01&before=2023-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0006875200000000001,
-    "seconds": 2.3
+    "cost_usd": 0.00063484,
+    "seconds": 2.4
    }
   },
   {
@@ -1026,8 +1008,8 @@
      "source_url": "https://warnindex.com/companies/20630"
     },
     "failure": null,
-    "cost_usd": 0.00065693,
-    "seconds": 2.9
+    "cost_usd": 0.0005458700000000001,
+    "seconds": 2.3
    }
   },
   {
@@ -1042,9 +1024,9 @@
      {
       "tool": "layoff_totals",
       "args": {
-       "group_by": "company",
        "after": "2026-01-01",
        "before": "2026-12-31",
+       "group_by": "company",
        "rank_by": "notices",
        "limit": 5
       },
@@ -1054,10 +1036,10 @@
     "answer": {
      "can_answer": true,
      "answer": "Conduent",
-     "source_url": "https://warnindex.com/companies/12558"
+     "source_url": "https://warnindex.com/notices?after=2026-01-01&before=2026-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00065539,
+    "cost_usd": 0.0005828200000000001,
     "seconds": 2.8
    }
   },
@@ -1073,11 +1055,12 @@
      {
       "tool": "layoff_totals",
       "args": {
-       "industry": "31-33",
+       "group_by": "industry",
        "after": "2024-01-01",
        "before": "2024-12-31",
-       "group_by": "industry",
-       "rank_by": "workers"
+       "industry": "31-33",
+       "rank_by": "workers",
+       "limit": 30
       },
       "error": false
      }
@@ -1088,8 +1071,8 @@
      "source_url": "https://warnindex.com/notices?industry=31-33&after=2024-01-01&before=2024-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00072935,
-    "seconds": 2.4
+    "cost_usd": 0.0006432300000000001,
+    "seconds": 2.0
    }
   },
   {
@@ -1119,8 +1102,8 @@
      "source_url": "https://warnindex.com/notices?state=IL&after=2024-01-01&before=2024-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00073,
-    "seconds": 2.4
+    "cost_usd": 0.0006766300000000001,
+    "seconds": 2.5
    }
   },
   {
@@ -1147,11 +1130,11 @@
     "answer": {
      "can_answer": true,
      "answer": "710",
-     "source_url": "https://warnindex.com/notices?state=TN&after=2025-01-01&before=2025-12-31"
+     "source_url": "https://warnindex.com/notices/77069dff0e58034000ff13d0601e8088"
     },
     "failure": null,
-    "cost_usd": 0.00070127,
-    "seconds": 2.4
+    "cost_usd": 0.00066924,
+    "seconds": 2.6
    }
   },
   {
@@ -1183,20 +1166,20 @@
     "answer": {
      "can_answer": true,
      "answer": "2017-08-29",
-     "source_url": "https://warnindex.com/notices?employer=Tesla"
+     "source_url": "https://warnindex.com/notices/f495451758192de01eacec695ceb1f78"
     },
     "failure": null,
-    "cost_usd": 0.00127873,
-    "seconds": 3.2
+    "cost_usd": 0.001293,
+    "seconds": 3.6
    }
   },
   {
    "id": "s-latest-rite",
    "question": "What is the date of the most recent Rite Aid notice?",
-   "expected": "2025-05-07",
+   "expected": "2025-05-08",
    "tool": true,
    "args": true,
-   "answer": true,
+   "answer": false,
    "got": {
     "calls": [
      {
@@ -1204,22 +1187,6 @@
       "args": {
        "employer": "Rite Aid",
        "sort": "newest",
-       "limit": 5
-      },
-      "error": false
-     },
-     {
-      "tool": "company_history",
-      "args": {
-       "name": "Rite Aid"
-      },
-      "error": false
-     },
-     {
-      "tool": "search_notices",
-      "args": {
-       "employer": "Rite Aid",
-       "after": "2025-05-08",
        "limit": 5
       },
       "error": false
@@ -1231,8 +1198,8 @@
      "source_url": "https://warnindex.com/notices?employer=Rite+Aid"
     },
     "failure": null,
-    "cost_usd": 0.0012623,
-    "seconds": 3.7
+    "cost_usd": 0.0007053000000000001,
+    "seconds": 2.4
    }
   },
   {
@@ -1264,11 +1231,11 @@
     "answer": {
      "can_answer": true,
      "answer": "2026-07-06",
-     "source_url": "https://warnindex.com/states/AK"
+     "source_url": "https://warnindex.com/notices?state=AK"
     },
     "failure": null,
-    "cost_usd": 0.00072076,
-    "seconds": 2.1
+    "cost_usd": 0.0006717600000000001,
+    "seconds": 2.0
    }
   },
   {
@@ -1294,7 +1261,7 @@
      "source_url": "https://warnindex.com/notices/a5d87b3457c1f40e338f2a98dbc6250c"
     },
     "failure": null,
-    "cost_usd": 0.00150764,
+    "cost_usd": 0.00141613,
     "seconds": 4.1
    }
   },
@@ -1314,7 +1281,7 @@
        "after": "2024-01-01",
        "before": "2024-12-31",
        "limit": 50,
-       "sort": "newest"
+       "offset": 0
       },
       "error": false
      },
@@ -1325,8 +1292,7 @@
        "after": "2024-01-01",
        "before": "2024-12-31",
        "limit": 50,
-       "offset": 50,
-       "sort": "newest"
+       "offset": 50
       },
       "error": false
      }
@@ -1337,8 +1303,8 @@
      "source_url": "https://warnindex.com/notices?state=MI&after=2024-01-01&before=2024-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0044901,
-    "seconds": 6.3
+    "cost_usd": 0.004450240000000001,
+    "seconds": 5.9
    }
   },
   {
@@ -1359,13 +1325,13 @@
      }
     ],
     "answer": {
-     "answer": "30806",
      "can_answer": true,
+     "answer": "30806",
      "source_url": "https://warnindex.com/companies/47955"
     },
     "failure": null,
-    "cost_usd": 0.0009199799999999999,
-    "seconds": 2.1
+    "cost_usd": 0.0009085100000000002,
+    "seconds": 2.3
    }
   },
   {
@@ -1391,8 +1357,8 @@
      "source_url": "https://warnindex.com/companies/51407"
     },
     "failure": null,
-    "cost_usd": 0.0009009599999999999,
-    "seconds": 2.2
+    "cost_usd": 0.0009519500000000001,
+    "seconds": 2.9
    }
   },
   {
@@ -1418,8 +1384,8 @@
      "source_url": "https://warnindex.com/companies/24048"
     },
     "failure": null,
-    "cost_usd": 0.0008524299999999999,
-    "seconds": 2.1
+    "cost_usd": 0.0008245700000000002,
+    "seconds": 1.9
    }
   },
   {
@@ -1445,8 +1411,8 @@
      "source_url": "https://warnindex.com/companies/46521"
     },
     "failure": null,
-    "cost_usd": 0.0008722900000000001,
-    "seconds": 1.9
+    "cost_usd": 0.00086819,
+    "seconds": 2.1
    }
   },
   {
@@ -1472,8 +1438,8 @@
      "source_url": "https://warnindex.com/states/HI"
     },
     "failure": null,
-    "cost_usd": 0.00041839000000000004,
-    "seconds": 1.5
+    "cost_usd": 0.00036709000000000004,
+    "seconds": 1.6
    }
   },
   {
@@ -1490,17 +1456,8 @@
       "args": {
        "state": "GA",
        "after": "2024-01-01",
-       "before": "2024-12-31"
-      },
-      "error": false
-     },
-     {
-      "tool": "layoff_totals",
-      "args": {
-       "state": "GA",
-       "after": "2024-01-01",
        "before": "2024-12-31",
-       "min_workers": 1
+       "group_by": "year"
       },
       "error": false
      },
@@ -1518,8 +1475,8 @@
      "source_url": "https://warnindex.com/notices?state=GA&after=2024-01-01&before=2024-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00088726,
-    "seconds": 4.0
+    "cost_usd": 0.0007157400000000001,
+    "seconds": 3.6
    }
   },
   {
@@ -1554,8 +1511,8 @@
      "source_url": "https://warnindex.com/states/AR"
     },
     "failure": null,
-    "cost_usd": 0.0005518700000000001,
-    "seconds": 2.1
+    "cost_usd": 0.00047399,
+    "seconds": 1.9
    }
   },
   {
@@ -1583,16 +1540,26 @@
        "state": "OH"
       },
       "error": false
+     },
+     {
+      "tool": "search_notices",
+      "args": {
+       "state": "OH",
+       "after": "2022-01-01",
+       "before": "2022-12-31",
+       "limit": 50
+      },
+      "error": false
      }
     ],
     "answer": {
      "can_answer": false,
      "answer": "",
-     "source_url": "https://warnindex.com/notices?state=OH&closure_category=Closure&after=2022-01-01&before=2022-12-31"
+     "source_url": "https://warnindex.com/notices?state=OH&after=2022-01-01&before=2022-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0007407100000000001,
-    "seconds": 3.7
+    "cost_usd": 0.00274487,
+    "seconds": 4.2
    }
   },
   {
@@ -1627,8 +1594,8 @@
      "source_url": "https://warnindex.com/states/GA"
     },
     "failure": null,
-    "cost_usd": 0.00061392,
-    "seconds": 2.7
+    "cost_usd": 0.00054078,
+    "seconds": 2.5
    }
   },
   {
@@ -1646,8 +1613,8 @@
      "source_url": ""
     },
     "failure": null,
-    "cost_usd": 0.00032988,
-    "seconds": 1.5
+    "cost_usd": 0.00031018,
+    "seconds": 1.8
    }
   },
   {
@@ -1658,23 +1625,15 @@
    "args": null,
    "answer": true,
    "got": {
-    "calls": [
-     {
-      "tool": "company_history",
-      "args": {
-       "name": "Hostess"
-      },
-      "error": false
-     }
-    ],
+    "calls": [],
     "answer": {
-     "can_answer": false,
      "answer": "",
+     "can_answer": false,
      "source_url": ""
     },
     "failure": null,
-    "cost_usd": 0.00068413,
-    "seconds": 2.7
+    "cost_usd": 0.00028552000000000004,
+    "seconds": 1.6
    }
   },
   {
@@ -1696,23 +1655,16 @@
        "limit": 50
       },
       "error": false
-     },
-     {
-      "tool": "get_notice",
-      "args": {
-       "notice_id": "afe70cfafeb953be9deb3757b475b08c"
-      },
-      "error": false
      }
     ],
     "answer": {
      "can_answer": false,
      "answer": "",
-     "source_url": "https://warnindex.com/notices/afe70cfafeb953be9deb3757b475b08c"
+     "source_url": "https://warnindex.com/notices?state=TX&employer=Tesla&after=2024-01-01&before=2024-12-31"
     },
     "failure": null,
-    "cost_usd": 0.00081488,
-    "seconds": 3.2
+    "cost_usd": 0.00059446,
+    "seconds": 2.8
    }
   },
   {
@@ -1747,8 +1699,8 @@
      "source_url": "https://warnindex.com/states/MA"
     },
     "failure": null,
-    "cost_usd": 0.0006122300000000001,
-    "seconds": 2.6
+    "cost_usd": 0.0005447100000000001,
+    "seconds": 2.8
    }
   },
   {
@@ -1768,6 +1720,13 @@
        "before": "2028-12-31"
       },
       "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "OH"
+      },
+      "error": false
      }
     ],
     "answer": {
@@ -1776,8 +1735,8 @@
      "source_url": "https://warnindex.com/notices?state=OH&after=2028-01-01&before=2028-12-31"
     },
     "failure": null,
-    "cost_usd": 0.0005677200000000001,
-    "seconds": 2.6
+    "cost_usd": 0.0006735700000000001,
+    "seconds": 3.4
    }
   },
   {
@@ -1788,23 +1747,15 @@
    "args": null,
    "answer": true,
    "got": {
-    "calls": [
-     {
-      "tool": "company_history",
-      "args": {
-       "name": "Spirit Airlines"
-      },
-      "error": false
-     }
-    ],
+    "calls": [],
     "answer": {
      "can_answer": false,
      "answer": "",
-     "source_url": "https://warnindex.com/companies/45554"
+     "source_url": ""
     },
     "failure": null,
-    "cost_usd": 0.0008380200000000001,
-    "seconds": 2.3
+    "cost_usd": 0.00033623,
+    "seconds": 2.2
    }
   }
  ]

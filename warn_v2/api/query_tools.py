@@ -95,7 +95,10 @@ Kind = Annotated[
 ]
 MinWorkers = Annotated[
     int | None,
-    Field(ge=1, description="Only notices that report at least this many affected workers."),
+    Field(
+        ge=1, le=1_000_000,
+        description="Only notices that report at least this many affected workers.",
+    ),
 ]
 After = Annotated[
     date | None, Field(description="Earliest notice date, inclusive (YYYY-MM-DD).")
@@ -120,6 +123,9 @@ class Filters(NamedTuple):
     @property
     def by_industry(self) -> bool:
         return bool(self.sector or self.subsector)
+
+
+_EVERYTHING = Filters(*[None] * len(Filters._fields))
 
 
 def _state_code(state: str | None) -> str | None:
@@ -301,6 +307,7 @@ class Freshness(Result):
 _COUNT = func.count(Notice.notice_id)
 _WORKERS = func.coalesce(func.sum(Notice.counted_layoffs), 0)
 
+
 class _Coverage(NamedTuple):
     as_of: date | None
     start: dict[str, date]
@@ -437,8 +444,9 @@ def _caveats(db: Session, f: Filters) -> list[str]:
             )
     if f.employer:
         out.append(
-            f"employer matches every name that contains {f.employer!r}, which can include other "
-            "companies. layoff_totals with group_by=company shows which."
+            f"employer matches every name that contains {f.employer!r}. That can include other "
+            "companies (layoff_totals with group_by=company shows which) and misses other "
+            "spellings, such as one with a hyphen or a space."
         )
     if f.by_industry:
         out.append(
@@ -641,7 +649,7 @@ def company_history(
     ] = None,
 ) -> CompanyHistory:
     others: list[CompanyMatch] = []
-    caveats = [_SCOPE]
+    caveats = _caveats(db, _EVERYTHING)
     if (name is None) == (company_id is None):
         raise QueryError("Give either name or company_id.")
     if name is not None:

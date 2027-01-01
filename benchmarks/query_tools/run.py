@@ -282,11 +282,11 @@ Run {date} with Claude Code {client}, effort {effort}, one attempt per question.
 
 - We wrote the questions knowing the tools. Real ones are vaguer.
 - One attempt each: expect a question or two of difference between runs.
-- A first run found two wrong questions. We had marked Detroit's total as unanswerable, and a
-  model worked it out. We had expected 0 closures in Ohio, where no notice says whether it is
-  one. Both were corrected, and the tools now warn about unlabelled notices and about missing
-  years. The scores above are from after those changes, on the same questions, so they are not
-  a test on unseen ones.
+- Earlier runs showed that five of our own expected answers were wrong. Detroit's total can be
+  worked out. No Ohio notice says whether it is a closure, so 0 was wrong. Kmart, Rite Aid and
+  Yellow also filed under other names ("K-Mart", "Rite-Aid", "Yellow Freight"). We corrected
+  them and made the tools warn about unlabelled notices, missing years and other spellings. The
+  scores above come after those changes, so they are not a test on unseen questions.
 - The snapshot has no company ids, so companies here are distinct names, and leaves out the
   industry codes we can't confirm, as the tools do.
 """

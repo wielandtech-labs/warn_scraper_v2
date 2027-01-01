@@ -20,8 +20,9 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from prometheus_client import Counter, Histogram
+from starlette.datastructures import MutableHeaders
 from starlette.responses import Response
-from starlette.types import Receive, Scope, Send
+from starlette.types import Message, Receive, Scope, Send
 
 from warn_v2.api import query_tools
 from warn_v2.db import session as db_session
@@ -74,6 +75,8 @@ def _with_session(name: str, fn: Callable[..., Any]) -> Callable[..., Any]:
         outcome = "error"
         started = time.perf_counter()
         try:
+            if any(isinstance(v, str) and "\0" in v for v in kwargs.values()):
+                raise query_tools.QueryError("Text can't contain a NUL character.")  # nor Postgres
             with db_session.get_session_factory()() as db:
                 result = fn(db, **kwargs)
             outcome = "ok"
@@ -151,17 +154,23 @@ async def running(app: FastAPI) -> AsyncIterator[None]:
 class _Handoff(Response):
     """Lets the MCP transport answer a request FastAPI has already admitted."""
 
-    def __init__(self, manager: Any) -> None:
+    def __init__(self, manager: Any, headers: MutableHeaders) -> None:
         super().__init__()
         self._manager = manager
+        self._extra = headers  # X-RateLimit-*, set by enforce_limits
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        await self._manager.handle_request(scope, receive, send)
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                message["headers"] = [*message["headers"], *self._extra.raw]
+            await send(message)
+
+        await self._manager.handle_request(scope, receive, send_with_headers)
 
 
 router = APIRouter(include_in_schema=False)
 
 
 @router.api_route("/mcp", methods=["GET", "POST", "DELETE"])
-async def mcp_endpoint(request: Request) -> Response:
-    return _Handoff(request.app.state.mcp)
+async def mcp_endpoint(request: Request, response: Response) -> Response:
+    return _Handoff(request.app.state.mcp, response.headers)

@@ -157,6 +157,8 @@ def test_a_hole_in_the_records_is_not_reported_as_zero(data):
                                     before=date(2018, 12, 31))
     assert out.workers == 0
     assert any("Georgia records are missing for 2018; zero there" in c for c in out.caveats)
+    history = query_tools.company_history(data, name="acme")
+    assert any("missing years: GA 2017-2018" in c for c in history.caveats)
     assert any("GA 2017-2018" in c for c in query_tools.layoff_totals(data).caveats)
     fine = query_tools.layoff_totals(data, state="GA", after=date(2019, 1, 1))
     assert not any("missing for" in c for c in fine.caveats)
@@ -303,7 +305,18 @@ def test_bad_filter_is_explained_to_the_model(client, data):
     assert "Unknown state" in out["content"][0]["text"]
 
 
-def test_internal_company_fields_are_never_returned(client, data):
+@pytest.mark.parametrize(("tool", "args", "said"), [
+    ("search_notices", {"employer": "ab\0c"}, "NUL"), ("get_notice", {"notice_id": "a\0"}, "NUL"),
+    ("layoff_totals", {"min_workers": 3_000_000_000}, "min_workers"),
+])
+def test_values_postgres_cannot_take_are_explained(client, data, tool, args, said):
+    """SQLite accepts these; on Postgres they failed without saying why."""
+    out = _call(client, tool, **args)
+    assert out["isError"] is True
+    assert said in out["content"][0]["text"]
+
+
+def test_internal_company_fields_are_never_returned(client, data, monkeypatch):
     """Every company column that CompanyOut leaves out holds a marker; no tool
     may return one, or even its name, to anyone, an enterprise key included."""
     acme = data.query(Company).filter_by(name="Acme").one()
@@ -326,6 +339,9 @@ def test_internal_company_fields_are_never_returned(client, data):
 
     # The key works: the REST API does give this user a hidden field.
     key = {"X-API-Key": raw}
+    monkeypatch.setattr(ratelimit, "ENABLED", True)
+    limits = _rpc(client, "tools/list", headers=key).headers
+    assert int(limits["X-RateLimit-Daily-Remaining"]) < int(limits["X-RateLimit-Daily-Limit"])
     assert client.get(f"/api/companies/{acme.id}", headers=key).json()["unique_id"]
 
     calls = [

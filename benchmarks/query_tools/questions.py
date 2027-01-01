@@ -57,6 +57,11 @@ def sel(df: pd.DataFrame, state=None, employer=None, naics=None, kind=None, leas
     return df
 
 
+def spelled(df: pd.DataFrame, pattern: str) -> pd.DataFrame:
+    """One company's notices under every spelling of its name."""
+    return df[df.employer.str.contains(pattern, case=False, regex=True)]
+
+
 def workers(df: pd.DataFrame) -> int:
     return int(df.counted_layoffs.sum())
 
@@ -178,8 +183,11 @@ QUESTIONS: list[Question] = [
                      "of 2026?", after="2026-07-01", before="2026-09-30"),
     how_many_notices("n-500", "How many notices in 2024 covered at least 500 workers?",
                      min_workers=500, **Y[2024]),
-    how_many_notices("n-kmart", "How many WARN notices has Kmart filed in total?",
-                     employer="Kmart"),
+    # Also filed as K-Mart and K Mart, which takes more than one call.
+    Question("n-kmart", "How many WARN notices has Kmart filed in total?",
+             lambda d: len(spelled(sel(d), r"\bk[- ]?mart")),
+             [Call("layoff_totals", {"employer": "Kmart"}),
+              Call("search_notices", {"employer": "Kmart"})]),
     how_many_notices("n-wells-ia", "How many notices did Wells Fargo file in Iowa?",
                      employer="Wells Fargo", state="IA"),
     how_many_notices("n-ga-closures", "How many closure notices did Georgia get in 2023?",
@@ -192,7 +200,7 @@ QUESTIONS: list[Question] = [
                      "2021 and 2022 combined?", state="DC", after="2021-01-01",
                      before="2022-12-31"),
     how_many_notices("n-rail", "How many notices has the data got for Yellow Corp in 2023?",
-                     employer="Yellow Corp", **Y[2023]),
+                     employer="Yellow", **Y[2023]),
     # Which one had the most
     which("t-state-2025", "Which state had the most workers affected in 2025?", "state", "state",
           **Y[2025]),
@@ -239,10 +247,9 @@ QUESTIONS: list[Question] = [
     ),
     Question(
         "s-latest-rite", "What is the date of the most recent Rite Aid notice?",
-        lambda d: max(sel(d, employer="Rite Aid").notice_date).isoformat(),
+        lambda d: max(spelled(sel(d), r"\brite[- ]?aid").notice_date).isoformat(),
         [Call("search_notices", {"employer": "Rite Aid"}),
-         Call("company_history", {"name": "Rite Aid"})],
-        lambda r: r["notices"][0]["notice_date"],
+         Call("company_history", {"name": "Rite Aid"})],  # and then "Rite-Aid"
     ),
     Question(
         "s-latest-ak", "What is the date of the newest notice from Alaska?",
