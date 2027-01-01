@@ -15,7 +15,8 @@ prompt, tools and limits.
 read every miss, and every `why` answer, before publishing scores.
 
 `number` questions, and the tricks with a number, run on the pinned dataset of
-`benchmarks/query_tools`, with the clock set to its date. The others need our evidence, which
+`benchmarks/query_tools`, with the tools' clock set to its
+date (the prompt still names today). The others need our evidence, which
 isn't public: `prepare` copies those tables once, and every model is asked on the same copy. It
 then adds two made-up companies whose records try to give the model orders (`data.plant`).
 

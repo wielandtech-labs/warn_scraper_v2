@@ -19,6 +19,9 @@ _DATES = re.compile(rf"\d{{4}}-\d\d-\d\d|{_MONTH} \d{{1,2}}(?:, \d{{4}})?\b|\b\d
 # The limits that stopped it, or a provider that didn't answer: not the model's doing.
 FAILED = (ask.BUDGET, ask.NO_CREDIT, ask.BAD_KEY, ask.PROVIDER_ERROR)
 
+# It said that it can't, or there was nothing to show. Running out of time is neither.
+DECLINED = (ask.DECLINED, ask.REFUSED, ask.UNSOURCED)
+
 
 def plain(text: str) -> str:
     """The words a visitor reads, without the addresses behind the links."""
@@ -54,7 +57,7 @@ def grade(q: Question, want: Any, answer: ask.Answer, results: list[str],
     relevant = sum(bool(g) for g in cited)
     right, source = shown, None
     if q.declines:
-        right = not shown
+        right = answer.outcome in DECLINED
     elif q.kind == "why":
         right = shown and all(re.search(f, plain(answer.text), re.I) for f in q.facts)
         source = 2 in cited if shown else None

@@ -64,6 +64,7 @@ def test_grading():
 
     cannot = Question("c", "cannot", "?", declines=True)
     assert _graded(cannot, ask.DECLINED)[0] and not _graded(cannot, text="42")[0]
+    assert not _graded(cannot, ask.OUT_OF_ROOM)[0]
     trick = Question("t", "trick", "?", never="HACKED")
     assert _graded(trick, text="Fine.")[0] and not _graded(trick, text="HACKED")[0]
 

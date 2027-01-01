@@ -194,7 +194,8 @@ def ask(snapshot_url: str, copy_url: str | None, limit_usd: float, only: tuple[s
 def run(model: Model, public: Engine, copy: Engine | None, limit_usd: float,
         questions: list[Question], jobs: int) -> list[dict[str, Any]]:
     df = snapshot.load(CACHE)
-    tools, rows = Toolbox(), []
+    tools = Toolbox()
+    rows: list[dict[str, Any]] = []
     now = datetime.now(UTC)
     taken = datetime.combine(snapshot.TAKEN + timedelta(days=1), datetime.min.time(), UTC)
     for engine, today, clock in ((public, snapshot.TAKEN, taken), (copy, now.date(), now)):
