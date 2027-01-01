@@ -1,7 +1,7 @@
 """add evidence passages
 
 Revision ID: fa565a0f27bf
-Revises: d9f3a60b7c21
+Revises: 2380360ac2a0
 Create Date: 2027-01-01 00:22:36.022235
 
 """
@@ -14,7 +14,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = 'fa565a0f27bf'
-down_revision: str | None = 'd9f3a60b7c21'
+down_revision: str | None = '2380360ac2a0'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
