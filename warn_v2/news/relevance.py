@@ -182,10 +182,11 @@ _GENERIC = frozenset(
 _NAMESAKES = re.compile(
     r"\b(?:one wells fargo"
     r"|(?:wells fargo|citizens bank|bank of america|us bank|u s bank|tiaa bank|pnc|chase) "
-    r"(?:center|park|field|stadium|arena|tower|plaza|building|championship)"
+    r"(?:center|park|field|stadium|arena|tower|plaza|championship|"
+    r"building(?! (?:an?|new|its|the|\d+)\b))"
     r"|first citizens bank|citizens bank trust"
-    r"|block (?:energy|real estate|communications|around|of|closed|traffic|anchin)"
-    r"|(?:anchin|irwin|the) block"
+    r"|block (?:energy|real estate|communications|around|of|traffic|anchin)"
+    r"|(?:anchin|irwin|on the) block"
     r"|great dane (?:pub|brew\w*|airlines|hilldale)"
     r"|st christopher (?:school|ce|hospital))\b")
 # Property brokers announce their clients' deals as their own news.
