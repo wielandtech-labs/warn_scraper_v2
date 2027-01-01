@@ -179,6 +179,7 @@ uv run warn-v2 enrich --state CA --dry-run
 
 ## More docs
 
+- [Contributing](CONTRIBUTING.md)
 - [Repairing a broken scraper](docs/repairing-scrapers.md)
 - [Analytics: BLS indicators, sentiment reports, outlook](docs/analytics.md)
 - [Operations: production deployment and local-testing notes](docs/operations.md)

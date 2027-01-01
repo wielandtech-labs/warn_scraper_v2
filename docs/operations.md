@@ -21,6 +21,32 @@ changed (the Helm chart's `values.yaml` and the prod HelmRelease in
 The scraper runs in a K3s homelab cluster managed by Flux GitOps (see
 `w_homelab` repo at `wielandtech-labs/w_homelab`).
 
+**Verifying an image:** every image pushed from `main` gets a signed build
+provenance and a signed SBOM (CycloneDX), made by `docker.yml` with GitHub's
+keyless signing. Images built before this was added have neither. Check one
+with a logged-in [`gh`](https://cli.github.com):
+
+```bash
+IMAGE=oci://ghcr.io/wielandtech-labs/warn-v2:latest   # or any newer tag
+WORKFLOW=wielandtech-labs/warn_scraper_v2/.github/workflows/docker.yml
+
+# Built by our workflow, from main
+gh attestation verify "$IMAGE" --repo wielandtech-labs/warn_scraper_v2 \
+  --signer-workflow "$WORKFLOW" --source-ref refs/heads/main
+
+# Same check for the SBOM, saving it to sbom.json
+gh attestation verify "$IMAGE" --repo wielandtech-labs/warn_scraper_v2 \
+  --signer-workflow "$WORKFLOW" --source-ref refs/heads/main \
+  --predicate-type https://cyclonedx.org/bom \
+  --format json --jq '.[0].verificationResult.statement.predicate' > sbom.json
+```
+
+The signature lands a few minutes after the tag. If another merge cancels the
+run in that time, the older tag stays unsigned; the newest one is always signed
+once its run is green. Nothing in the cluster checks signatures before
+deploying. The same workflow run scans the image with Trivy and reports fixable
+critical and high findings in the repo's Security tab.
+
 **Infrastructure stack:**
 - **Image**: `ghcr.io/wielandtech-labs/warn-v2` — built by `.github/workflows/docker.yml`,
   tagged `YYYYMMDD-HHMMSS-{sha}` for Flux Image Automation auto-upgrades
