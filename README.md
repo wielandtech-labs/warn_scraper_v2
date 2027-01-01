@@ -75,6 +75,7 @@ hours):
 You don't need to run the scraper to use the data:
 
 - **Live tracker, alerts and API:** [warnindex.com](https://warnindex.com) ([API docs](https://warnindex.com/api-docs))
+- **Ask an AI assistant:** add `https://warnindex.com/mcp` as an MCP server, no key needed ([how](docs/mcp.md))
 - **Full weekly snapshot:** [Hugging Face](https://huggingface.co/datasets/warn-index/us-warn-layoffs) · [Kaggle](https://www.kaggle.com/datasets/warnindex/us-warn-act-layoff-notices-1989-2026)
 - **How it's built and what the data shows:** [Kaggle writeup](https://www.kaggle.com/writeups/warnindex/warn-index-every-us-layoff-notice-in-one-dataset)
 - **Citable archive (DOI):** [10.5281/zenodo.23902958](https://doi.org/10.5281/zenodo.23902958)
@@ -179,6 +180,7 @@ uv run warn-v2 enrich --state CA --dry-run
 
 ## More docs
 
+- [Contributing](CONTRIBUTING.md)
 - [Repairing a broken scraper](docs/repairing-scrapers.md)
 - [Scraper repair benchmark](benchmarks/scraper_repair/README.md)
 - [Analytics: BLS indicators, sentiment reports, outlook](docs/analytics.md)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -85,6 +86,15 @@ def test_create_subscription_sends_confirmation(api_client, db, sent):
     assert sub.confirmed_at is None  # unconfirmed until the link is clicked
     assert len(sent) == 1
     assert sub.confirm_token in sent[0]["text"]
+
+
+@pytest.mark.parametrize("path", ["/api/subscriptions", "/api/subscriptions/manage-link"])
+def test_overlong_email_never_reaches_the_regex(api_client, db, sent, monkeypatch, path):
+    """Regression (w_homelab#2933): the length is checked before the email regex."""
+    regex = MagicMock()
+    monkeypatch.setattr("warn_v2.api.routes.subscriptions._EMAIL_RE", regex)
+    assert api_client.post(path, json={"email": "a@" + "." * 400 + "@"}).status_code == 422
+    regex.match.assert_not_called()
 
 
 def test_invalid_email_rejected(api_client, db, sent):
@@ -485,7 +495,7 @@ def test_digest_badges_only_closures_and_non_warn(db):
     assert ">0</span><br>" in html
 
 
-# --- high-impact (share of county jobs) --------------------------------------
+# --- high-impact (share of jobs in the county) --------------------------------------
 
 DAY = timedelta(days=1)
 
@@ -524,9 +534,9 @@ def test_high_impact_alert_filters_on_share_and_state(db, sent, doubted):
     assert "Co ne-big" in ne["text"] and "Co ks-big" not in ne["text"]
     for mail in (us, ne):
         assert "Co ne-small" not in mail["text"] and "No County Co" not in mail["text"]
-        assert "(360 affected, 3.6% of county jobs)" in mail["text"]
-        assert "3.6% of county jobs" in mail["html"]
-    assert "Nebraska, 1%+ of county jobs" in ne["subject"]
+        assert "(360 affected, 3.6% of jobs in the county)" in mail["text"]
+        assert "3.6% of jobs in the county" in mail["html"]
+    assert "Nebraska, 1%+ of jobs in the county" in ne["subject"]
     assert "min_county_pct=1" in ne["html"]  # "View all matching notices"
 
 
@@ -541,8 +551,8 @@ def test_unverified_share_is_labelled_or_dropped_when_implausible(db, sent, doub
 
     run_digest(db, EPOCH + 2 * DAY)
     text = {m["to"]: m["text"] for m in sent}
-    assert "5.0% of county jobs, county not confirmed" in text["impact@example.com"]
-    assert "30.0% of county jobs)" in text["impact@example.com"]
+    assert "5.0% of jobs in the county, county not confirmed" in text["impact@example.com"]
+    assert "30.0% of jobs in the county)" in text["impact@example.com"]
     assert "Co wild" not in text["impact@example.com"]
     # An ordinary alert still lists the notice, just without the figure.
     assert "Co wild" in text["all@example.com"]

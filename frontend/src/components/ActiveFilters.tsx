@@ -43,7 +43,7 @@ export function ActiveFilters({
   if (values.min_county_pct)
     chips.push({
       key: "min-county",
-      label: `≥ ${values.min_county_pct}% of county jobs`,
+      label: `≥ ${values.min_county_pct}% of jobs in the county`,
       clear: { min_county_pct: undefined },
     });
   if (values.after && values.after !== ALL_TIME)

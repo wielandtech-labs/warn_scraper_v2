@@ -66,7 +66,8 @@ FILTER_FIELDS = (
 def _normalize_email(value: str) -> str:
     """Lowercase and sanity-check an address; raises for anything unusable."""
     value = value.strip().lower()
-    if not _EMAIL_RE.match(value) or len(value) > 320:
+    # Length first, so the regex only ever sees short input.
+    if len(value) > 320 or not _EMAIL_RE.match(value):
         raise ValueError("invalid email")
     return value
 

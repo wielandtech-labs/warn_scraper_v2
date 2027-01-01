@@ -76,7 +76,7 @@ export function MethodologyPage() {
         rejected.
       </p>
 
-      <h2 id="county-jobs">Share of county jobs</h2>
+      <h2 id="county-jobs">Share of jobs in the county</h2>
       <p>
         For each notice with a worker count and a known county, we show the affected
         workers as a percentage of <strong>all jobs in that county the year before the

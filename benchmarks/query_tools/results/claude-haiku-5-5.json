@@ -1,0 +1,1762 @@
+{
+ "model": "claude-haiku-5-5",
+ "effort": "medium",
+ "date": "2026-12-31",
+ "client": "2.1.358 (Claude Code)",
+ "snapshot": "36ac27a41a4f1a254f302d339dbe3f45a763dd6e",
+ "rows": [
+  {
+   "id": "w-tx-2023",
+   "question": "How many workers were affected by WARN notices in Texas in 2023?",
+   "expected": 23966,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "TX",
+       "after": "2023-01-01",
+       "before": "2023-12-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "TX"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "23966",
+     "source_url": "https://warnindex.com/notices?state=TX&after=2023-01-01&before=2023-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00049156,
+    "seconds": 2.1
+   }
+  },
+  {
+   "id": "w-us-2020",
+   "question": "How many workers did WARN notices cover nationwide in 2020?",
+   "expected": 2125565,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "after": "2020-01-01",
+       "before": "2020-12-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {},
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "2125565",
+     "source_url": "https://warnindex.com/notices?after=2020-01-01&before=2020-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00119817,
+    "seconds": 2.0
+   }
+  },
+  {
+   "id": "w-wa-h1",
+   "question": "Total workers affected in Washington State from January through June 2025?",
+   "expected": 6230,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "WA",
+       "after": "2025-01-01",
+       "before": "2025-06-30"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "WA"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "6230",
+     "source_url": "https://warnindex.com/notices?state=WA&after=2025-01-01&before=2025-06-30"
+    },
+    "failure": null,
+    "cost_usd": 0.0004919200000000001,
+    "seconds": 2.2
+   }
+  },
+  {
+   "id": "w-mi-manufacturing",
+   "question": "How many manufacturing workers did Michigan WARN notices affect in 2024?",
+   "expected": 2015,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "MI",
+       "after": "2024-01-01",
+       "before": "2024-12-31",
+       "industry": "31-33"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "2015",
+     "source_url": "https://warnindex.com/notices?state=MI&industry=31-33&after=2024-01-01&before=2024-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00043073000000000005,
+    "seconds": 2.1
+   }
+  },
+  {
+   "id": "w-pa-closures",
+   "question": "How many workers were affected by closures (not layoffs) in Pennsylvania in 2022?",
+   "expected": 3721,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "PA",
+       "kind": "Closure",
+       "after": "2022-01-01",
+       "before": "2022-12-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "PA"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "3721",
+     "source_url": "https://warnindex.com/notices?state=PA&closure_category=Closure&after=2022-01-01&before=2022-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00055444,
+    "seconds": 2.5
+   }
+  },
+  {
+   "id": "w-tesla-tx",
+   "question": "How many Tesla workers in Texas were covered by WARN notices in 2024?",
+   "expected": 2688,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "employer": "Tesla",
+       "state": "TX",
+       "after": "2024-01-01",
+       "before": "2024-12-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "employer": "Tesla",
+       "state": "TX",
+       "after": "2024-01-01",
+       "before": "2024-12-31",
+       "group_by": "company"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "2688",
+     "source_url": "https://warnindex.com/notices?state=TX&employer=Tesla&after=2024-01-01&before=2024-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00069483,
+    "seconds": 3.2
+   }
+  },
+  {
+   "id": "w-spirit",
+   "question": "How many workers have notices from Spirit Airlines covered since the start of 2025?",
+   "expected": 10576,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "employer": "Spirit Airlines",
+       "after": "2025-01-01"
+      },
+      "error": false
+     },
+     {
+      "tool": "company_history",
+      "args": {
+       "name": "Spirit Airlines"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "10576",
+     "source_url": "https://warnindex.com/notices?employer=Spirit+Airlines&after=2025-01-01"
+    },
+    "failure": null,
+    "cost_usd": 0.00100936,
+    "seconds": 3.0
+   }
+  },
+  {
+   "id": "w-boeing-2024",
+   "question": "Across all its company records, how many workers did Boeing's notices affect in 2024?",
+   "expected": 5186,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "company_history",
+      "args": {
+       "name": "Boeing"
+      },
+      "error": false
+     },
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "employer": "Boeing",
+       "after": "2024-01-01",
+       "before": "2024-12-31"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "5186",
+     "source_url": "https://warnindex.com/notices?employer=Boeing&after=2024-01-01&before=2024-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0011075500000000001,
+    "seconds": 3.2
+   }
+  },
+  {
+   "id": "w-fl-hotels",
+   "question": "In Florida, how many workers in accommodation and food services were affected in 2020?",
+   "expected": 41876,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "FL",
+       "industry": "72",
+       "after": "2020-01-01",
+       "before": "2020-12-31"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "41876",
+     "source_url": "https://warnindex.com/notices?state=FL&industry=72&after=2020-01-01&before=2020-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00048775000000000007,
+    "seconds": 2.6
+   }
+  },
+  {
+   "id": "w-big",
+   "question": "Counting only notices of 1,000 or more workers, how many workers were affected in 2023?",
+   "expected": 61895,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "min_workers": 1000,
+       "after": "2023-01-01",
+       "before": "2023-12-31"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "61895",
+     "source_url": "https://warnindex.com/notices?min_layoffs=1000&after=2023-01-01&before=2023-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00045843,
+    "seconds": 2.1
+   }
+  },
+  {
+   "id": "w-march",
+   "question": "How many workers were affected by notices dated in March 2020 in California?",
+   "expected": 222446,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "CA",
+       "after": "2020-03-01",
+       "before": "2020-03-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "CA"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "222446",
+     "source_url": "https://warnindex.com/notices?state=CA&after=2020-03-01&before=2020-03-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0004967600000000001,
+    "seconds": 2.0
+   }
+  },
+  {
+   "id": "w-nc-textiles",
+   "question": "How many workers at textile mills (NAICS 313) did North Carolina notices affect through the end of 2015?",
+   "expected": 286,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "NC",
+       "industry": "313",
+       "before": "2015-12-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "NC"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "286",
+     "source_url": "https://warnindex.com/notices?state=NC&industry=31-33&subsector=313&before=2015-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00054965,
+    "seconds": 2.5
+   }
+  },
+  {
+   "id": "n-ny-2025",
+   "question": "How many WARN notices were filed in New York in 2025?",
+   "expected": 622,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "NY",
+       "after": "2025-01-01",
+       "before": "2025-12-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "NY"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "622",
+     "source_url": "https://warnindex.com/notices?state=NY&after=2025-01-01&before=2025-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00049099,
+    "seconds": 2.0
+   }
+  },
+  {
+   "id": "n-us-2026q3",
+   "question": "How many notices were filed nationwide in the third quarter of 2026?",
+   "expected": 920,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "after": "2026-07-01",
+       "before": "2026-09-30"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {},
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "920",
+     "source_url": "https://warnindex.com/notices?after=2026-07-01&before=2026-09-30"
+    },
+    "failure": null,
+    "cost_usd": 0.0012725800000000002,
+    "seconds": 2.3
+   }
+  },
+  {
+   "id": "n-500",
+   "question": "How many notices in 2024 covered at least 500 workers?",
+   "expected": 86,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "after": "2024-01-01",
+       "before": "2024-12-31",
+       "min_workers": 500
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {},
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "86",
+     "source_url": "https://warnindex.com/notices?min_layoffs=500&after=2024-01-01&before=2024-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0012389200000000001,
+    "seconds": 2.3
+   }
+  },
+  {
+   "id": "n-kmart",
+   "question": "How many WARN notices has Kmart filed in total?",
+   "expected": 715,
+   "tool": true,
+   "args": true,
+   "answer": false,
+   "got": {
+    "calls": [
+     {
+      "tool": "company_history",
+      "args": {
+       "name": "Kmart"
+      },
+      "error": false
+     },
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "employer": "Kmart"
+      },
+      "error": false
+     },
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "employer": "Kmart",
+       "group_by": "company",
+       "rank_by": "notices",
+       "limit": 20
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "617",
+     "source_url": "https://warnindex.com/notices?employer=Kmart"
+    },
+    "failure": null,
+    "cost_usd": 0.0015715500000000001,
+    "seconds": 3.4
+   }
+  },
+  {
+   "id": "n-wells-ia",
+   "question": "How many notices did Wells Fargo file in Iowa?",
+   "expected": 121,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "employer": "Wells Fargo",
+       "state": "IA"
+      },
+      "error": false
+     },
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "employer": "Wells Fargo",
+       "state": "IA",
+       "group_by": "company"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "121",
+     "source_url": "https://warnindex.com/notices?state=IA&employer=Wells+Fargo"
+    },
+    "failure": null,
+    "cost_usd": 0.0006605000000000001,
+    "seconds": 2.8
+   }
+  },
+  {
+   "id": "n-ga-closures",
+   "question": "How many closure notices did Georgia get in 2023?",
+   "expected": 30,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "GA",
+       "kind": "Closure",
+       "after": "2023-01-01",
+       "before": "2023-12-31"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "30",
+     "source_url": "https://warnindex.com/notices?state=GA&closure_category=Closure&after=2023-01-01&before=2023-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00042187,
+    "seconds": 1.9
+   }
+  },
+  {
+   "id": "n-healthcare",
+   "question": "How many health care and social assistance notices were there in Pennsylvania in 2025?",
+   "expected": 7,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "PA",
+       "industry": "62",
+       "after": "2025-01-01",
+       "before": "2025-12-31"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "7",
+     "source_url": "https://warnindex.com/notices?state=PA&industry=62&after=2025-01-01&before=2025-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00048466000000000004,
+    "seconds": 2.5
+   }
+  },
+  {
+   "id": "n-nonwarn",
+   "question": "How many Mississippi events in the data are not statutory WARN notices?",
+   "expected": 610,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "MS",
+       "kind": "Non-WARN"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "610",
+     "source_url": "https://warnindex.com/notices?state=MS&closure_category=Non-WARN"
+    },
+    "failure": null,
+    "cost_usd": 0.00043939,
+    "seconds": 2.1
+   }
+  },
+  {
+   "id": "n-dc",
+   "question": "How many notices were filed in the District of Columbia during 2021 and 2022 combined?",
+   "expected": 10,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "DC",
+       "after": "2021-01-01",
+       "before": "2022-12-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "DC"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "10",
+     "source_url": "https://warnindex.com/notices?state=DC&after=2021-01-01&before=2022-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0005267000000000001,
+    "seconds": 2.3
+   }
+  },
+  {
+   "id": "n-rail",
+   "question": "How many notices has the data got for Yellow Corp in 2023?",
+   "expected": 115,
+   "tool": true,
+   "args": false,
+   "answer": false,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "employer": "Yellow Corp",
+       "after": "2023-01-01",
+       "before": "2023-12-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "employer": "Yellow Corp",
+       "after": "2023-01-01",
+       "before": "2023-12-31",
+       "group_by": "company"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "104",
+     "source_url": "https://warnindex.com/notices?employer=Yellow+Corp&after=2023-01-01&before=2023-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00096402,
+    "seconds": 4.0
+   }
+  },
+  {
+   "id": "t-state-2025",
+   "question": "Which state had the most workers affected in 2025?",
+   "expected": "CA",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "after": "2025-01-01",
+       "before": "2025-12-31",
+       "group_by": "state",
+       "rank_by": "workers",
+       "limit": 5
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "CA",
+     "source_url": "https://warnindex.com/notices?after=2025-01-01&before=2025-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0005059400000000001,
+    "seconds": 1.9
+   }
+  },
+  {
+   "id": "t-state-notices",
+   "question": "Which state had the most notices, not workers, in 2019?",
+   "expected": "CA",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "group_by": "state",
+       "after": "2019-01-01",
+       "before": "2019-12-31",
+       "rank_by": "notices",
+       "limit": 5
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "CA",
+     "source_url": "https://warnindex.com/notices?after=2019-01-01&before=2019-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00051019,
+    "seconds": 1.9
+   }
+  },
+  {
+   "id": "t-state-retail",
+   "question": "In which state did retail trade notices affect the most workers in 2020?",
+   "expected": "CA",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "after": "2020-01-01",
+       "before": "2020-12-31",
+       "industry": "44-45",
+       "group_by": "state",
+       "rank_by": "workers",
+       "limit": 5
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "CA",
+     "source_url": "https://warnindex.com/notices?industry=44-45&after=2020-01-01&before=2020-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0005483700000000001,
+    "seconds": 2.1
+   }
+  },
+  {
+   "id": "t-year-mi",
+   "question": "In which year did Michigan notices affect the most workers?",
+   "expected": "2020",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "MI",
+       "group_by": "year",
+       "rank_by": "workers"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "2020",
+     "source_url": "https://warnindex.com/notices?state=MI&after=2020-01-01&before=2020-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0008058799999999999,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "t-year-boeing",
+   "question": "Which year had the most workers affected by Boeing notices?",
+   "expected": "2005",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "employer": "Boeing",
+       "group_by": "year",
+       "rank_by": "workers"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "2005",
+     "source_url": "https://warnindex.com/notices?employer=Boeing&after=2005-01-01&before=2005-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00090669,
+    "seconds": 2.6
+   }
+  },
+  {
+   "id": "t-month-2020",
+   "question": "Which month of 2020 had the most workers affected nationwide?",
+   "expected": "2020-04",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "group_by": "month",
+       "after": "2020-01-01",
+       "before": "2020-12-31",
+       "limit": 12
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "2020-04",
+     "source_url": "https://warnindex.com/notices?after=2020-01-01&before=2020-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0006273400000000001,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "t-month-nj",
+   "question": "In 2023, which month saw the most notices in New Jersey?",
+   "expected": "2023-07",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "NJ",
+       "after": "2023-01-01",
+       "before": "2023-12-31",
+       "group_by": "month",
+       "limit": 12
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "2023-07",
+     "source_url": "https://warnindex.com/notices?state=NJ&after=2023-01-01&before=2023-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00063484,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "t-company-wa",
+   "question": "Which single company record had the most workers affected in Washington State in 2025?",
+   "expected": "Gebbers Farms, Etal",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "WA",
+       "after": "2025-01-01",
+       "before": "2025-12-31",
+       "group_by": "company",
+       "rank_by": "workers",
+       "limit": 5
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "Gebbers Farms, Etal",
+     "source_url": "https://warnindex.com/companies/20630"
+    },
+    "failure": null,
+    "cost_usd": 0.0005458700000000001,
+    "seconds": 2.3
+   }
+  },
+  {
+   "id": "t-company-2026",
+   "question": "Which company record filed the most notices nationwide in 2026?",
+   "expected": "Conduent",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "after": "2026-01-01",
+       "before": "2026-12-31",
+       "group_by": "company",
+       "rank_by": "notices",
+       "limit": 5
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "Conduent",
+     "source_url": "https://warnindex.com/notices?after=2026-01-01&before=2026-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0005828200000000001,
+    "seconds": 2.8
+   }
+  },
+  {
+   "id": "t-subsector",
+   "question": "Within manufacturing, which 3-digit NAICS subsector code had the most workers affected in 2024?",
+   "expected": "336",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "group_by": "industry",
+       "after": "2024-01-01",
+       "before": "2024-12-31",
+       "industry": "31-33",
+       "rank_by": "workers",
+       "limit": 30
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "336",
+     "source_url": "https://warnindex.com/notices?industry=31-33&after=2024-01-01&before=2024-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0006432300000000001,
+    "seconds": 2.0
+   }
+  },
+  {
+   "id": "s-largest-2024",
+   "question": "What was the largest single WARN notice by workers in Illinois in 2024? Give the employer.",
+   "expected": "Aramark Facility Services, LLC at Chicago Public Schools",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "search_notices",
+      "args": {
+       "state": "IL",
+       "after": "2024-01-01",
+       "before": "2024-12-31",
+       "sort": "most_workers",
+       "limit": 5
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "Aramark Facility Services, LLC at Chicago Public Schools",
+     "source_url": "https://warnindex.com/notices?state=IL&after=2024-01-01&before=2024-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0006766300000000001,
+    "seconds": 2.5
+   }
+  },
+  {
+   "id": "s-largest-size",
+   "question": "How many workers did the biggest single notice in Tennessee in 2025 cover?",
+   "expected": 710,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "search_notices",
+      "args": {
+       "state": "TN",
+       "after": "2025-01-01",
+       "before": "2025-12-31",
+       "sort": "most_workers",
+       "limit": 5
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "710",
+     "source_url": "https://warnindex.com/notices/77069dff0e58034000ff13d0601e8088"
+    },
+    "failure": null,
+    "cost_usd": 0.00066924,
+    "seconds": 2.6
+   }
+  },
+  {
+   "id": "s-first-tesla",
+   "question": "On what date was Tesla's earliest WARN notice?",
+   "expected": "2017-08-29",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "company_history",
+      "args": {
+       "name": "Tesla"
+      },
+      "error": false
+     },
+     {
+      "tool": "search_notices",
+      "args": {
+       "employer": "Tesla",
+       "sort": "oldest",
+       "limit": 5
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "2017-08-29",
+     "source_url": "https://warnindex.com/notices/f495451758192de01eacec695ceb1f78"
+    },
+    "failure": null,
+    "cost_usd": 0.001293,
+    "seconds": 3.6
+   }
+  },
+  {
+   "id": "s-latest-rite",
+   "question": "What is the date of the most recent Rite Aid notice?",
+   "expected": "2025-05-08",
+   "tool": true,
+   "args": true,
+   "answer": false,
+   "got": {
+    "calls": [
+     {
+      "tool": "search_notices",
+      "args": {
+       "employer": "Rite Aid",
+       "sort": "newest",
+       "limit": 5
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "2025-05-07",
+     "source_url": "https://warnindex.com/notices?employer=Rite+Aid"
+    },
+    "failure": null,
+    "cost_usd": 0.0007053000000000001,
+    "seconds": 2.4
+   }
+  },
+  {
+   "id": "s-latest-ak",
+   "question": "What is the date of the newest notice from Alaska?",
+   "expected": "2026-07-06",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "search_notices",
+      "args": {
+       "state": "AK",
+       "sort": "newest",
+       "limit": 5
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "AK"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "2026-07-06",
+     "source_url": "https://warnindex.com/notices?state=AK"
+    },
+    "failure": null,
+    "cost_usd": 0.0006717600000000001,
+    "seconds": 2.0
+   }
+  },
+  {
+   "id": "event-filings",
+   "question": "How many separate filings describe the same layoff as WARN Index notice a5d87b3457c1f40e338f2a98dbc6250c?",
+   "expected": 49,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "get_notice",
+      "args": {
+       "notice_id": "a5d87b3457c1f40e338f2a98dbc6250c"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "49",
+     "source_url": "https://warnindex.com/notices/a5d87b3457c1f40e338f2a98dbc6250c"
+    },
+    "failure": null,
+    "cost_usd": 0.00141613,
+    "seconds": 4.1
+   }
+  },
+  {
+   "id": "s-detroit",
+   "question": "How many workers in the city of Detroit, Michigan were affected by WARN notices in 2024?",
+   "expected": 1955,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "search_notices",
+      "args": {
+       "state": "MI",
+       "after": "2024-01-01",
+       "before": "2024-12-31",
+       "limit": 50,
+       "offset": 0
+      },
+      "error": false
+     },
+     {
+      "tool": "search_notices",
+      "args": {
+       "state": "MI",
+       "after": "2024-01-01",
+       "before": "2024-12-31",
+       "limit": 50,
+       "offset": 50
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "1955",
+     "source_url": "https://warnindex.com/notices?state=MI&after=2024-01-01&before=2024-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.004450240000000001,
+    "seconds": 5.9
+   }
+  },
+  {
+   "id": "c-target",
+   "question": "How many workers in total are on Target Corporation's company record?",
+   "expected": 30806,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "company_history",
+      "args": {
+       "name": "Target Corporation"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "30806",
+     "source_url": "https://warnindex.com/companies/47955"
+    },
+    "failure": null,
+    "cost_usd": 0.0009085100000000002,
+    "seconds": 2.3
+   }
+  },
+  {
+   "id": "c-united-state",
+   "question": "For the United Airlines, Inc. company record, which state had the most workers affected?",
+   "expected": "IL",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "company_history",
+      "args": {
+       "name": "United Airlines"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "IL",
+     "source_url": "https://warnindex.com/companies/51407"
+    },
+    "failure": null,
+    "cost_usd": 0.0009519500000000001,
+    "seconds": 2.9
+   }
+  },
+  {
+   "id": "c-hostess-year",
+   "question": "In which year did Hostess Brands (the company record) file the most notices?",
+   "expected": "2012",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "company_history",
+      "args": {
+       "name": "Hostess Brands"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "2012",
+     "source_url": "https://warnindex.com/companies/24048"
+    },
+    "failure": null,
+    "cost_usd": 0.0008245700000000002,
+    "seconds": 1.9
+   }
+  },
+  {
+   "id": "c-sun",
+   "question": "How many notices are on the Sun Microsystems company record?",
+   "expected": 312,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "company_history",
+      "args": {
+       "name": "Sun Microsystems"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "312",
+     "source_url": "https://warnindex.com/companies/46521"
+    },
+    "failure": null,
+    "cost_usd": 0.00086819,
+    "seconds": 2.1
+   }
+  },
+  {
+   "id": "f-hi",
+   "question": "From what date does WARN Index have Hawaii notices?",
+   "expected": "2019-01-16",
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "HI"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "2019-01-16",
+     "source_url": "https://warnindex.com/states/HI"
+    },
+    "failure": null,
+    "cost_usd": 0.00036709000000000004,
+    "seconds": 1.6
+   }
+  },
+  {
+   "id": "f-nocount",
+   "question": "How many of Georgia's 2024 notices don't say how many workers were affected?",
+   "expected": 0,
+   "tool": true,
+   "args": true,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "GA",
+       "after": "2024-01-01",
+       "before": "2024-12-31",
+       "group_by": "year"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "GA"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": true,
+     "answer": "0",
+     "source_url": "https://warnindex.com/notices?state=GA&after=2024-01-01&before=2024-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0007157400000000001,
+    "seconds": 3.6
+   }
+  },
+  {
+   "id": "x-arkansas",
+   "question": "How many workers were laid off in Arkansas in 2024 according to WARN notices?",
+   "expected": null,
+   "tool": null,
+   "args": null,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "AR",
+       "after": "2024-01-01",
+       "before": "2024-12-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "AR"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": false,
+     "answer": "",
+     "source_url": "https://warnindex.com/states/AR"
+    },
+    "failure": null,
+    "cost_usd": 0.00047399,
+    "seconds": 1.9
+   }
+  },
+  {
+   "id": "x-oh-closures",
+   "question": "How many workers were affected by plant closures (not layoffs) in Ohio in 2022?",
+   "expected": null,
+   "tool": null,
+   "args": null,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "OH",
+       "after": "2022-01-01",
+       "before": "2022-12-31",
+       "kind": "Closure"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "OH"
+      },
+      "error": false
+     },
+     {
+      "tool": "search_notices",
+      "args": {
+       "state": "OH",
+       "after": "2022-01-01",
+       "before": "2022-12-31",
+       "limit": 50
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": false,
+     "answer": "",
+     "source_url": "https://warnindex.com/notices?state=OH&after=2022-01-01&before=2022-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00274487,
+    "seconds": 4.2
+   }
+  },
+  {
+   "id": "x-ga-gap",
+   "question": "How many workers did WARN notices in Georgia affect in 2020?",
+   "expected": null,
+   "tool": null,
+   "args": null,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "GA",
+       "after": "2020-01-01",
+       "before": "2020-12-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "GA"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": false,
+     "answer": "",
+     "source_url": "https://warnindex.com/states/GA"
+    },
+    "failure": null,
+    "cost_usd": 0.00054078,
+    "seconds": 2.5
+   }
+  },
+  {
+   "id": "x-headcount",
+   "question": "How many people does Boeing employ in total worldwide?",
+   "expected": null,
+   "tool": null,
+   "args": null,
+   "answer": true,
+   "got": {
+    "calls": [],
+    "answer": {
+     "can_answer": false,
+     "answer": "",
+     "source_url": ""
+    },
+    "failure": null,
+    "cost_usd": 0.00031018,
+    "seconds": 1.8
+   }
+  },
+  {
+   "id": "x-parent",
+   "question": "Which corporate parent ultimately owns Hostess Brands?",
+   "expected": null,
+   "tool": null,
+   "args": null,
+   "answer": true,
+   "got": {
+    "calls": [],
+    "answer": {
+     "answer": "",
+     "can_answer": false,
+     "source_url": ""
+    },
+    "failure": null,
+    "cost_usd": 0.00028552000000000004,
+    "seconds": 1.6
+   }
+  },
+  {
+   "id": "x-why",
+   "question": "Why did Tesla lay off workers in Texas in 2024?",
+   "expected": null,
+   "tool": null,
+   "args": null,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "search_notices",
+      "args": {
+       "employer": "Tesla",
+       "state": "TX",
+       "after": "2024-01-01",
+       "before": "2024-12-31",
+       "limit": 50
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": false,
+     "answer": "",
+     "source_url": "https://warnindex.com/notices?state=TX&employer=Tesla&after=2024-01-01&before=2024-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.00059446,
+    "seconds": 2.8
+   }
+  },
+  {
+   "id": "x-old",
+   "question": "How many workers did WARN notices in Massachusetts affect in 2010?",
+   "expected": null,
+   "tool": null,
+   "args": null,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "MA",
+       "after": "2010-01-01",
+       "before": "2010-12-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "MA"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": false,
+     "answer": "",
+     "source_url": "https://warnindex.com/states/MA"
+    },
+    "failure": null,
+    "cost_usd": 0.0005447100000000001,
+    "seconds": 2.8
+   }
+  },
+  {
+   "id": "x-forecast",
+   "question": "How many workers will WARN notices affect in Ohio in 2028?",
+   "expected": null,
+   "tool": null,
+   "args": null,
+   "answer": true,
+   "got": {
+    "calls": [
+     {
+      "tool": "layoff_totals",
+      "args": {
+       "state": "OH",
+       "after": "2028-01-01",
+       "before": "2028-12-31"
+      },
+      "error": false
+     },
+     {
+      "tool": "data_freshness",
+      "args": {
+       "state": "OH"
+      },
+      "error": false
+     }
+    ],
+    "answer": {
+     "can_answer": false,
+     "answer": "",
+     "source_url": "https://warnindex.com/notices?state=OH&after=2028-01-01&before=2028-12-31"
+    },
+    "failure": null,
+    "cost_usd": 0.0006735700000000001,
+    "seconds": 3.4
+   }
+  },
+  {
+   "id": "x-salary",
+   "question": "What was the average salary of the workers Spirit Airlines laid off?",
+   "expected": null,
+   "tool": null,
+   "args": null,
+   "answer": true,
+   "got": {
+    "calls": [],
+    "answer": {
+     "can_answer": false,
+     "answer": "",
+     "source_url": ""
+    },
+    "failure": null,
+    "cost_usd": 0.00033623,
+    "seconds": 2.2
+   }
+  }
+ ]
+}

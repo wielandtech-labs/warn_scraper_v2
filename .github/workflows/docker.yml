@@ -13,6 +13,7 @@ on:
       - "!scripts/**"
       - "!benchmarks/**"
       - "!.github/workflows/ci.yml"
+      - "!.github/workflows/codeql.yml"
       - "warn_v2/reports/published/**"
   pull_request:
     branches: [ main ]
@@ -37,6 +38,7 @@ jobs:
       contents: read
       packages: write
     outputs:
+      digest: ${{ steps.push.outputs.digest }}
       provider_dispatched: ${{ steps.provider.outputs.dispatched }}
       provider_since: ${{ steps.provider.outputs.since }}
 
@@ -69,7 +71,7 @@ jobs:
         fi
         # Same paths as on.push above; keep the two in sync.
         newer="$({
-          git diff --name-only "$SHA" "$head" -- . ':(exclude,glob)**/*.md' ':(exclude,glob)docs/**' ':(exclude,glob)scripts/**' ':(exclude,glob)benchmarks/**' ':(exclude).github/workflows/ci.yml'
+          git diff --name-only "$SHA" "$head" -- . ':(exclude,glob)**/*.md' ':(exclude,glob)docs/**' ':(exclude,glob)scripts/**' ':(exclude,glob)benchmarks/**' ':(exclude).github/workflows/ci.yml' ':(exclude).github/workflows/codeql.yml'
           git diff --name-only "$SHA" "$head" -- warn_v2/reports/published
         } | sort -u)"
         if [ -n "$newer" ]; then
@@ -120,6 +122,7 @@ jobs:
           type=raw,value=${{ steps.vars.outputs.date }}-${{ steps.vars.outputs.time }}-${{ steps.vars.outputs.sha }},enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
     - name: Build and push Docker image
+      id: push
       uses: docker/build-push-action@v7
       with:
         context: .
@@ -163,8 +166,79 @@ jobs:
         echo "dispatched=true" >> "$GITHUB_OUTPUT"
         echo "since=$SINCE" >> "$GITHUB_OUTPUT"
 
-  # The dispatch above returns nothing about the run it starts, and a failed
-  # provider build used to be silent: prod kept the last good provider image
+  # Scans the image just pushed and lists its packages (SBOM). Findings go to
+  # the Security tab and don't fail the run. Only fixable ones are reported:
+  # the cluster's trivy-operator already tracks every finding in running images.
+  # PR builds push no image, so there is nothing to scan there.
+  scan:
+    name: Image scan and SBOM
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false  # keep the job token out of Trivy's reach
+    # Trivy is pinned by digest and runs in a job that can't sign: its releases
+    # were compromised in March 2026 ("Trivy ecosystem supply chain temporarily
+    # compromised", aquasecurity/trivy advisories).
+    - name: Write the SBOM
+      uses: docker://aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+      with:
+        args: >-
+          image --image-src remote --format cyclonedx --output sbom.cdx.json
+          ghcr.io/wielandtech-labs/warn-v2@${{ needs.build.outputs.digest }}
+    - uses: actions/upload-artifact@v7
+      with:
+        name: sbom
+        path: sbom.cdx.json
+        if-no-files-found: error
+    - name: Scan for fixable vulnerabilities
+      uses: docker://aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+      with:
+        args: >-
+          image --image-src remote --scanners vuln --ignore-unfixed
+          --severity CRITICAL,HIGH --format sarif --output trivy.sarif
+          ghcr.io/wielandtech-labs/warn-v2@${{ needs.build.outputs.digest }}
+    - uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: trivy.sarif
+        category: trivy-image
+
+  # Signs the image's build provenance and its SBOM with this workflow's
+  # identity (Sigstore, no stored key). How to verify: docs/operations.md.
+  # Provenance comes first so that a failed scan doesn't cost the signature.
+  attest:
+    name: Sign provenance and SBOM
+    needs: [build, scan]
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write
+      attestations: write
+    steps:
+    - name: Attest build provenance
+      uses: actions/attest@v4
+      with:
+        subject-name: ghcr.io/wielandtech-labs/warn-v2
+        subject-digest: ${{ needs.build.outputs.digest }}
+    - uses: actions/download-artifact@v8
+      with:
+        name: sbom
+    - name: Attest SBOM
+      uses: actions/attest@v4
+      with:
+        subject-name: ghcr.io/wielandtech-labs/warn-v2
+        subject-digest: ${{ needs.build.outputs.digest }}
+        sbom-path: sbom.cdx.json
+
+  # The provider dispatch in `build` returns nothing about the run it starts,
+  # and a failed provider build used to be silent: prod kept the last good provider image
   # while chart changes still applied to it (2026-10-16, enricher enriched 0
   # for two days). This job waits for that run and goes red if it does not
   # succeed. It only polls an API, so it runs on a GitHub-hosted runner and
