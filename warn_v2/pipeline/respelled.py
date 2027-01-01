@@ -186,7 +186,7 @@ def supersede_respelled(
                     count += 1
                 log.warning(
                     "%s: %s replaced by %s (%s)", state,
-                    [o.employer for o in olds], [n.employer for n in news], news[0].notice_date,
+                    [o.notice_id for o in olds], [n.notice_id for n in news], news[0].notice_date,
                 )
     if count:
         session.flush()
