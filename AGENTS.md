@@ -187,6 +187,12 @@ regroup. A join or confirm that no longer matches (its target superseded or
 deleted, or the notice regrouped elsewhere) shows up in the review queue as
 stale instead of failing silently.
 
+States also respell an employer in their own list, and `notice_id` hashes the
+name, so the new spelling arrives as a second notice. After each scrape
+`warn_v2/pipeline/respelled.py` supersedes the old one, but only when it has left
+the state's list and the notice or layoff date, city and worker count match. A backfill doesn't
+get this check: look for near-identical names after one.
+
 ---
 
 ## A notice's county share is a stored copy

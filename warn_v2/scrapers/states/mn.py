@@ -49,6 +49,7 @@ from curl_cffi.requests.exceptions import RequestException
 
 from warn_v2.scrapers._helpers import as_date, as_int, as_str
 from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
+from warn_v2.scrapers.mn_city import split_city_from_label, split_employer_from_label
 from warn_v2.scrapers.registry import register
 
 log = logging.getLogger(__name__)
@@ -727,11 +728,11 @@ def _parse_text_lines(pdf: pdfplumber.PDF, url: str) -> list[NoticeRow]:  # type
             if not m:
                 continue
             prefix, start_date_raw, recv_raw, _rest = m.groups()
-            # The prefix contains "Name City Industry" but we can't reliably split them.
-            # Use the whole prefix as employer name and skip city extraction.
-            employer = as_str(prefix)
-            if not employer:
+            # The prefix is "Name City Industry" in one run of text.
+            label = as_str(prefix)
+            if not label:
                 continue
+            employer = split_employer_from_label(label)
             effective_date = as_date(start_date_raw)
             # WARN Received in 2025 PDFs may be "M/D" (no year) — infer year from effective_date
             notice_date = None
@@ -742,7 +743,7 @@ def _parse_text_lines(pdf: pdfplumber.PDF, url: str) -> list[NoticeRow]:  # type
                     recv_raw = f"{recv_raw}/{yr}"
                 notice_date = as_date(recv_raw)
             # Layoff count: last number on the line
-            nums = re.findall(r"\b(\d+)\b", _rest)
+            nums = re.findall(r"\d[\d,]*", _rest)
             layoff_count = as_int(nums[-1]) if nums else None
 
             # When WARN Received is missing, fall back to effective_date so notice_date
@@ -751,6 +752,7 @@ def _parse_text_lines(pdf: pdfplumber.PDF, url: str) -> list[NoticeRow]:  # type
                 NoticeRow(
                     state="MN",
                     employer=employer,
+                    city=split_city_from_label(label) if employer != label else None,
                     notice_date=notice_date or effective_date,
                     effective_date=effective_date,
                     layoff_count=layoff_count,

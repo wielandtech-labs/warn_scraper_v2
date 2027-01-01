@@ -11,6 +11,8 @@ from sqlalchemy import select
 
 from warn_v2.db.models import Notice, ScraperRun
 from warn_v2.db.session import session_scope
+from warn_v2.pipeline.dedup import notice_id
+from warn_v2.pipeline.respelled import supersede_respelled
 from warn_v2.pipeline.storage import upsert_notices
 from warn_v2.pipeline.validate import validate
 from warn_v2.scrapers import http_cache
@@ -71,7 +73,14 @@ def run_state(scraper: StateScraper) -> ScraperRun:
 
     try:
         with session_scope() as session:
+            listed = {notice_id(r) for r in rows}
+            known = set(
+                session.scalars(
+                    select(Notice.notice_id).where(Notice.state == scraper.state.upper())
+                )
+            )
             seen, new = upsert_notices(session, rows)
+            supersede_respelled(session, scraper.state, listed, listed - known)
             run.rows_scraped = seen
             run.rows_new = new
             # Set before add(): session_scope commits on exit, so an assignment

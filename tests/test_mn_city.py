@@ -9,7 +9,7 @@ from warn_v2.db.models import Location, Notice
 from warn_v2.geo import city_centroids
 from warn_v2.pipeline.storage import upsert_notices
 from warn_v2.scrapers.base import NoticeRow
-from warn_v2.scrapers.mn_city import split_city_from_label
+from warn_v2.scrapers.mn_city import split_city_from_label, split_employer_from_label
 
 
 @pytest.fixture(autouse=True)
@@ -49,6 +49,24 @@ def _seed_mn_cities():
 )
 def test_split_city_from_label(label, expected):
     assert split_city_from_label(label) == expected
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [
+        ("Walmart Brooklyn Center 2023 Bentonville Retail", "Walmart Brooklyn Center"),
+        ("Green Plains- Fairmont 2024 Omaha Manufacturing", "Green Plains- Fairmont"),
+        ("IV Media 2025-2 Eden Prairie Information", "IV Media"),
+        ("Transaxle St Paul St Paul Manufacturing", "Transaxle St Paul"),
+        ("EQ 2024 Mendota Heights Admin & Support", "EQ"),
+        # no known city and no report year: nothing proves where the name ends
+        ("Elkay Manufacturing", "Elkay Manufacturing"),
+        ("Duluth Manufacturing", "Duluth Manufacturing"),
+        ("Cargill", "Cargill"),
+    ],
+)
+def test_split_employer_from_label(label, expected):
+    assert split_employer_from_label(label) == expected
 
 
 def test_mn_wide_format_storage(db):
