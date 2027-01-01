@@ -1,0 +1,15 @@
+{
+  "state": "WA",
+  "fix_commit": "8b43aea95ef7f4eb2bc2722f7f41639ef8c58c72",
+  "fixed_on": "2026-10-31",
+  "clock": "2026-10-31",
+  "kind": "wrong column read",
+  "incident": {
+    "source.html": "warn_v2/scrapers/fixtures/wa/sample.html"
+  },
+  "regression_exclude": [
+    "tests.test_nc::test_nc_parses_live_sample",
+    "tests.test_wa::test_wa_parses_live_sample"
+  ],
+  "regression_count": 374
+}

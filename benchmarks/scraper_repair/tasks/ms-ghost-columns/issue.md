@@ -1,7 +1,6 @@
-The Mississippi (MS) scraper is dropping a notice.
+CHECK: MS (Mississippi)
 
-`incident/source.pdf` is the state's latest quarterly report. `parse()` runs
-without an error, but it returns fewer notices than the table in the PDF lists.
+    VALIDATE ok=True rows=5 newest_notice=2026-04-30
 
-Fix the MS scraper so that `parse()` returns every notice in this report, with
-its employer, dates, count, city and county. Older reports must keep parsing.
+incident/source.pdf, the state's latest quarterly report, lists 6 notices. The
+scraper returned 5.

@@ -35,6 +35,9 @@ def test_tasks_load_and_never_name_the_fix(task_id: str) -> None:
     assert (task.dir / "test_hidden.py").exists()
     assert task.regression_count > 0
     assert task.fix_commit[:7] not in task.issue
+    assert task.issue.split(":")[0].split(",")[0] in {
+        "VALIDATE", "FETCH_FAILED", "PARSE_RAISED", "SILENT", "CHECK"
+    }
     extras = {p.name for p in (task.dir / "incident").glob("*")}
     assert set(task.responses.values()) <= set(task.incident) | extras
 
@@ -76,6 +79,27 @@ def test_replay_serves_saved_pages_and_404s_the_rest() -> None:
         assert httpx.get("https://example.com/a%20b.pdf").content == b"pdf"
         assert httpx.get("https://example.com/other").status_code == 404
     assert requested == ["https://example.com/a%20b.pdf", "https://example.com/other"]
+
+
+def test_replay_matches_addresses_however_they_are_written() -> None:
+    pages = {
+        "https://example.com/list?County=Hood River&page=1": b"exact",
+        "https://example.com/list*": b"any",
+    }
+    with replay(pages):
+        assert httpx.get("https://example.com/list?page=1&County=Hood+River").content == b"exact"
+        assert httpx.get("https://example.com/list?page=2").content == b"any"
+        assert httpx.get("https://example.com/other").status_code == 404
+
+
+def test_incident_can_use_a_file_the_fix_deleted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+    monkeypatch.setattr(bench, "_git", lambda *a: asked.append(a[-1]) or b"x")
+    task = bench.Task("none", "XX", "abc", "", "", "", {"new": "a.csv", "old": "parent:b.csv"})
+    bench.write_incident(task, tmp_path / "incident")
+    assert asked == ["abc:a.csv", "abc^:b.csv"]
 
 
 class _Block(SimpleNamespace):

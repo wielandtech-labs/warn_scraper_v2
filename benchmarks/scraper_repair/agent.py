@@ -17,7 +17,10 @@ MAX_TOKENS = 64_000
 MAX_OUTPUT_CHARS = 20_000
 
 SYSTEM = """\
-You are repairing a web scraper in a Python repository at /work.
+You are the repair job for a set of web scrapers, in a Python repository at
+/work. Each scraper reads one US state's list of WARN notices: the notices
+employers must file before a large layoff or closure. The message you get is the
+job's report. It says what was seen, not why.
 
 Each bash command runs in a fresh shell that starts in /work, as a user who can
 edit the files there. There is no network access. python, pytest and rg are
@@ -26,12 +29,40 @@ installed, with the project's dependencies.
 - Each state's scraper is warn_v2/scrapers/states/<xx>.py. Its tests are in
   tests/test_<xx>.py and its saved samples in warn_v2/scrapers/fixtures/<xx>/.
 - Shared helpers are in warn_v2/scrapers/_helpers.py.
-- The files behind this report are in incident/.
+- incident/ holds what the state serves today. If it has a responses.json, run
+  fetch() against those saved responses with incident/replay.py; its docstring
+  shows how. An address that wasn't saved answers 404.
+
+Words in a report:
+
+- VALIDATE: the scraper ran. ok=True only means the row count is in range and
+  the required fields are filled.
+- FETCH_FAILED, PARSE_RAISED: fetch() or parse() raised.
+- SILENT: every run succeeds, but the state has sent no new notice for longer
+  than is normal for it.
+- CHECK: a data check found something that looks wrong.
+
+What a working scraper does:
+
+- fetch() returns the state's current data. States rename, move and re-upload
+  files without warning, and often leave an out-of-date copy answering at the
+  old address. So find the current file the way a visitor would, and expect the
+  next name or address to be different again.
+- parse() returns one row for every notice in the file, with every field the
+  file gives for it. A typing mistake in a cell is no reason to lose a notice:
+  use the value that was evidently meant. Layouts that parsed before still parse.
+- closure_type carries the state's words for closure or layoff, in a form that
+  warn_v2/closure.py can sort into a category.
+- source_url is an address where a reader finds that notice.
+- ScrapeFailed means the state's site didn't give us the data; ParseFailed means
+  it did and we can't read it. Old or partial data is never returned as if it
+  were current.
 
 Find the cause, fix the scraper, and check the result yourself. Keep the change
-small. Existing tests must keep passing unless the report says otherwise. Your
-fix is graded by tests you can't see, on warn_v2/ code only. Nobody can answer
-questions; when you are done, reply with a one-paragraph summary.
+small. Existing tests must keep passing, except one that asserts the broken
+behaviour itself. Your fix is graded by tests you can't see, on warn_v2/ code
+only. Nobody can answer questions; when you are done, reply with a one-paragraph
+summary.
 """
 
 

@@ -5,18 +5,40 @@ from this repository's history: the code as it was the day before the fix, the
 file the state had published, and a short report of the symptom. The model gets a
 shell and has to find the cause and fix it.
 
-**Status: five pilot tasks, no model results yet.**
+**Status: 26 tasks, no published model results yet.**
 
 | Task | State | What broke | Fixed on |
 |---|---|---|---|
-| `ms-ghost-columns` | MS | A PDF table row whose company name sits in the wrong column is dropped | 2026-10-07 |
-| `ut-year-tables` | UT | Only the first of several yearly tables is read | 2026-07-10 |
 | `oh-csv-source` | OH | The state swapped its web table for a CSV file | 2026-06-26 |
-| `nm-moved-pdf` | NM | The PDF moved; the old address still serves an out-of-date copy | 2026-12-12 |
+| `co-yearly-sheets` | CO | Each year has its own spreadsheet; only 2021's is read | 2026-07-02 |
+| `la-2025-layout` | LA | The PDF table lost its header and put name and address in one cell | 2026-07-02 |
+| `ri-truncated-workbook` | RI | The workbook is cut off at the end | 2026-07-02 |
+| `ms-stacked-headers` | MS | PDF table headers are split over several rows | 2026-07-07 |
+| `ny-split-labels` | NY | On some old pages the field labels are split over two lines | 2026-07-07 |
+| `ut-year-tables` | UT | Only the first of several yearly tables is read | 2026-07-10 |
+| `ca-renamed-report` | CA | The report was renamed; the old address still serves last year's | 2026-10-07 |
+| `mn-monthly-reports` | MN | The monthly PDFs stopped; notices are now listed on a web page | 2026-10-07 |
+| `ms-ghost-columns` | MS | A PDF table row whose company name sits in the wrong column is dropped | 2026-10-07 |
+| `ms-non-warn-tags` | MS | Voluntary (non-WARN) notices aren't marked as such | 2026-10-07 |
+| `or-missing-notices` | OR | Notices with no county are never seen | 2026-10-07 |
+| `pa-schedule-lines` | PA | Schedule lines are read as new employers | 2026-10-18 |
+| `nc-closure-type` | NC | Closure or layoff is read from the wrong column | 2026-10-31 |
+| `wa-closure-type` | WA | Closure or layoff is read from the wrong column | 2026-10-31 |
+| `ia-reuploaded-log` | IA | The workbook was uploaded again under a new number; the old address is gone | 2026-11-07 |
+| `ny-street-words` | NY | Part of the street ends up in the city | 2026-11-09 |
+| `ny-crosstab-export` | NY | The CSV is now UTF-16 and tab-separated | 2026-12-01 |
 | `il-skipped-month` | IL | The newest report is skipped because of how its file is named | 2026-12-12 |
+| `il-supplemental-rows` | IL | A second table with other columns is read as part of the first | 2026-12-12 |
+| `ky-newest-csv` | KY | File names changed style, so sorting them no longer finds the newest | 2026-12-12 |
+| `mi-dropped-cards` | MI | A date field was renamed, so new notices are dropped | 2026-12-12 |
+| `nm-moved-pdf` | NM | The PDF moved; the old address still serves an out-of-date copy | 2026-12-12 |
+| `ri-moved-workbook` | RI | The workbook moved; the old address still serves an out-of-date copy | 2026-12-12 |
+| `wi-frozen-sheet` | WI | The spreadsheet behind the page is no longer updated | 2026-12-12 |
+| `ms-outage-page` | MS | An outage page is taken for the report | 2026-12-20 |
 
-In the last two the scraper reports success and is wrong, so there is no error
-message to start from.
+The report never says what broke, only what the repair job would have seen: an
+error, a data check that looks wrong, or a state that has gone quiet. In the
+quiet ones every run succeeds, so there is no error message to start from.
 
 ## Run it
 
@@ -26,11 +48,12 @@ from git history, so a shallow clone won't do.
 ```bash
 uv sync --extra dev
 uv run python -m benchmarks.scraper_repair.bench build
-uv run python -m benchmarks.scraper_repair.bench validate   # free, under a minute
+uv run python -m benchmarks.scraper_repair.bench validate --jobs 10   # free, two to three minutes
 ```
 
 `validate` proves each task is sound: the broken code fails every hidden test,
-our own fix passes them all, and the regression tests pass on both.
+our own fix passes them all, and the regression tests pass on both. Each job is a
+sandbox with 2 CPUs; the default is 5 at once.
 
 Try one by hand, or with any other agent:
 
@@ -55,10 +78,13 @@ Each attempt saves its transcript, patch, tokens, cost, time and grade under
 
 A fix counts as **resolved** when both hold:
 
-- **Hidden tests** all pass. They call only the scraper's public `parse()` and
-  `fetch()`, never a helper that our fix happened to add, so any correct fix can
-  pass. Where the file is text, one test uses values the model never saw, so
-  hard-coding the sample fails.
+- **Hidden tests** all pass. They call the scraper's public `parse()` and
+  `fetch()`, or a function that the broken code already had and the report names.
+  They never call a helper that our fix happened to add, so any correct fix can
+  pass. They check only what follows from the report, the saved files and the
+  rules every task shares (`SYSTEM` in `agent.py`). Where it can be done, one test
+  uses names, dates or addresses the model never saw, so hard-coding the sample
+  fails.
 - **Regression tests** all still pass: every state's parser tests as they were
   that day. Tests that our own fix also made obsolete are listed in `task.json`
   under `regression_exclude`.
@@ -79,9 +105,13 @@ made from outside the container.
   report tasks on each side separately.
 - The sample is small, and all from one codebase. Report the number of runs with
   any score.
-- The Mississippi report is a PDF with no altered copy, so hard-coding would
-  have to be caught by reading the patch.
+- Tasks built on a PDF, and a few others, have no altered copy, so hard-coding
+  would have to be caught by reading the patch.
 - An attempt's code runs in the same process as the tests that grade it. Nothing
   stops a fix from tampering with them, so read the patches before publishing.
-- New Mexico's landing page is trimmed to its links. In the Illinois task an
-  older report stands in for October's.
+- Most saved files are the state's own. Where a state's file wasn't kept, a
+  stand-in in the same layout takes its place, and the task's report says so.
+  Figures in a report come from running the broken code on the saved files, so
+  they can differ from what was seen on the day.
+- No browser download is covered: in `mn-monthly-reports`, `ny-crosstab-export`
+  and `oh-csv-source` only `parse()` is checked.

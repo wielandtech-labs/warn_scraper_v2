@@ -1,9 +1,6 @@
-The Utah (UT) scraper only collects this year's notices.
+CHECK: UT (Utah)
 
-`incident/source.html` is the state's page. It lists notices for several years,
-but `parse()` returns only the current year's.
+    VALIDATE ok=True rows=10 newest_notice=2026-10-30
 
-Fix the UT scraper so that `parse()` returns every notice on the page. A few of
-the older dates were typed by hand and contain typos. Keep those notices too,
-with the date that was evidently meant (the right year and month matter; for an
-impossible day, the nearest real day is fine).
+incident/source.html, the state's page, lists 34 notices. The scraper returned
+10.

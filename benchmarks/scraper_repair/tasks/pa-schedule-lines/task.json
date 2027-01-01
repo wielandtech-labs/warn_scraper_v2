@@ -1,0 +1,12 @@
+{
+  "state": "PA",
+  "fix_commit": "929d53be4e9889c0449f1310ad7581c07301ec09",
+  "fixed_on": "2026-10-18",
+  "clock": "2026-10-18",
+  "kind": "free text read as new notices",
+  "incident": {
+    "2023-04.html": "warn_v2/scrapers/fixtures/pa/archive_sp_2023_04.html",
+    "2023-08.html": "warn_v2/scrapers/fixtures/pa/archive_sp_2023_08.html"
+  },
+  "regression_count": 373
+}

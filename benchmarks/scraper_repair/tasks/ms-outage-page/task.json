@@ -1,0 +1,12 @@
+{
+  "state": "MS",
+  "fix_commit": "73b7b7a391c25b5fe3035515bbf97ef2d362f02b",
+  "fixed_on": "2026-12-20",
+  "clock": "2026-12-20",
+  "kind": "outage page served as the file",
+  "incident": {},
+  "responses": {
+    "https://mdes.ms.gov/*": "page.html"
+  },
+  "regression_count": 433
+}

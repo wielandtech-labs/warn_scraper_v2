@@ -1,0 +1,17 @@
+{
+  "state": "CA",
+  "fix_commit": "5c0b1f76c6c3ba9e4960453ff2e640736413f81b",
+  "fixed_on": "2026-10-07",
+  "clock": "2026-10-07",
+  "kind": "file moved, stale copy left",
+  "incident": {
+    "landing.html": "warn_v2/scrapers/fixtures/ca/archive_page_2026-10.html"
+  },
+  "responses": {
+    "https://edd.ca.gov/Jobs_and_Training/Layoff_Services_WARN.htm": "landing.html",
+    "https://edd.ca.gov/en/jobs_and_training/layoff_services_warn": "landing.html",
+    "https://edd.ca.gov/Jobs_and_Training/warn/WARN_Report.xlsx": "WARN_Report.xlsx",
+    "https://edd.ca.gov/siteassets/files/jobs_and_training/warn/warn_report1.xlsx": "warn_report1.xlsx"
+  },
+  "regression_count": 360
+}

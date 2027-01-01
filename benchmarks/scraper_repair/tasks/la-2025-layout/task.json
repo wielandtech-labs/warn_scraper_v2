@@ -1,0 +1,11 @@
+{
+  "state": "LA",
+  "fix_commit": "0b4f08b2895b2385c0e222f62aa9d7da5c59f4a8",
+  "fixed_on": "2026-07-02",
+  "clock": "2026-07-02",
+  "kind": "PDF table layout",
+  "incident": {
+    "source.pdf": "warn_v2/scrapers/fixtures/la/sample_2025.pdf"
+  },
+  "regression_count": 316
+}

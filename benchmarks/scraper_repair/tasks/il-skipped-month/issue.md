@@ -1,12 +1,9 @@
-The Illinois (IL) scraper reports success every night, but it has not picked up
-the newest monthly report. November 2026 is on the state's page; the scraper
-still downloads October.
+SILENT: IL (Illinois)
 
-`incident/` holds the landing page and the saved reports. There is no network
-here; use `incident/replay.py` to run `fetch()` against the saved responses (its
-docstring shows how). In the saved responses, an older report stands in for
-October's.
+    VALIDATE ok=True rows=15 newest_notice=2026-04-29
 
-Fix the IL scraper so that `fetch()` returns the newest monthly report. The state
-changes how it writes the file names from month to month, so the earlier ways
-must keep working.
+Every nightly run succeeds, but the state has sent no new notice for longer than
+is normal for it.
+
+One of the saved workbooks is an older report standing in for the one the state
+serves at that address, so its dates are older than its file name.

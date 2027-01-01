@@ -1,0 +1,9 @@
+{
+  "state": "NY",
+  "fix_commit": "dd5447180c8b4f2993ad74134b41f1a84bb065c9",
+  "fixed_on": "2026-11-09",
+  "clock": "2026-11-09",
+  "kind": "wrong value in a field",
+  "incident": {},
+  "regression_count": 380
+}

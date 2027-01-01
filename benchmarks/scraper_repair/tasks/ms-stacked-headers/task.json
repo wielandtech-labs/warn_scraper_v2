@@ -1,0 +1,12 @@
+{
+  "state": "MS",
+  "fix_commit": "843c9be02d34a6f7fed2c1c8c19f68edf46b52c7",
+  "fixed_on": "2026-07-07",
+  "clock": "2026-07-07",
+  "kind": "PDF table layout",
+  "incident": {
+    "py2024-q2.pdf": "warn_v2/scrapers/fixtures/ms/sample_stacked_header.pdf",
+    "py2024-q4.pdf": "warn_v2/scrapers/fixtures/ms/sample_stacked_wide.pdf"
+  },
+  "regression_count": 338
+}

@@ -1,0 +1,20 @@
+{
+  "state": "OR",
+  "fix_commit": "5c0b1f76c6c3ba9e4960453ff2e640736413f81b",
+  "fixed_on": "2026-10-07",
+  "clock": "2026-10-07",
+  "kind": "notices outside the filter",
+  "incident": {
+    "list-page-1.html": "warn_v2/scrapers/fixtures/or/list_unfiltered_2026-10.html",
+    "list-multnomah.html": "warn_v2/scrapers/fixtures/or/list_multnomah_2026-10.html"
+  },
+  "responses": {
+    "https://ccwd.hecc.oregon.gov/Layoff/WARN": "list-page-1.html",
+    "https://ccwd.hecc.oregon.gov/Layoff/WARN?page=1": "list-page-1.html",
+    "https://ccwd.hecc.oregon.gov/Layoff/WARN?page=2": "list-multnomah.html",
+    "https://ccwd.hecc.oregon.gov/Layoff/WARN?County=Multnomah&page=1": "list-multnomah.html",
+    "https://ccwd.hecc.oregon.gov/Layoff/WARN?County=Multnomah": "list-multnomah.html",
+    "https://ccwd.hecc.oregon.gov/Layoff/WARN*": "empty.html"
+  },
+  "regression_count": 360
+}

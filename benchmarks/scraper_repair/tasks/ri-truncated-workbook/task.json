@@ -1,0 +1,9 @@
+{
+  "state": "RI",
+  "fix_commit": "170e19514a9014fe3c1b5462bd2e4b475d8942bf",
+  "fixed_on": "2026-07-02",
+  "clock": "2026-07-02",
+  "kind": "damaged file",
+  "incident": {},
+  "regression_count": 323
+}

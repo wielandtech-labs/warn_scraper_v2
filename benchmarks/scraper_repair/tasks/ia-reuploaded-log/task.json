@@ -1,0 +1,16 @@
+{
+  "state": "IA",
+  "fix_commit": "9885ef66b6323d7d0c0133ec7a3044ec6b259c8a",
+  "fixed_on": "2026-11-07",
+  "clock": "2026-11-07",
+  "kind": "file moved, old address gone",
+  "incident": {
+    "event-log.xlsx": "warn_v2/scrapers/fixtures/ia/sample.xlsx"
+  },
+  "responses": {
+    "https://workforce.iowa.gov/employers/resources/warn/notices": "landing.html",
+    "https://workforce.iowa.gov/media/3250/download?inline": "by-year.xlsx",
+    "https://workforce.iowa.gov/media/3276/download?inline": "event-log.xlsx"
+  },
+  "regression_count": 376
+}

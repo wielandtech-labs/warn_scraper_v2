@@ -1,0 +1,11 @@
+{
+  "state": "NY",
+  "fix_commit": "d1dc26fd61b65ddb9f21352b99b735ce15eecfd0",
+  "fixed_on": "2026-07-07",
+  "clock": "2026-07-07",
+  "kind": "HTML layout",
+  "incident": {
+    "details-2771.html": "warn_v2/scrapers/fixtures/ny/detail_2771_split.html"
+  },
+  "regression_count": 351
+}

@@ -1,0 +1,16 @@
+{
+  "state": "KY",
+  "fix_commit": "7b8549f94716bec9dc92687d049a506254d9012b",
+  "fixed_on": "2026-12-12",
+  "clock": "2026-12-12",
+  "kind": "newest file skipped",
+  "incident": {},
+  "responses": {
+    "https://kcc.ky.gov/_api/web/GetFolderByServerRelativeUrl('/WARN notices/WARN Notices 2026')/Files*": "listing.xml",
+    "https://kcc.ky.gov/WARN%20notices/WARN%20Notices%202026/WARN%20Report%2012092026.csv": "report-12092026.csv",
+    "https://kcc.ky.gov/WARN%20notices/WARN%20Notices%202026/WARN%20Report%2011042026.csv": "report-11042026.csv",
+    "https://kcc.ky.gov/WARN%20notices/WARN%20Notices%202026/WARN%20Report-2026-10-28-09-00-05.csv": "report-2026-10-28.csv",
+    "https://kcc.ky.gov/WARN%20notices/WARN%20Notices%202026/WARN%20Report%202026-02-04.csv": "report-2026-02-04.csv"
+  },
+  "regression_count": 381
+}

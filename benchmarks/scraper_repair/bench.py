@@ -49,7 +49,8 @@ class Task:
     fixed_on: str  # date the real fix was merged (public since then)
     clock: str  # the date the sandbox believes it is
     kind: str
-    # incident file name -> repo path at fix_commit
+    # incident file name -> repo path at fix_commit ("parent:<path>" for a file
+    # the fix deleted)
     incident: dict[str, str]
     # URL -> incident file name; empty when the bug is in parse() alone
     responses: dict[str, str] = field(default_factory=dict)
@@ -91,7 +92,8 @@ def _extract(rev: str, paths: tuple[str, ...], dest: Path) -> None:
 def write_incident(task: Task, folder: Path) -> None:
     folder.mkdir()
     for name, path in task.incident.items():
-        (folder / name).write_bytes(_git("show", f"{task.fix_commit}:{path}"))
+        rev = f"{task.fix_commit}^" if path.startswith("parent:") else task.fix_commit
+        (folder / name).write_bytes(_git("show", f"{rev}:{path.removeprefix('parent:')}"))
     # Small pages written for the benchmark live in the task folder itself.
     for extra in (task.dir / "incident").glob("*"):
         shutil.copy(extra, folder / extra.name)
@@ -264,14 +266,15 @@ def grade(task: Task, source: Path) -> Grade:
     return result
 
 
-def validate(task: Task) -> dict:
-    """Prove the task is sound: broken code fails every hidden test, our fix passes."""
+def grade_commit(task: Task, rev: str) -> Grade:
+    """Grade the repo's own code at ``rev``."""
     with tempfile.TemporaryDirectory(prefix="repair-ref-") as tmp:
-        before, after = Path(tmp, "before"), Path(tmp, "after")
-        for rev, dest in ((f"{task.fix_commit}^", before), (task.fix_commit, after)):
-            dest.mkdir()
-            _extract(rev, ("warn_v2",), dest)
-        broken, fixed = grade(task, before), grade(task, after)
+        _extract(rev, ("warn_v2",), Path(tmp))
+        return grade(task, Path(tmp))
+
+
+def validate(task: Task, broken: Grade, fixed: Grade) -> dict:
+    """Prove the task is sound: broken code fails every hidden test, our fix passes."""
     problems = [f"hidden test passes on broken code: {k}" for k, ok in broken.hidden.items() if ok]
     problems += [f"hidden test fails on our fix: {k}" for k, ok in fixed.hidden.items() if not ok]
     problems += [f"regression test fails on broken code: {k}" for k in broken.regressions]
@@ -295,7 +298,7 @@ def patch(task: Task, workspace: Path) -> str:
     with tempfile.TemporaryDirectory(prefix="repair-diff-") as tmp:
         _extract(f"{task.fix_commit}^", ("warn_v2", "tests"), Path(tmp, "a"))
         shutil.copytree(workspace, Path(tmp, "b"), symlinks=True,
-                        ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", "incident",
+                        ignore=shutil.ignore_patterns("__pycache__", ".*_cache", "incident",
                                                       "pyproject.toml"))
         done = subprocess.run(["git", "diff", "--no-index", "--no-prefix", "a", "b"],
                               cwd=tmp, capture_output=True)
@@ -334,6 +337,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("list", help="list tasks")
     p = sub.add_parser("validate", help="check tasks against broken and fixed code (free)")
     p.add_argument("tasks", nargs="*")
+    p.add_argument("--jobs", type=int, default=5, help="sandboxes at once, 2 CPUs each")
     for name in ("prepare", "grade"):
         p = sub.add_parser(name)
         p.add_argument("task")
@@ -357,8 +361,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.cmd == "validate":
         tasks = [load_task(t) for t in args.tasks or all_task_ids()]
-        with ThreadPoolExecutor(max_workers=5) as pool:
-            reports = list(pool.map(validate, tasks))
+        revs = [(t, rev) for t in tasks for rev in (f"{t.fix_commit}^", t.fix_commit)]
+        with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+            grades = list(pool.map(lambda job: grade_commit(*job), revs))
+        reports = [validate(t, *grades[2 * i : 2 * i + 2]) for i, t in enumerate(tasks)]
         for r in reports:
             print(f"{'ok  ' if r['ok'] else 'FAIL'} {r['task']:28} "
                   f"hidden={r['hidden']} regression={r['regression']}")
