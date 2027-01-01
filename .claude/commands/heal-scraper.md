@@ -136,11 +136,29 @@ PY
 
 **Classify the result:**
 - `FETCH_FAILED` → the source is down or blocking; this is **not** a parser bug.
-  Report it as transient/skipped and move on. (If many states FETCH_FAIL at once,
+  If prod last succeeded within 3 days, report it as transient/skipped and move
+  on. If not, it is **persistent**: see below. (If many states FETCH_FAIL at once,
   suspect the network, not the scrapers.) **Exception:** a 404/410 from a site
   that is otherwise up means the file moved, which is a real break. Continue to
   step 2. When repointing a URL, check that the new file's newest notice is not
   older than prod's: a look-alike can be a frozen copy (NV #303 did this).
+
+  **Persistent fetch failure** (no prod success for more than 3 days). Look up
+  the last success before calling any `FETCH_FAILED` transient:
+
+  ```bash
+  curl -s https://warnindex.com/api/scraper-runs/status |
+    jq -r '.[] | select(.state=="XX") | [.last_success_at, .last_status, .error] | @tsv'
+  ```
+
+  Find out why it fails (status code, `cf-mitigated` header, body, redirect
+  target). If the page or file moved, it's a real break: continue to step 2. If
+  the site is refusing us (403/401, a 202 or a "Just a moment..." challenge
+  page), **don't** change `fetch()` to get past it: whether to do that is a
+  person's decision (IA and MD use curl_cffi because one was made). Report
+  `blocked since <last success>, needs a person (<evidence>)`. If it is simply
+  down, report `down since <last success>, needs a person`. Repeat the line
+  every run until it's resolved.
 - `PARSE_RAISED` or `VALIDATE ok=False` → a **real break**. The snapshot path is
   printed; you'll replay against it. Continue.
 - `VALIDATE ok=True` → nothing to fix. Report "ok" and move on, **unless** the
@@ -190,8 +208,9 @@ If an open PR already exists for `XX`, stop and report it. Otherwise:
 ### 6. Summarize
 
 One line per state: `fixed (PR #N)` / `ok (no change)` / `skipped (fetch_failed)`
-/ `existing PR #N` / `quiet (verified ...)` / `stale, unresolved (why)`. End with
-a short roll-up.
+/ `existing PR #N` / `quiet (verified ...)` / `stale, unresolved (why)` /
+`blocked|down since <date>, needs a person (why)`. Put the "needs a person" lines
+first. End with a short roll-up.
 
 ---
 
