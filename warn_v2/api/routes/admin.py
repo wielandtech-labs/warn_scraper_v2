@@ -154,6 +154,15 @@ class SuggestionDecision(BaseModel):
     status: str
 
 
+class BulkAcceptRequest(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=500)
+
+
+class BulkAcceptResult(MergeResult):
+    accepted: int
+    skipped: int  # already decided, withdrawn, or stale
+
+
 def _sides(db: Session, ids: set[int]) -> dict[int, SuggestionSide]:
     """Name, current group root, live notice count and states per company."""
     if not ids:
@@ -219,24 +228,19 @@ def _open_suggestion(db: Session, suggestion_id: int) -> CompanyMergeSuggestion:
     return row
 
 
-@router.post("/companies/merge-suggestions/{suggestion_id}/accept", response_model=MergeResult)
-def accept_merge_suggestion(
-    suggestion_id: int,
-    admin: User = Depends(require_admin),
-    db: Session = Depends(get_db),
-) -> MergeResult:
-    """Merge the suggested company into the target's group, as a manual merge would.
-
-    Only while the company is still the root of its group, as it was when the
-    model proposed it: otherwise its override would now move a different
-    group (or undo another merge), so the suggestion is stale (409) until the
-    next ml-er-suggest run. Accepting also withdraws the company's other open
-    suggestions, which proposed moving the same group elsewhere."""
-    row = _open_suggestion(db, suggestion_id)
+def _is_stale(db: Session, row: CompanyMergeSuggestion) -> bool:
+    """The company is no longer the root of its group, as it was when proposed,
+    or an admin has since decided to keep it separate."""
     company = db.get(Company, row.company_id)
     if company is None or company.canonical_company_id is not None:
-        raise HTTPException(status_code=409,
-                            detail="Stale suggestion: the company was merged since it was made")
+        return True
+    override = db.get(CompanyMergeOverride, row.company_id)
+    return override is not None and override.target_company_id is None
+
+
+def _accept(db: Session, row: CompanyMergeSuggestion, admin: User) -> None:
+    """Record the decision, withdraw the company's other open suggestions and
+    write the override. The caller reconciles, which commits."""
     row.status, row.decided_by, row.decided_at = "accepted", admin.id, datetime.now(UTC)
     db.execute(
         delete(CompanyMergeSuggestion).where(
@@ -249,6 +253,61 @@ def accept_merge_suggestion(
         db, row.company_id, row.target_company_id, admin,
         f"ER suggestion #{row.id} (score {row.score:.2f}, {row.model_version})",
     )
+
+
+@router.post("/companies/merge-suggestions/accept", response_model=BulkAcceptResult)
+def accept_merge_suggestions(
+    body: BulkAcceptRequest,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> BulkAcceptResult:
+    """Accept several suggestions into one target, in one transaction.
+
+    Takes the ids the admin was shown, not the target, so a suggestion added
+    since the page loaded is never accepted unseen. Ones that were decided,
+    withdrawn or went stale in the meantime are skipped and counted."""
+    ids = set(body.ids)
+    rows = db.scalars(
+        select(CompanyMergeSuggestion).where(CompanyMergeSuggestion.id.in_(ids))
+        .order_by(CompanyMergeSuggestion.id).with_for_update()
+    ).all()
+    targets = {r.target_company_id for r in rows}
+    if not targets:
+        raise HTTPException(status_code=404, detail="Suggestions not found")
+    if len(targets) > 1:
+        raise HTTPException(status_code=400, detail="Suggestions must share one target")
+    target_id = targets.pop()
+    target = db.get(Company, target_id)
+    if target is None or target.canonical_company_id is not None:
+        # The batch would land in a group the admin didn't name.
+        raise HTTPException(status_code=409, detail="The target was merged into another company")
+    accepted = [r for r in rows if r.status == "open" and not _is_stale(db, r)]
+    for row in accepted:
+        _accept(db, row, admin)
+    new, updated = _reconcile(db)
+    return BulkAcceptResult(canonical_id=new.get(target_id, target_id), updated=updated,
+                            accepted=len(accepted), skipped=len(ids) - len(accepted))
+
+
+@router.post("/companies/merge-suggestions/{suggestion_id}/accept", response_model=MergeResult)
+def accept_merge_suggestion(
+    suggestion_id: int,
+    admin: User = Depends(require_admin),
+    db: Session = Depends(get_db),
+) -> MergeResult:
+    """Merge the suggested company into the target's group, as a manual merge would.
+
+    Only while the company is still the root of its group, as it was when the
+    model proposed it, and no admin has since kept it separate: otherwise its
+    override would now move a different group (or undo another decision), so
+    the suggestion is stale (409) until the next ml-er-suggest run. Accepting also withdraws the company's other open
+    suggestions, which proposed moving the same group elsewhere."""
+    row = _open_suggestion(db, suggestion_id)
+    if _is_stale(db, row):
+        raise HTTPException(status_code=409,
+                            detail="Stale suggestion: the company was merged or kept separate "
+                                   "since it was made")
+    _accept(db, row, admin)
     new, updated = _reconcile(db)  # commits the decision with the merge
     return MergeResult(canonical_id=new.get(row.target_company_id, row.target_company_id),
                        updated=updated)

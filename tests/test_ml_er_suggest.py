@@ -155,6 +155,7 @@ def test_suggestion_endpoints_are_admin_only(db, api_client, queue):
     assert api_client.get(url).status_code == 403
     assert api_client.post(f"{url}/{queue['s1'].id}/accept").status_code == 403
     assert api_client.post(f"{url}/{queue['s1'].id}/reject").status_code == 403
+    assert api_client.post(f"{url}/accept", json={"ids": [queue["s1"].id]}).status_code == 403
 
 
 def test_list_shows_groups_strongest_first(db, api_client, queue):
@@ -211,6 +212,84 @@ def test_accept_merges_through_an_override_and_reject_writes_none(db, api_client
     assert api_client.post(f"{base}/{queue['s1'].id}/reject").status_code == 409
     assert api_client.post(f"{base}/{queue['s2'].id}/accept").status_code == 409
     assert api_client.post(f"{base}/999999/accept").status_code == 404
+
+
+def test_accept_all_takes_only_the_listed_open_suggestions(db, api_client, queue):
+    admin = _login(db, api_client, "admin")
+    url = "/api/admin/companies/merge-suggestions/accept"
+    target, s1, s2 = queue["target"].id, queue["s1"].id, queue["s2"].id
+    # Arrived after the page loaded, so the admin never saw it.
+    late_co, stale_co = Company(name="K Mart late"), Company(name="K Mart stale")
+    db.add_all([late_co, stale_co])
+    db.flush()
+    stale_co.canonical_company_id = late_co.id
+    late, stale = (CompanyMergeSuggestion(company_id=c.id, target_company_id=target, score=.9,
+                                          model_version="er-test") for c in (late_co, stale_co))
+    # Would move s1's company elsewhere: withdrawn when s1 is accepted.
+    sib = CompanyMergeSuggestion(company_id=queue["src"].id, target_company_id=late_co.id,
+                                 score=.8, model_version="er-test")
+    db.add_all([late, stale, sib])
+    db.commit()
+    late_id, stale_id, sib_id, late_co_id = late.id, stale.id, sib.id, late_co.id
+
+    resp = api_client.post(url, json={"ids": [s1, s2, stale_id, 999999]})
+    assert resp.status_code == 200, resp.text
+    assert resp.json() == {"canonical_id": target, "updated": 2, "accepted": 2, "skipped": 2}
+    db.expire_all()
+    for co in ("src", "other"):
+        assert db.get(Company, queue[co].id).canonical_company_id == target
+        assert db.get(CompanyMergeOverride, queue[co].id).target_company_id == target
+    assert {db.get(CompanyMergeSuggestion, i).status for i in (s1, s2)} == {"accepted"}
+    assert db.get(CompanyMergeSuggestion, s1).decided_by == admin.id
+    assert {db.get(CompanyMergeSuggestion, i).status for i in (late_id, stale_id)} == {"open"}
+    assert db.get(CompanyMergeSuggestion, sib_id) is None
+    assert db.get(Company, late_co_id).canonical_company_id is None
+
+    # Nothing left to accept: no error, everything skipped.
+    assert api_client.post(url, json={"ids": [s1]}).json()["skipped"] == 1
+
+
+def test_accepting_never_undoes_a_keep_separate_decision(db, api_client, queue):
+    _login(db, api_client, "admin")
+    base = "/api/admin/companies/merge-suggestions"
+    assert api_client.post(f"/api/admin/companies/{queue['src'].id}/unmerge").status_code == 200
+    s1, s2 = queue["s1"].id, queue["s2"].id
+    assert api_client.post(f"{base}/{s1}/accept").status_code == 409
+    body = api_client.post(f"{base}/accept", json={"ids": [s1, s2]}).json()
+    assert (body["accepted"], body["skipped"]) == (1, 1)
+    db.expire_all()
+    assert db.get(Company, queue["src"].id).canonical_company_id is None
+    assert db.get(CompanyMergeOverride, queue["src"].id).target_company_id is None
+
+
+def test_accept_all_refuses_a_target_that_was_merged_away(db, api_client, queue):
+    _login(db, api_client, "admin")
+    elsewhere = Company(name="Sears")
+    db.add(elsewhere)
+    db.flush()
+    db.get(Company, queue["target"].id).canonical_company_id = elsewhere.id
+    db.commit()
+    resp = api_client.post("/api/admin/companies/merge-suggestions/accept",
+                           json={"ids": [queue["s1"].id, queue["s2"].id]})
+    assert resp.status_code == 409
+    db.expire_all()
+    assert db.get(CompanyMergeSuggestion, queue["s1"].id).status == "open"
+    assert db.get(Company, queue["src"].id).canonical_company_id is None
+
+
+def test_accept_all_refuses_mixed_targets_and_unknown_ids(db, api_client, queue):
+    _login(db, api_client, "admin")
+    url = "/api/admin/companies/merge-suggestions/accept"
+    mixed = CompanyMergeSuggestion(company_id=queue["target"].id,
+                                   target_company_id=queue["other"].id, score=.8,
+                                   model_version="er-test")
+    db.add(mixed)
+    db.commit()
+    assert api_client.post(url, json={"ids": [queue["s1"].id, mixed.id]}).status_code == 400
+    assert api_client.post(url, json={"ids": [999999]}).status_code == 404
+    assert api_client.post(url, json={"ids": []}).status_code == 422
+    db.expire_all()
+    assert db.get(CompanyMergeOverride, queue["src"].id) is None
 
 
 # --- feedback as gold, remapped keys --------------------------------------------

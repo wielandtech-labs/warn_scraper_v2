@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 
 import { api } from "../api/client";
 import { useAuth } from "../hooks/useAuth";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
-import type { SuggestionSide } from "../api/types";
+import type { MergeSuggestionOut, SuggestionSide } from "../api/types";
 import { fmtNum } from "../lib/format";
 
 // Admin-only: merge duplicate company rows (e.g. ~100 "Kmart -- Store # …"
@@ -279,6 +279,19 @@ function SuggestedMerges() {
     onSuccess: (res) => done(`Merged — ${res.updated} rows updated.`),
     onError: (e) => setMessage(`Accept failed: ${(e as Error).message}`),
   });
+  const acceptAll = useMutation({
+    mutationFn: api.adminAcceptSuggestions,
+    onSuccess: (res) =>
+      done(
+        `Accepted ${res.accepted} — ${res.updated} rows updated.` +
+          (res.skipped > 0 ? ` Skipped ${res.skipped} already decided elsewhere.` : ""),
+      ),
+    onError: (e) => {
+      setMessage(`Accept all failed: ${(e as Error).message}`);
+      // The rows on screen are out of date; don't leave them to fail again.
+      return queryClient.invalidateQueries({ queryKey: ["admin", "merge-suggestions"] });
+    },
+  });
   const reject = useMutation({
     mutationFn: api.adminRejectSuggestion,
     onSuccess: () => done("Rejected — they stay separate and won’t be suggested again."),
@@ -291,7 +304,20 @@ function SuggestedMerges() {
   if (!suggestions.isLoading && !suggestions.isError && rows.length === 0 && !message) {
     return null;
   }
-  const busy = accept.isPending || reject.isPending;
+  const busy = accept.isPending || acceptAll.isPending || reject.isPending;
+  // One group per target, in order of each group's strongest suggestion.
+  const groups = new Map<number, MergeSuggestionOut[]>();
+  for (const s of rows) {
+    groups.set(s.target.id, [...(groups.get(s.target.id) ?? []), s]);
+  }
+  // What "Accept all" may take: nothing whose company, or whose target, has
+  // been merged elsewhere since (those rows say so and are decided one by one).
+  const acceptable = (group: MergeSuggestionOut[]) =>
+    group.filter((s) => s.company.root_id === s.company.id && s.target.root_id === s.target.id);
+  const submitAll = (group: MergeSuggestionOut[]) => {
+    if (!window.confirm(`Merge these ${group.length} companies into "${group[0].target.name}"?`)) return;
+    acceptAll.mutate(group.map((s) => s.id));
+  };
 
   return (
     <div className="card overflow-x-auto p-0">
@@ -300,7 +326,8 @@ function SuggestedMerges() {
         <p className="text-xs text-slate-500 dark:text-slate-400">
           Proposed by the entity-resolution model from names and filing evidence. Accept
           merges the first company into the second’s group; reject keeps them apart for
-          good. Both decisions train the next evaluation.
+          good. Both decisions train the next evaluation. “Accept all” takes every row
+          listed under that company, so reject the wrong ones first.
         </p>
         {message && <div className="text-sm text-slate-700 dark:text-slate-300">{message}</div>}
         {suggestions.isError && (
@@ -325,30 +352,53 @@ function SuggestedMerges() {
           {suggestions.isSuccess && rows.length === 0 && (
             <tr><td colSpan={4} className="px-3 py-3 text-slate-500">No open suggestions.</td></tr>
           )}
-          {rows.map((s) => (
-            <tr key={s.id}>
-              <td className="px-3 py-2"><Side side={s.company} /></td>
-              <td className="px-3 py-2"><Side side={s.target} /></td>
-              <td className="px-3 py-2 text-right tabular-nums">{s.score.toFixed(2)}</td>
-              <td className="whitespace-nowrap px-3 py-2 text-right">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => accept.mutate(s.id)}
-                  className="btn-primary disabled:opacity-50"
-                >
-                  Accept
-                </button>{" "}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => reject.mutate(s.id)}
-                  className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
-                >
-                  Reject
-                </button>
-              </td>
-            </tr>
+          {[...groups.values()].map((group) => (
+            <Fragment key={group[0].target.id}>
+              {acceptable(group).length > 1 && (
+                <tr className="bg-slate-50 dark:bg-slate-800/50">
+                  <td colSpan={3} className="px-3 py-2 font-medium">
+                    {group.length} suggestions into {group[0].target.name}
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => submitAll(acceptable(group))}
+                      className="btn-primary disabled:opacity-50"
+                    >
+                      Accept all {acceptable(group).length}
+                    </button>
+                  </td>
+                </tr>
+              )}
+              {group.map((s) => (
+                <tr key={s.id}>
+                  <td className={`py-2 pr-3 ${acceptable(group).length > 1 ? "pl-8" : "pl-3"}`}>
+                    <Side side={s.company} />
+                  </td>
+                  <td className="px-3 py-2"><Side side={s.target} /></td>
+                  <td className="px-3 py-2 text-right tabular-nums">{s.score.toFixed(2)}</td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => accept.mutate(s.id)}
+                      className="btn-primary disabled:opacity-50"
+                    >
+                      Accept
+                    </button>{" "}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => reject.mutate(s.id)}
+                      className="rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-800"
+                    >
+                      Reject
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </Fragment>
           ))}
         </tbody>
       </table>

@@ -31,7 +31,15 @@ from sqlalchemy.orm import Session
 from warn_v2.api import create_app
 from warn_v2.api.routes import reports, stats
 from warn_v2.auth import hash_password
-from warn_v2.db.models import Base, Company, CompanyArticle, Location, Notice, User
+from warn_v2.db.models import (
+    Base,
+    Company,
+    CompanyArticle,
+    CompanyMergeSuggestion,
+    Location,
+    Notice,
+    User,
+)
 from warn_v2.outlook.build import OUTLOOK_JSON, build_outlook
 
 pytest.importorskip("playwright", reason="needs the browser extra")
@@ -519,3 +527,32 @@ def test_merge_selection_survives_a_new_search(ui: Ui) -> None:
     ui.page.on("dialog", lambda d: d.accept())
     ui.page.get_by_role("button", name="Merge 1 into “Kmart Corporation”").click()
     expect(ui.page.get_by_text("Merged — ")).to_be_visible()
+
+
+def test_accept_all_takes_one_companys_suggestions_minus_the_rejected(
+    ui: Ui, seeded: Session
+) -> None:
+    seeded.add_all([Company(id=i, name=f"Kmart {i}") for i in (3, 4, 5)])
+    seeded.flush()
+    # Already merged elsewhere: listed, but not offered to "Accept all".
+    seeded.add(Company(id=6, name="Kmart 6", canonical_company_id=5))
+    seeded.flush()
+    seeded.add_all([
+        CompanyMergeSuggestion(company_id=c, target_company_id=t, score=s, model_version="er-t")
+        for c, t, s in ((2, 1, .99), (5, 4, .98), (3, 1, .97), (4, 1, .96), (6, 1, .95))
+    ])
+    seeded.commit()
+    ui.log_in()
+    ui.page.goto("/admin/companies")
+    # A lone suggestion gets no "Accept all" of its own.
+    expect(ui.page.get_by_role("button", name="Accept all")).to_have_count(1)
+    ui.page.get_by_role("row", name="Kmart 3").get_by_role("button", name="Reject").click()
+
+    ui.page.on("dialog", lambda d: d.accept())
+    ui.page.get_by_role("button", name="Accept all 2").click()
+    expect(ui.page.get_by_text("Accepted 2 — 2 rows updated.")).to_be_visible()
+    # The other company's suggestion and the stale one are still waiting.
+    expect(ui.page.get_by_role("button", name="Accept", exact=True)).to_have_count(2)
+    seeded.expire_all()
+    merged = {c.id: c.canonical_company_id for c in seeded.query(Company)}
+    assert merged == {1: None, 2: 1, 3: None, 4: 1, 5: None, 6: 5}
