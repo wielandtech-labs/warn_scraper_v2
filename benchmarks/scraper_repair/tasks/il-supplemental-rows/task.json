@@ -1,0 +1,14 @@
+{
+  "state": "IL",
+  "fix_commit": "da16dd73e23fc3caaabf2695ee9e8a5716c32f25",
+  "fixed_on": "2026-12-12",
+  "clock": "2026-12-12",
+  "kind": "second table read as the first",
+  "incident": {
+    "source.xlsx": "warn_v2/scrapers/fixtures/il/nov2026.xlsx"
+  },
+  "regression_exclude": [
+    "tests.test_il::test_il_parses_nov_2026_report"
+  ],
+  "regression_count": 414
+}

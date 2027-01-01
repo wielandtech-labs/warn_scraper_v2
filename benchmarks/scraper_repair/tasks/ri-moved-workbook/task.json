@@ -1,0 +1,16 @@
+{
+  "state": "RI",
+  "fix_commit": "af1c74b6d27f6988e2ee4ef753e794675f1b514a",
+  "fixed_on": "2026-12-12",
+  "clock": "2026-12-12",
+  "kind": "file moved, stale copy left",
+  "incident": {
+    "download-2.xlsx": "warn_v2/scrapers/fixtures/ri/sample.xlsx"
+  },
+  "responses": {
+    "https://dlt.ri.gov/employers/worker-adjustment-and-retraining-notification-warn": "landing.html",
+    "https://dlt.ri.gov/sites/g/files/xkgbur571/files/2026-10/Warn%20Report%20%281%29.xlsx": "download-1.xlsx",
+    "https://dlt.ri.gov/sites/g/files/xkgbur571/files/2025-06/Warn%20Report.xlsx": "download-2.xlsx"
+  },
+  "regression_count": 382
+}

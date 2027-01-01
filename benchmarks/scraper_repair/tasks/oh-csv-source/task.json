@@ -1,0 +1,16 @@
+{
+  "state": "OH",
+  "fix_commit": "0dce46e9d0d6846c3417dfd19fd4162d86e627d5",
+  "fixed_on": "2026-06-26",
+  "clock": "2026-06-26",
+  "kind": "source changed format",
+  "incident": {
+    "source.csv": "warn_v2/scrapers/fixtures/oh/sample.csv"
+  },
+  "regression_exclude": [
+    "tests.test_oh::test_oh_layoff_counts_present",
+    "tests.test_oh::test_oh_parses_fixture",
+    "tests.test_oh::test_oh_validation_passes"
+  ],
+  "regression_count": 265
+}

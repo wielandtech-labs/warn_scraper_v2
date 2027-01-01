@@ -1,0 +1,9 @@
+{
+  "state": "MI",
+  "fix_commit": "1537b123bc8e10cef8bb32920958a3d0acab7582",
+  "fixed_on": "2026-12-12",
+  "clock": "2026-12-12",
+  "kind": "field renamed, notices dropped",
+  "incident": {},
+  "regression_count": 407
+}

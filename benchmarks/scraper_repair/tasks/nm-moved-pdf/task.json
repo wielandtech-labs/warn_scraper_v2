@@ -1,0 +1,17 @@
+{
+  "state": "NM",
+  "fix_commit": "c6aae6ad6bedbc37a55da4e3590b441362cca4b6",
+  "fixed_on": "2026-12-12",
+  "clock": "2026-12-12",
+  "kind": "file moved, stale copy left",
+  "incident": {
+    "download-1.pdf": "warn_v2/scrapers/fixtures/nm/2026_dws_nm_gov.pdf",
+    "download-2.pdf": "warn_v2/scrapers/fixtures/nm/sample.pdf"
+  },
+  "responses": {
+    "https://www.dws.state.nm.us/Rapid-Response": "landing.html",
+    "https://www.dws.nm.gov/Portals/0/2026_WARN.pdf": "download-1.pdf",
+    "https://www.dws.state.nm.us/Portals/0/DM/Business/2026_WARN.pdf": "download-2.pdf"
+  },
+  "regression_count": 400
+}

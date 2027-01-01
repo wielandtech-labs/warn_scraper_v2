@@ -1,0 +1,16 @@
+{
+  "state": "MN",
+  "fix_commit": "b98ea0ce44564eed31cca23cdf3c39b571152e0f",
+  "fixed_on": "2026-10-07",
+  "clock": "2026-10-07",
+  "kind": "source abandoned for a new page",
+  "incident": {
+    "layoff-resources.html": "warn_v2/scrapers/fixtures/mn/layoff_resources_2026-10.html"
+  },
+  "regression_exclude": [
+    "tests.test_mn::test_mn_layoff_counts_present",
+    "tests.test_mn::test_mn_parses_fixture",
+    "tests.test_mn::test_mn_validation_passes"
+  ],
+  "regression_count": 362
+}

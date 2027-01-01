@@ -1,0 +1,32 @@
+{
+  "state": "WI",
+  "fix_commit": "86533550561e513f694dd0eb89f73cba98eac478",
+  "fixed_on": "2026-12-12",
+  "clock": "2026-12-12",
+  "kind": "source abandoned for a new page",
+  "incident": {
+    "layoff-notices.html": "warn_v2/scrapers/fixtures/wi/layoff-notices-2026.html",
+    "layoff-notices-2025.html": "warn_v2/scrapers/fixtures/wi/layoff-notices-2025.html",
+    "sheet.json": "parent:warn_v2/scrapers/fixtures/wi/sample.json"
+  },
+  "responses": {
+    "https://dwd.wisconsin.gov/dislocatedworker/warn/": "layoff-notices.html",
+    "https://dwd.wisconsin.gov/dislocatedworker/warn": "layoff-notices.html",
+    "https://dwd.wisconsin.gov/dislocatedworker/layoff-notices": "layoff-notices.html",
+    "https://dwd.wisconsin.gov/dislocatedworker/layoff-notices/": "layoff-notices.html",
+    "https://dwd.wisconsin.gov/dislocatedworker/layoff-notices/2026": "layoff-notices.html",
+    "https://dwd.wisconsin.gov/dislocatedworker/layoff-notices/2025": "layoff-notices-2025.html",
+    "https://sheets.googleapis.com/v4/spreadsheets/*": "sheet.json"
+  },
+  "regression_exclude": [
+    "tests.test_wi::test_wi_effective_date",
+    "tests.test_wi::test_wi_extra_fields",
+    "tests.test_wi::test_wi_has_updates_populated",
+    "tests.test_wi::test_wi_html_stripped_from_company",
+    "tests.test_wi::test_wi_known_row",
+    "tests.test_wi::test_wi_notice_url",
+    "tests.test_wi::test_wi_parses_live_sample",
+    "tests.test_wi::test_wi_validation_passes"
+  ],
+  "regression_count": 402
+}

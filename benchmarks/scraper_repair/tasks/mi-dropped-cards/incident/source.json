@@ -1,0 +1,153 @@
+{
+ "TotalTime": 363,
+ "QueryTime": 198,
+ "Signature": null,
+ "Index": "sitecore_sxa_web_index",
+ "Count": 18,
+ "Results": [
+  {
+   "Id": "",
+   "Language": "en",
+   "Path": "",
+   "Url": "",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"search-results__section-content\">\r\n<div><a class=\"content-title-link\" href=\"\" target=\"_blank\"></a></div><div><h3>AUTOKINITON (Euclid Manufacturing Co.)</h3><ul><li><strong>Site address:</strong> 1500 Euclid Ave., Detroit, MI 48211</li><li><strong>County:</strong> Wayne</li><li><strong>Type of company action:</strong> Facility closure</li><li><strong>First layoff date:</strong> 1/18/2027</li><li><strong>Closure date:</strong> Not reported</li><li><strong>Number of jobs impacted:</strong> 136</li></ul></div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "",
+   "Language": "en",
+   "Path": "",
+   "Url": "",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"search-results__section-content\">\r\n<div><a class=\"content-title-link\" href=\"\" target=\"_blank\"></a></div><div><h3>Huron Shores Plastics</h3><ul><li><strong>Site address:</strong> 410 Ripley Blvd., Alpena, MI 49707</li><li><strong>County:</strong> Alpena</li><li><strong>Type of company action:</strong> Layoff</li><li><strong>Closure date:</strong> Not reported</li><li><strong>First layoff date:</strong> Beginning February 1, 2027</li><li><strong>Number of jobs impacted:</strong> 52</li></ul></div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "",
+   "Language": "en",
+   "Path": "",
+   "Url": "",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"search-results__section-content\">\r\n<div><a class=\"content-title-link\" href=\"\" target=\"_blank\"></a></div><div><h3>Grand River Analytics</h3><ul><li><strong>Site address:</strong> 99 Monroe Ave. NW, Grand Rapids, MI 49503</li><li><strong>County:</strong> Kent</li><li><strong>Type of company action:</strong> Layoff</li><li><strong>First layoff date:</strong> 1/29/2027</li><li><strong>Number of jobs impacted:</strong> 31</li></ul></div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "a703af1e-ee1f-4184-a230-a2bf48e459c8",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2026/01/20/17/42/Our-Next-Energy",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2026/01/20/17/42/our-next-energy",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2026/2026-01-06_WARN-Notice_Our-Next-Energy.pdf?rev=9bfdc6097a9341de87b50cfe4e98a64c\" target=\"_blank\" rel=\"noopener noreferrer\">Our Next Energy</a></div>\r\n            <div><p><strong>Type of company action:</strong> Layoff<br />\n<strong>City:</strong> Novi, Michigan<br />\n<strong>County:</strong> Oakland<br />\n<strong>Layoff date:</strong> January 6, 2026<br />\n<strong>Number of jobs impacted:</strong> 29</p></div>\r\n            <div>\r\n                \r\n                                    Layoff\r\n                                \r\n                                    2026\r\n                                \r\n                                    Oakland\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "2836088f-66c7-4654-9e35-25ea5dbf9ff6",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2026/01/20/20/22/Great-Lakes-Coca-Cola-Distribution",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2026/01/20/20/22/great-lakes-coca-cola-distribution",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2026/2026-01-14_WARN-Notice_Great-Lakes-Coca-Cola-Distribution-LLC.pdf?rev=af27e9a3b56d44b4ad74c71c08c50fbd\" target=\"_blank\" rel=\"noopener noreferrer\">Great Lakes Coca-Cola Distribution, LLC</a></div>\r\n            <div><p><strong>Type of company action:</strong> Closure<br />\n<strong>City:</strong> Lansing, Michigan<br />\n<strong>County:</strong> Ingham<br />\n<strong>Layoff date:</strong> April 3, 2026<br />\n<strong>Number of jobs impacted:</strong> 161</p></div>\r\n            <div>\r\n                \r\n                                    Closure\r\n                                \r\n                                    2026\r\n                                \r\n                                    Ingham\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "041eccc5-93c7-4635-9809-5ff9d059e242",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2025/04/15/17/04/Tribar-Technologies",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2025/04/15/17/04/tribar-technologies",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/Tribar-Technologies/2025-04-09_WARN-Notice_Tribar-Technologies_English.pdf?rev=60924e17798d4243bc101328cff43730\" target=\"_blank\" rel=\"noopener noreferrer\">Tribar Technologies</a></div>\r\n            <div><p><strong>Type of company action:</strong> Closure<br />\n<strong>City:</strong> Wixom, Michigan<br />\n<strong>County:</strong> Oakland<br />\n<strong>Commencing date:</strong> June 8, 2025<br />\n<strong>Number of jobs impacted:</strong> 188</p>\n<p><a href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/Tribar-Technologies/2025-04-09_WARN-Notice_Tribar-Technologies_Spanish.pdf?rev=14c207538cf64c66ad5787f0914063a5&amp;hash=F1FCA043D53EEE95E01EFE3B38432F5D\">WARN Notice &mdash; Tribar Technologies (Spanish)</a><br />\n<a href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/Tribar-Technologies/2025-04-10_WARN-Notice_Tribar-Technologies_Updated-Letter.pdf?rev=bc1f9ae3ed8a481d9c62711bd881b803&amp;hash=68FD91B41CA7FB35B83347C59DE8902B\">Updated Letter (4/10/25)</a></p></div>\r\n            <div>\r\n                \r\n                                    Closure\r\n                                \r\n                                    2025\r\n                                \r\n                                    Oakland\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "a83e9c64-bbb9-4767-8784-bf6ad353d63a",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2025/02/18/15/43/Jack-Cooper-LLC",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2025/02/18/15/43/jack-cooper-llc",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/2025-02-10_WARN-Notice_Jack-Cooper-LLC.pdf?rev=417cd5e017514e8aa451f8174f889bac\" target=\"_blank\" rel=\"noopener noreferrer\">Jack Cooper LLC</a></div>\r\n            <div><p><strong>Type of company action:</strong>&nbsp;Closure<br />\n<strong>City:</strong> Dimondale, Michigan<br />\n<strong>County:</strong> Eaton<br />\n<strong>Layoff date:</strong> February 8, 2025<br />\n<strong>Number of jobs impacted:</strong> 119</p></div>\r\n            <div>\r\n                \r\n                                    Closure\r\n                                \r\n                                    2025\r\n                                \r\n                                    Eaton\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "f1040be0-273c-44dd-827f-8ffbd0e43715",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2025/11/14/19/07/Freudenberg-Battery-Power-Systems-Midland",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2025/11/14/19/07/freudenberg-battery-power-systems-midland",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/2025-10-29_WARN-Notice_Freudenberg-Battery-Power-Systems-Midland.pdf?rev=ac6a0d754c4c49b6bb4fc4f2cba29375\" target=\"_blank\" rel=\"noopener noreferrer\">Freudenberg Battery Power Systems, LLC</a></div>\r\n            <div><p><strong>Type of company action:</strong> Company closure<br />\n<strong>City:</strong> Midland, Michigan<br />\n<strong>County:</strong> Midland <br />\n<strong>Commencing date:</strong> December 29, 2025<br />\n<strong>Number of jobs impacted:</strong> 107</p></div>\r\n            <div>\r\n                \r\n                                    Closure\r\n                                \r\n                                    2025\r\n                                \r\n                                    Midland\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "41f759d4-bc82-413c-9376-f68d4e953dbf",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2025/07/10/12/34/BRP-Marine-US-Inc",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2025/07/10/12/34/brp-marine-us-inc",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/2025-07-08_WARN-Notice_BRP-Marine-US-Inc.pdf?rev=c1321f6247554234871c3622be4789ac\" target=\"_blank\" rel=\"noopener noreferrer\">BRP Marine US Inc.</a></div>\r\n            <div><p><strong>Type of company action:</strong> Mass layoff<br />\n<strong>City:</strong> Lansing, Michigan<br />\n<strong>County:</strong> Ingham<br />\n<strong>Commencing date:</strong> July 8, 2025<br />\n<strong>Number of jobs impacted:</strong> 72</p></div>\r\n            <div>\r\n                \r\n                                    Layoff\r\n                                \r\n                                    2025\r\n                                \r\n                                    Ingham\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "4591c9a6-3f68-4b8c-ad65-7ed390f7c3bd",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2025/08/18/15/16/Davalor-Mold-Company",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2025/08/18/15/16/davalor-mold-company",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/2025-08-08_WARN-Notice_Davalor-Mold-Co.pdf?rev=fafa7c2df39c472f8a925a2b35215a41\" target=\"_blank\" rel=\"noopener noreferrer\">Davalor Mold Company, LLC</a></div>\r\n            <div><p><strong>Type of company action:</strong> Layoff<br />\n<strong>City:</strong> New Baltimore, Michigan<br />\n<strong>County:</strong> Macomb<br />\n<strong>Layoff date:</strong> October 3, 2025<br />\n<strong>Number of jobs impacted:</strong> 45</p></div>\r\n            <div>\r\n                \r\n                                    Layoff\r\n                                \r\n                                    2025\r\n                                \r\n                                    Macomb\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "e16fdebb-d2a3-4909-9805-38f3dc5ed42c",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2025/05/08/13/03/Quality-Metalcraft-Inc",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2025/05/08/13/03/quality-metalcraft-inc",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/2025-05-08_WARN-Notice_Quality-Metalcraft.pdf?rev=8292cf9a48d541b7a7f5d759196f0c55\" target=\"_blank\" rel=\"noopener noreferrer\">Quality Metalcraft, Inc.</a></div>\r\n            <div><p><strong>Type of company action:</strong> Permanent layoff<br />\n<strong>City:</strong> Sterling Heights, Michigan and Livonia, Michigan<br />\n<strong>County:</strong> Macomb, Wayne<br />\n<strong>Layoff date:</strong> Beginning April 21, 2025<br />\n<strong>Number of jobs impacted:</strong> 41</p></div>\r\n            <div>\r\n                \r\n                                    Layoff\r\n                                \r\n                                    2025\r\n                                \r\n                                    Macomb\r\n                                \r\n                                    Wayne\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "c00e7589-9b24-4e67-8ece-a9510656d5c1",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2025/12/17/21/35/C3-Industries-Inc",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2025/12/17/21/35/c3-industries-inc",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/2025-12-15_WARN-Notice_C3-Industries-Inc.pdf?rev=2124411748d9487ab84dbb26a2d19947\" target=\"_blank\" rel=\"noopener noreferrer\">C3 Industries, Inc.</a></div>\r\n            <div><p><strong>Type of company action:</strong> Closure<br />\n<strong>City:</strong> Webberville, Michigan<br />\n<strong>County:</strong> Ingham<br />\n<strong>Closure date:</strong> February 14, 2026<br />\n<strong>Number of jobs impacted: </strong>62</p></div>\r\n            <div>\r\n                \r\n                                    Closure\r\n                                \r\n                                    2025\r\n                                \r\n                                    Ingham\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "4f900f80-6e98-42c1-b8c9-d1256a470ff8",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2025/10/10/14/26/Anderton-Machining",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2025/10/10/14/26/anderton-machining",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/2025-09-24_WARN-Notice_Anderton-Machining.pdf?rev=01ec9b7c62e042dbbecca60fa1ca7cb9\" target=\"_blank\" rel=\"noopener noreferrer\">Anderton Machining</a></div>\r\n            <div><p><strong>Type of company action:</strong> Facility closure<br />\n<strong>City:</strong> Jackson, Michigan<br />\n<strong>County:</strong> Jackson<br />\n<strong>Layoff date:</strong> December 31, 2025<br />\n<strong>Number of jobs impacted:</strong> 41</p></div>\r\n            <div>\r\n                \r\n                                    Closure\r\n                                \r\n                                    2025\r\n                                \r\n                                    Jackson\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "bc35bedf-9990-40b8-aaf7-9c7c466e5739",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2026/01/12/18/55/Labcorp",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2026/01/12/18/55/labcorp",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2026/2026-01-07_WARN-Notice_Labcorp-Ann-Arbor.pdf?rev=2e9bb665986343b1b7765b26bfe1b4ac\" target=\"_blank\" rel=\"noopener noreferrer\">Labcorp Early Development Laboratories, Inc., and Laboratory Corporation of America Holdings (\u201cLabcorp\u201d)</a></div>\r\n            <div><p><strong>Type of company action:</strong> Facility closure <br />\n<strong>City:</strong> Ann Arbor, Michigan<br />\n<strong>County:</strong> Washtenaw<br />\n<strong>Layoff date:</strong> March 9, 2026<br />\n<strong>Number of jobs impacted:</strong> 76</p></div>\r\n            <div>\r\n                \r\n                                    Closure\r\n                                \r\n                                    2026\r\n                                \r\n                                    Washtenaw\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "9003b7e4-1609-4748-95af-d6a69c72d1f0",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2025/07/08/20/13/LEPFA",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2025/07/08/20/13/lepfa",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/2025-06-27_WARN-Notice_LEPFA-Combined-Updated.pdf?rev=192ab9d1c5ab49a8aacf9d4298f50a0c\" target=\"_blank\" rel=\"noopener noreferrer\">Lansing Entertainment and Public Facilities Authority (LEPFA)</a></div>\r\n            <div><p><strong>Type of company action:</strong> Layoff<br />\n<strong>City:</strong> Lansing, Michigan<br />\n<strong>County:</strong> Ingham<br />\n<strong>Commencing date:</strong> August 30, 2025<br />\n<strong>Number of jobs impacted:</strong> 181</p></div>\r\n            <div>\r\n                \r\n                                    Layoff\r\n                                \r\n                                    2025\r\n                                \r\n                                    Ingham\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "266f30c0-be04-4d46-b79a-408f71572755",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2025/07/10/12/38/Marshall-Excelsior-Co",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2025/07/10/12/38/marshall-excelsior-co",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/2025-07-08_WARN-Notice_Marshall-Excelsior-Co.pdf?rev=fb2f5515fffa4527b3eab8db7c323ac5\" target=\"_blank\" rel=\"noopener noreferrer\">Marshall Excelsior Co.</a></div>\r\n            <div><p><strong>Type of company action:</strong> Company Closure<br />\n<strong>City:</strong> Marshall, Michigan<br />\n<strong>County:</strong> Calhoun<br />\n<strong>Commencing date:</strong> September 26, 2025<br />\n<strong>Number of jobs impacted:</strong> 71</p></div>\r\n            <div>\r\n                \r\n                                    Closure\r\n                                \r\n                                    2025\r\n                                \r\n                                    Calhoun\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "f4f39a83-4523-4fac-80cb-5e0d982da776",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2025/11/17/19/53/Avancez",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2025/11/17/19/53/avancez",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/2025-11-07_WARN-Notice_Avancez.pdf?rev=dc2bc8bb74fe4038864b95f05dc9ff93\" target=\"_blank\" rel=\"noopener noreferrer\">Avancez</a></div>\r\n            <div><p><strong>Type of company action:</strong> Layoff<br />\n<strong>City:</strong> Hazel Park, Michigan<br />\n<strong>County:</strong> Oakland<br />\n<strong>Layoff date:</strong> December 5, 2025<br />\n<strong>Number of jobs impacted:</strong> 143</p></div>\r\n            <div>\r\n                \r\n                                    Layoff\r\n                                \r\n                                    2025\r\n                                \r\n                                    Oakland\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  },
+  {
+   "Id": "e396bdff-2bc4-4a3b-a3c9-735cc2e118a4",
+   "Language": "en",
+   "Path": "/sitecore/content/Websites/leo/Home/bureaus-agencies/wd/data-public-notices/Warn Notices/SearchData/2025/10/16/12/21/SimplyIOA",
+   "Url": "/leo/bureaus-agencies/wd/data-public-notices/warn-notices/searchdata/2025/10/16/12/21/simplyioa",
+   "Name": null,
+   "Html": "<div class=\"com-wrapper search-results__section\"><div class=\"p-1\">\r\n<div class=\"row\">\r\n    <div class=\"col-12 col-md-12 col-lg-12\">\r\n        <div class=\"search-results__section-content\">\r\n            <div><a class=\"content-title-link\" href=\"/leo/-/media/Project/Websites/leo/Documents/WD-DATA_PUBLIC_WARN_NOTICES4/2025/2025-10-15_WARN-Notice_SimplyIOA.pdf?rev=1f016a38ac6d42eb8d49bf2fbaaefbb1\" target=\"_blank\" rel=\"noopener noreferrer\">SimplyIOA, LLC</a></div>\r\n            <div><p><strong>Type of company action:</strong> Facility closure<br />\n<strong>Cities:</strong> Flint, Michigan<br />\n<strong>Counties:</strong> Genesee<br />\n<strong>Layoff date:</strong> December 2, 2025<br />\n<strong>Number of jobs impacted:</strong> 1 remote Michigan worker</p></div>\r\n            <div>\r\n                \r\n                                    Closure\r\n                                \r\n                                    2025\r\n                                \r\n                                    Genesee\r\n                                \r\n            </div>\r\n        </div>\r\n    </div>\r\n</div>\r\n</div></div>"
+  }
+ ]
+}

@@ -1,0 +1,14 @@
+{
+  "state": "MS",
+  "fix_commit": "c8b72f34e56b99ecbba2c0652a4c46da13fd5167",
+  "fixed_on": "2026-10-07",
+  "clock": "2026-10-07",
+  "kind": "PDF table layout",
+  "incident": {
+    "source.pdf": "warn_v2/scrapers/fixtures/ms/sample.pdf"
+  },
+  "regression_exclude": [
+    "tests.test_ms::test_ms_non_warn_rows_tagged"
+  ],
+  "regression_count": 370
+}

@@ -1,0 +1,11 @@
+{
+  "state": "NY",
+  "fix_commit": "0a48af915ee8b03cb67f3d6347d6044334cac204",
+  "fixed_on": "2026-12-01",
+  "clock": "2026-12-01",
+  "kind": "source changed format",
+  "incident": {
+    "source.csv": "warn_v2/scrapers/fixtures/ny/crosstab_utf16.csv"
+  },
+  "regression_count": 380
+}

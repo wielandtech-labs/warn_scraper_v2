@@ -1,0 +1,34 @@
+{
+  "state": "CO",
+  "fix_commit": "35d37a29aa0a0141265eedbbf60151dd0f0f1d7b",
+  "fixed_on": "2026-07-02",
+  "clock": "2026-07-02",
+  "kind": "only an old file is read",
+  "incident": {
+    "2026.csv": "warn_v2/scrapers/fixtures/co/2026.csv",
+    "2022.csv": "warn_v2/scrapers/fixtures/co/2022.csv",
+    "2021.csv": "warn_v2/scrapers/fixtures/co/sample.csv",
+    "2020.csv": "warn_v2/scrapers/fixtures/co/2020.csv",
+    "2019.csv": "warn_v2/scrapers/fixtures/co/2019.csv",
+    "2015.csv": "warn_v2/scrapers/fixtures/co/2015.csv"
+  },
+  "responses": {
+    "https://cdle.colorado.gov/employers/layoff-separations/layoff-warn-list": "landing.html",
+    "https://docs.google.com/spreadsheets/d/19jmo4Cwj933cmSBKV1t0zZ5O-2H5IpiLIhSH9MF8WF0/export*": "2026.csv",
+    "https://docs.google.com/spreadsheets/d/19jmo4Cwj933cmSBKV1t0zZ5O-2H5IpiLIhSH9MF8WF0/gviz*": "2026.csv",
+    "https://docs.google.com/spreadsheets/d/1YPKuuH-bU2ARJjXkFufY3f8_S8pnLusHbBY0RtapE3M/export*": "2022.csv",
+    "https://docs.google.com/spreadsheets/d/1YPKuuH-bU2ARJjXkFufY3f8_S8pnLusHbBY0RtapE3M/gviz*": "2022.csv",
+    "https://docs.google.com/spreadsheets/d/1HO8Fnm_4xey3Ctt6mYIig61Zx5iNq6_j_dlIaJvBS6o/export*": "2021.csv",
+    "https://docs.google.com/spreadsheets/d/1HO8Fnm_4xey3Ctt6mYIig61Zx5iNq6_j_dlIaJvBS6o/gviz*": "2021.csv",
+    "https://docs.google.com/spreadsheets/d/1Km1mSUnCGE3EtZQTnZEUwxbdDTOcDZmNx6bviTwl2jI/export*": "2020.csv",
+    "https://docs.google.com/spreadsheets/d/1Km1mSUnCGE3EtZQTnZEUwxbdDTOcDZmNx6bviTwl2jI/gviz*": "2020.csv",
+    "https://docs.google.com/spreadsheets/d/1GZEh1FUcHFfovdKeagTHFiv_P-PVVx64Bk4Szc963Gs/export*": "2019.csv",
+    "https://docs.google.com/spreadsheets/d/1GZEh1FUcHFfovdKeagTHFiv_P-PVVx64Bk4Szc963Gs/gviz*": "2019.csv",
+    "https://docs.google.com/spreadsheets/d/1dpKX0g31Fkv8Hs3k3cVCJ19ce4RANNlYSCwpEQA2nrI/export*": "2015.csv",
+    "https://docs.google.com/spreadsheets/d/1dpKX0g31Fkv8Hs3k3cVCJ19ce4RANNlYSCwpEQA2nrI/gviz*": "2015.csv"
+  },
+  "regression_exclude": [
+    "tests.test_co::test_co_validation_passes"
+  ],
+  "regression_count": 308
+}
