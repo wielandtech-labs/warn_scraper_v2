@@ -42,10 +42,13 @@ class Stats:
     indexed: int = 0
     no_section: int = 0
     unavailable: int = 0
+    failed: int = 0
 
 
 def item_section(text: str, item: str) -> str:
-    """The text under one item's heading, or '' when it has none."""
+    """The text under one item's heading, or '' when it has none. The longest,
+    when a table of contents names the item first."""
+    best = ""
     headings = list(_HEADING.finditer(text))
     for i, heading in enumerate(headings):
         if heading[1] != item:
@@ -53,8 +56,8 @@ def item_section(text: str, item: str) -> str:
         end = headings[i + 1].start() if i + 1 < len(headings) else len(text)
         if signature := _SIGNATURE.search(text, heading.end(), end):
             end = signature.start()
-        return text[heading.start():end].strip()
-    return ""
+        best = max(best, text[heading.start():end].strip(), key=len)
+    return best
 
 
 def passages(text: str, size: int = PASSAGE_CHARS) -> list[str]:
@@ -96,14 +99,21 @@ def index_filings(
         if page is None:
             stats.unavailable += 1
             continue
-        section = item_section(page_text(page[0]), _ITEM_OF[topic])
-        if not section:
-            log.warning("no item %s section in %s", _ITEM_OF[topic], url)
-            stats.no_section += 1
+        try:
+            section = item_section(page_text(page[0]), _ITEM_OF[topic])
+            if not section:
+                log.warning("no item %s section in %s", _ITEM_OF[topic], url)
+                stats.no_section += 1
+                continue
+            for position, text in enumerate(passages(section)[:MAX_PASSAGES]):
+                session.add(EvidencePassage(
+                    article_id=article_id, position=position, text=text.replace("\x00", "")))
+            session.commit()
+        except Exception:
+            # One odd report must not keep the later ones waiting every night.
+            log.exception("could not index %s", url)
+            session.rollback()
+            stats.failed += 1
             continue
-        for position, text in enumerate(passages(section)[:MAX_PASSAGES]):
-            session.add(EvidencePassage(
-                article_id=article_id, position=position, text=text.replace("\x00", "")))
-        session.commit()
         stats.indexed += 1
     return stats

@@ -1617,7 +1617,7 @@ def fetch_news_cmd(
         filings = index_filings(session, Web())
     click.echo(
         f"filings_indexed={filings.indexed} no_section={filings.no_section} "
-        f"unavailable={filings.unavailable}"
+        f"unavailable={filings.unavailable} failed={filings.failed}"
     )
 
 

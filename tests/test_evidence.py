@@ -31,6 +31,12 @@ def test_the_signature_ends_the_last_section():
     assert item_section(text, "2.05").endswith("Plant closes.")
 
 
+def test_a_table_of_contents_is_not_the_section():
+    contents = ("Item 2.05 Costs Associated with Exit or Disposal Activities 2 "
+                "Item 9.01 Financial Statements and Exhibits 3 ")
+    assert "closing the Ohio plant" in item_section(contents + REPORT, "2.05")
+
+
 def test_passages_keep_every_word_within_the_size():
     text = "One two three. " * 30 + "word " * 100 + "x" * 130
     cut = passages(text, size=60)
@@ -83,3 +89,19 @@ def test_index_reads_each_report_once_and_never_a_news_page(db, reports):
     web.asked.clear()
     index_filings(db, web, sleep=lambda _: None)
     assert "https://sec.test/a" not in web.asked
+
+
+def test_one_odd_report_does_not_stop_the_rest(db, reports, monkeypatch):
+    from warn_v2.evidence import filings
+
+    def page_text(html: str) -> str:
+        if html == "odd":
+            raise ValueError("odd")
+        return html
+
+    monkeypatch.setattr(filings, "page_text", page_text)
+    reports("https://sec.test/odd")
+    reports("https://sec.test/a")
+    web = FakeWeb({"https://sec.test/odd": "odd", "https://sec.test/a": REPORT})
+    stats = index_filings(db, web, sleep=lambda _: None)
+    assert (stats.failed, stats.indexed) == (1, 1)

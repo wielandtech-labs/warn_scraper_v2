@@ -75,6 +75,11 @@ def test_a_whole_question_finds_the_headline_that_answers_it(pg):
     assert _titles(pg, "close & | ! ( :* 'plant") != []  # operators are only text
 
 
+def test_a_hyphen_in_the_question_does_not_matter(pg):
+    _story(pg, _company(pg, "Acme"), "Acme announces cost cutting plan")
+    assert _titles(pg, "cost-cutting") == ["Acme announces cost cutting plan"]
+
+
 def test_filters(pg):
     acme, beta = _company(pg, "Acme"), _company(pg, "Beta")
     unit = _company(pg, "Acme Ohio LLC", canonical_company_id=acme.id)
@@ -129,3 +134,20 @@ def test_sec_reports_are_found_by_their_passages(pg):
     report.hidden_at = datetime.now(UTC)
     pg.flush()
     assert search_evidence(pg, "lost submarine tender") == []
+
+
+def test_one_report_on_two_merged_records_is_one_report(pg):
+    acme = _company(pg, "Acme")
+    unit = _company(pg, "Acme Ohio LLC", canonical_company_id=acme.id)
+    copies = [_story(pg, c, "ACME CORP: costs of closing sites", source="sec", fits=None)
+              for c in (acme, unit)]
+    for report in copies:
+        report.url = "https://sec.test/a"
+        for i, words in enumerate(["Closing Ohio.", "Closing Texas."]):
+            pg.add(EvidencePassage(article_id=report.id, position=i, text=words))
+    pg.flush()
+    assert sorted(e.text for e in search_evidence(pg, "closing")) == [
+        "Closing Ohio.", "Closing Texas."]
+    copies[0].hidden_at = datetime.now(UTC)
+    pg.flush()
+    assert search_evidence(pg, "closing") == []

@@ -92,10 +92,10 @@ def search_evidence(
     headlines = ranked(CompanyArticle.title).where(CompanyArticle.source != "sec")
     filings = ranked(
         CompanyArticle.title + " " + EvidencePassage.text,
-        EvidencePassage.id, EvidencePassage.text,
+        EvidencePassage.id, EvidencePassage.text, EvidencePassage.position,
     ).join(EvidencePassage, EvidencePassage.article_id == CompanyArticle.id)
 
-    rows = [(a, cid, score, None, a.title) for a, cid, score in session.execute(headlines)]
+    rows = [(a, cid, score, None, a.title, 0) for a, cid, score in session.execute(headlines)]
     rows += [tuple(row) for row in session.execute(filings)]
     rows.sort(key=lambda r: (-r[2], -r[0].published_on.toordinal(), r[0].id, r[3] or 0))
 
@@ -104,18 +104,18 @@ def search_evidence(
     names = {cid: name for cid, name in session.execute(
         select(Company.id, Company.name).where(Company.id.in_(groups))
     )}
-    seen: set[tuple[int, str | int]] = {
-        (cid, story_key(title)) for cid, title in session.execute(
-            select(root, CompanyArticle.title)
+    hidden = {
+        (cid, _story(a)) for a, cid in session.execute(
+            select(CompanyArticle, root)
             .join(Company, Company.id == CompanyArticle.company_id)
-            .where(CompanyArticle.hidden_at.is_not(None), CompanyArticle.source != "sec",
-                   root.in_(groups))
+            .where(CompanyArticle.hidden_at.is_not(None), root.in_(groups))
         )
     }
+    seen: set[tuple[int, str, int]] = set()
     found: list[Evidence] = []
-    for a, cid, score, passage_id, text in rows:
-        key = (cid, passage_id or story_key(a.title))
-        if key in seen:
+    for a, cid, score, passage_id, text, position in rows:
+        key = (cid, _story(a), position)
+        if key in seen or key[:2] in hidden:
             continue
         seen.add(key)
         found.append(Evidence(
@@ -126,3 +126,9 @@ def search_evidence(
         if len(found) == limit:
             break
     return found
+
+
+def _story(a: CompanyArticle) -> str:
+    """The same for every copy of a story. SEC titles are ours, so different
+    reports can share one."""
+    return a.url if a.source == "sec" else story_key(a.title)
