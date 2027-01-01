@@ -604,3 +604,17 @@ export interface EventReviewItem {
 }
 
 export type EventOverrideAction = "split" | "join" | "confirm";
+
+/** Whether questions can be asked now, and if not, why. */
+export interface AskStatus {
+  available: boolean;
+  message: string | null;
+}
+
+export interface AnswerOut {
+  answered: boolean;
+  /** Markdown; its links were checked by the server. */
+  answer: string;
+  sources: { url: string; label: string }[];
+  data_as_of: string | null;
+}

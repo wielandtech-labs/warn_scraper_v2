@@ -249,6 +249,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <Link className="hover:underline" to="/faq">FAQ</Link>
             </FooterColumn>
             <FooterColumn title="Data">
+              <Link className="hover:underline" to="/ask">Ask a question</Link>
               <Link className="hover:underline" to="/states">Browse states</Link>
               <Link className="hover:underline" to="/api-docs">Data &amp; API</Link>
               <Link className="hover:underline" to="/api-docs" hash="ai-assistants">AI assistants (MCP)</Link>

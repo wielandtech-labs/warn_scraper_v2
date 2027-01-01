@@ -28,6 +28,7 @@ _APP_PAGES = [
     "/",
     "/notices",
     "/radar",
+    "/ask",
     "/companies",
     "/map",
     "/stats",

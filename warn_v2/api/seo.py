@@ -139,6 +139,11 @@ _APP_PAGES_META: dict[str, tuple[str, str]] = {
         "A calendar of upcoming US layoffs and plant closures from WARN notices, "
         "by the day they take effect. Filter by state, industry, and size.",
     ),
+    "/ask": (
+        "Ask About US Layoffs — Answers With Sources — WARN Index",
+        "Ask a question about US layoffs and plant closures in plain words. An AI "
+        "model answers from WARN notices, company reports and headlines, with links.",
+    ),
     "/companies": (
         "Companies & Corporate Families — WARN Layoff Database — WARN Index",
         "Track the employers behind US WARN layoffs, de-duplicated and enriched "

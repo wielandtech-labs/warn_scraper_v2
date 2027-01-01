@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 
 from warn_v2.api import create_app
 from warn_v2.api.routes import radar, reports, stats
+from warn_v2.ask import answer as asking
 from warn_v2.auth import hash_password
 from warn_v2.db.models import (
     Base,
@@ -210,6 +211,39 @@ def test_footer_leads_to_the_mcp_instructions(ui: Ui) -> None:
     top, header = heading.bounding_box(), ui.page.locator("header").first.bounding_box()
     assert top and header and top["y"] >= header["y"] + header["height"]
     expect(ui.page.get_by_text("https://warnindex.com/mcp", exact=True)).to_be_visible()
+
+
+def test_a_question_gets_an_answer_with_links(ui: Ui, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Links and bold are shown as such, and HTML in an answer as text."""
+    url = "https://warnindex.com/notices?state=TX"
+    given = asking.Answer(
+        asking.ANSWERED,
+        f"**[300 workers]({url})** in Texas <img src=x>.\n\n- One\n- [Two]({url})\n\n"
+        f"| State | Workers |\n|---|---|\n| Texas | 300 |",
+        [{"url": url, "label": "300 workers"}], date(2027, 1, 1))
+    asked = []
+    monkeypatch.setattr(asking, "service", lambda: (None, None))
+    monkeypatch.setattr(asking, "has_budget", lambda db, model: True)
+    monkeypatch.setattr(asking, "ask", lambda q, *rest: asked.append(q) or given)
+    ui.page.goto("/")
+    ui.page.get_by_role("link", name="Ask a question").click()
+    ui.page.get_by_label("Your question").fill("  How many in Texas? ")
+    ui.page.get_by_role("button", name="Ask", exact=True).click()
+    link = ui.page.get_by_role("link", name="300 workers")
+    expect(link).to_have_attribute("href", url)
+    expect(ui.page.get_by_text("in Texas <img src=x>.")).to_be_visible()
+    expect(ui.page.get_by_role("link", name="Two")).to_be_visible()
+    expect(ui.page.get_by_role("cell", name="300")).to_be_visible()
+    expect(ui.page.get_by_text("Data as of")).to_be_visible()
+    assert asked == ["How many in Texas?"]
+    assert ui.errors == []
+
+
+def test_questions_say_when_they_are_closed(ui: Ui) -> None:
+    ui.page.goto("/ask")
+    expect(ui.page.get_by_text("Questions are not available right now")).to_be_visible()
+    ui.page.get_by_label("Your question").fill("How many in Texas?")
+    expect(ui.page.get_by_role("button", name="Ask", exact=True)).to_be_disabled()
 
 
 def test_radar_calendar_opens_a_day(

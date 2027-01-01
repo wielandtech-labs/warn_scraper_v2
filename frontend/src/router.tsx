@@ -14,6 +14,7 @@ import { DEFAULT_SINCE, windowFor } from "./lib/timelapse";
 import { NoticesPage } from "./routes/notices";
 import { NoticeDetail } from "./routes/notice-detail";
 import { RadarPage } from "./routes/radar";
+import { AskPage } from "./routes/ask";
 import { CompaniesPage } from "./routes/companies";
 import { CompanyDetail } from "./routes/company-detail";
 import { StatesIndexPage } from "./routes/states-index";
@@ -374,6 +375,11 @@ const methodologyRoute = createRoute({
   path: "/methodology",
   component: MethodologyPage,
 });
+const askRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/ask",
+  component: AskPage,
+});
 const faqRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/faq",
@@ -479,6 +485,7 @@ const routeTree = rootRoute.addChildren([
   warnActRoute,
   miniWarnLawsRoute,
   methodologyRoute,
+  askRoute,
   faqRoute,
   citedByRoute,
   donateRoute,
