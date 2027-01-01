@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from unittest.mock import MagicMock
 
 import pytest
 from fastapi.testclient import TestClient
@@ -85,6 +86,15 @@ def test_create_subscription_sends_confirmation(api_client, db, sent):
     assert sub.confirmed_at is None  # unconfirmed until the link is clicked
     assert len(sent) == 1
     assert sub.confirm_token in sent[0]["text"]
+
+
+@pytest.mark.parametrize("path", ["/api/subscriptions", "/api/subscriptions/manage-link"])
+def test_overlong_email_never_reaches_the_regex(api_client, db, sent, monkeypatch, path):
+    """Regression (w_homelab#2933): the length is checked before the email regex."""
+    regex = MagicMock()
+    monkeypatch.setattr("warn_v2.api.routes.subscriptions._EMAIL_RE", regex)
+    assert api_client.post(path, json={"email": "a@" + "." * 400 + "@"}).status_code == 422
+    regex.match.assert_not_called()
 
 
 def test_invalid_email_rejected(api_client, db, sent):
