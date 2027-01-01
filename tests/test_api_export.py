@@ -347,6 +347,8 @@ def test_json_export_keeps_formula_text_unchanged(api_client, db):
 
 
 def test_notices_export_uses_the_canonical_company_name(api_client, db):
+    """Merged spelling variants share one name. The export and the weekly dataset
+    listed Meta twice (feat/dataset-canonical-names-api-filters)."""
     meta = Company(name="Meta Platforms, Inc.")
     db.add(meta)
     db.flush()
