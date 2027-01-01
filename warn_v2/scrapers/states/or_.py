@@ -18,17 +18,9 @@ parse() reads that blob and maps it to NoticeRow.
 
 Notification Date format: "M/D/YYYY h:mm:ss AM"  (time component always midnight).
 
-Historical backfill (``warn-v2 backfill-historical --state OR``) ingests two
-complementary sources (see the "Historical backfill" section below):
+Historical backfill (``warn-v2 backfill-historical --state OR``) re-reads the
+bundled capture union:
 
-* **Socrata** — the official dataset ``data.oregon.gov/resource/ijbz-jpx8``
-  (2020-03+, ~2-month publish lag). One row per worksite *and* layoff phase;
-  ``parse_or_socrata`` re-groups them per (warn #, company, city) so
-  same-site phases don't collide on ``notice_id``. ``company_name`` here is
-  often a *facility* label ("Walker Rd - Hillsboro") where the HECC list view
-  (and therefore the live scraper / existing prod rows) shows the legal
-  employer — expect near-miss duplicates against live-scraped rows at
-  dry-run time and plan a ``mark-superseded`` review pass.
 * **Bundled capture union** — ``warn_v2/scrapers/data/or_archive.tar.gz``
   holds ``or_hecc_union.csv``, a frozen union of 2024-2026 Wayback captures
   of this very list app taken while it still held full history (the live app
@@ -40,11 +32,18 @@ complementary sources (see the "Historical backfill" section below):
   variant with a non-empty date over a dateless one, then (b) the newest
   capture; drop rows whose date cell is empty (the ~390 oldest, 1990s-era —
   their dates exist only in per-notice scan PDFs); drop tracks present in
-  the Socrata dataset (so the two backfill members never overlap); write the
-  survivors to CSV sorted by track. A single 2025-05/06 crawl epoch already
+  the Socrata dataset described below; write the survivors to CSV sorted by
+  track. A single 2025-05/06 crawl epoch already
   recovers 1,045 of the ~1,050 rows the app reported, so the union is
   effectively the complete dated history (1989-2020-03 plus a few dozen
   rows Socrata is missing, mostly Jan-Mar 2020).
+
+The 2026-07-10 backfill also read ``data.oregon.gov`` dataset ijbz-jpx8
+(2020-03+, one row per worksite, often under a *facility* label such as
+"Walker Rd - Hillsboro"). The state took it private in 2026 (found 2026-12-22)
+and no copy of it is bundled, so its rows, which keep that ``source_url``, can't
+be re-read. Where a site's name, city and date equal the notice's, the site row
+and the HECC total share a ``notice_id`` and this scraper keeps the total on it.
 """
 from __future__ import annotations
 
@@ -224,15 +223,11 @@ class ORScraper:
 
 
 # ---------------------------------------------------------------------------
-# Historical backfill: Socrata dataset + bundled Wayback capture union
+# Historical backfill: bundled Wayback capture union
 # ---------------------------------------------------------------------------
 # See the module docstring for source semantics and the union regeneration
 # procedure.
 
-_SOCRATA_URL = "https://data.oregon.gov/resource/ijbz-jpx8.json"
-_SOCRATA_PAGE_SIZE = 1000
-# Member name used for the live-fetched Socrata payload in Mode-3b dispatch.
-SOCRATA_MEMBER = "socrata_ijbz-jpx8.json"
 _ARCHIVE_TGZ = Path(__file__).resolve().parent.parent / "data" / "or_archive.tar.gz"
 
 
@@ -275,106 +270,6 @@ def parse_hecc_list_page(html: bytes | str) -> list[dict]:
                 }
             )
     return out
-
-
-def _fetch_or_socrata() -> bytes:
-    """Fetch the full Socrata dataset, paginated, as one JSON list."""
-    rows: list[dict] = []
-    offset = 0
-    while True:
-        params = {
-            "$limit": _SOCRATA_PAGE_SIZE,
-            "$offset": offset,
-            "$order": ":id",
-        }
-        try:
-            r = httpx.get(
-                _SOCRATA_URL, params=params, headers=_UA,
-                timeout=60, follow_redirects=True,
-            )
-            r.raise_for_status()
-        except httpx.HTTPError as e:
-            raise ScrapeFailed(f"OR: GET {_SOCRATA_URL} offset={offset}: {e}") from e
-        page = r.json()
-        rows.extend(page)
-        if len(page) < _SOCRATA_PAGE_SIZE:
-            break
-        offset += _SOCRATA_PAGE_SIZE
-    return json.dumps(rows).encode()
-
-
-def _iso_date(raw: object) -> date | None:
-    """Parse Socrata's '2026-05-13T00:00:00.000' floating timestamps."""
-    s = as_str(raw) or ""
-    if len(s) < 10:
-        return None
-    try:
-        return date.fromisoformat(s[:10])
-    except ValueError:
-        return None
-
-
-def parse_or_socrata(raw: bytes) -> list[NoticeRow]:
-    """Parse the Socrata dataset into one NoticeRow per (warn #, company, city).
-
-    The dataset publishes one row per worksite *and* per layoff phase of the
-    same notice (e.g. one warn # can carry 19 Kroger store rows, or 6 phased
-    reductions at a single Sulzer site). Same-site phases share (employer,
-    received_date, city) and would collide on ``notice_id``, so each group is
-    collapsed: layoff counts are summed and ``effective_date`` is the earliest
-    phase's layoff_date (when job losses begin); ``closure_type`` comes from
-    the largest phase. Distinct worksites keep their own rows.
-    """
-    try:
-        data = json.loads(raw)
-    except Exception as e:
-        raise ParseFailed(f"OR socrata: JSON decode error: {e}") from e
-    if not isinstance(data, list) or not data:
-        raise ParseFailed("OR socrata: no rows in payload")
-
-    groups: dict[tuple[str, str, str], list[dict]] = {}
-    for r in data:
-        if not isinstance(r, dict):
-            continue
-        key = (
-            as_str(r.get("warn")) or "",
-            as_str(r.get("company_name")) or "",
-            as_str(r.get("city")) or "",
-        )
-        groups.setdefault(key, []).append(r)
-
-    rows: list[NoticeRow] = []
-    for (warn, employer, city), grp in groups.items():
-        if not employer:
-            continue
-        notice_date = _iso_date(grp[0].get("received_date"))
-        if notice_date is None:
-            continue
-        counts = [
-            int(g["laid_off"]) for g in grp if str(g.get("laid_off", "")).isdigit()
-        ]
-        effective = min(
-            (d for d in (_iso_date(g.get("layoff_date")) for g in grp) if d),
-            default=None,
-        )
-        largest = max(
-            grp,
-            key=lambda g: int(g["laid_off"]) if str(g.get("laid_off", "")).isdigit() else -1,
-        )
-        rows.append(
-            NoticeRow(
-                state="OR",
-                employer=employer,
-                notice_date=notice_date,
-                effective_date=effective,
-                layoff_count=sum(counts) if counts else None,
-                city=city or None,
-                closure_type=as_str(largest.get("layoff_type")),
-                source_url=_SOCRATA_URL,
-                extra={"track_number": warn},
-            )
-        )
-    return rows
 
 
 def parse_or_archive_csv(raw: bytes) -> list[NoticeRow]:
@@ -420,16 +315,8 @@ def parse_or_archive_csv(raw: bytes) -> list[NoticeRow]:
 
 
 def or_backfill_files() -> list[tuple[str, bytes]]:
-    """Backfill Mode-3b members: the bundled union CSV + a live Socrata fetch.
-
-    Socrata is fetched first so a transient outage fails the run before
-    anything ingests — just rerun. The union member sorts first for
-    deterministic ingest order.
-    """
-    socrata = _fetch_or_socrata()
-    files = load_archive(_ARCHIVE_TGZ)
-    files.append((SOCRATA_MEMBER, socrata))
-    return files
+    """Backfill Mode-3b members: the bundled capture union CSV."""
+    return load_archive(_ARCHIVE_TGZ)
 
 
 register(ORScraper())

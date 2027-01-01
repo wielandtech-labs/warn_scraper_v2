@@ -3,7 +3,7 @@
 - **To:** ⚠ HECC OWI — no records email verified yet; HECC's general contact page lists info.HECC@hecc.oregon.gov (confirm before sending). This is an **existence inquiry**, not yet a formal request: the WARN site states records are retained for only six years, so pre-2020 records may no longer exist.
 - **Method:** email
 - **Statute:** Oregon Public Records Law, ORS 192.311 et seq.
-- **Years sought:** pre-2020 (existence inquiry first; also check the `data.oregon.gov` Socrata dataset `ijbz-jpx8` before sending — it may hold older rows)
+- **Years sought:** pre-2020 (existence inquiry first; the `data.oregon.gov` dataset `ijbz-jpx8` started 2020-03 and has been private since 2026, so it can't help)
 - **Verified:** 2026-06-12 — ccwd.hecc.oregon.gov/Layoff/WARN states "HECC OWI will only retain WARN records for six years"
 
 **Subject:** Inquiry — availability of WARN Act notices older than six years
