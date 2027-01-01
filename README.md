@@ -17,6 +17,7 @@
   <br>
   <a href="https://huggingface.co/datasets/warn-index/us-warn-layoffs"><img src="https://img.shields.io/badge/Hugging%20Face-dataset-FFD21E?logo=huggingface&logoColor=black" alt="Hugging Face dataset"></a>
   <a href="https://www.kaggle.com/datasets/warnindex/us-warn-act-layoff-notices-1989-2026"><img src="https://img.shields.io/badge/Kaggle-dataset-20BEFF?logo=kaggle&logoColor=white" alt="Kaggle dataset"></a>
+  <a href="https://mcptry.com/servers/io.github.wielandtech-labs/warn-index"><img src="https://mcptry.com/badge/io.github.wielandtech-labs/warn-index" alt="MCP server status on mcptry"></a>
   <a href="https://bsky.app/profile/warnindex.com"><img src="https://img.shields.io/badge/Bluesky-%40warnindex.com-1185FE?logo=bluesky&logoColor=white" alt="Bluesky: @warnindex.com"></a>
 </p>
 
