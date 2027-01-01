@@ -11,7 +11,7 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from warn_v2.db.models import Base, Company, CompanyArticle, EvidencePassage
+from warn_v2.db.models import Base, Company, CompanyArticle, EvidencePassage, Notice
 from warn_v2.evidence.search import search_evidence
 
 _PG_URL = os.environ.get("TEST_POSTGRES_URL")
@@ -151,3 +151,46 @@ def test_one_report_on_two_merged_records_is_one_report(pg):
     copies[0].hidden_at = datetime.now(UTC)
     pg.flush()
     assert search_evidence(pg, "closing") == []
+
+
+def _letter(pg: Session, key: str, words: str, *, company: Company | None = None,
+            employer="Acme Ohio", day: date | None = date(2026, 5, 1), **kw) -> None:
+    pg.add(Notice(notice_id=key, state="OH", employer=employer, notice_date=day,
+                  company_id=company.id if company else None, pdf_path=f"{key}.pdf", **kw))
+    pg.flush()
+    pg.add(EvidencePassage(notice_id=key, position=0, text=words))
+    pg.flush()
+
+
+def test_letters_are_found_with_their_notice(pg):
+    acme = _company(pg, "Acme")
+    unit = _company(pg, "Acme Ohio LLC", canonical_company_id=acme.id)
+    _letter(pg, "a", "We lost the submarine contract.", company=unit)
+    _letter(pg, "b", "We lost the submarine contract.", company=acme)  # the same, another site
+    _letter(pg, "old", "An older submarine letter.", company=acme, is_superseded=True)
+    _letter(pg, "empty", "", employer="Submarine Works")
+    [found] = search_evidence(pg, "submarine")
+    assert (found.kind, found.company_id, found.company) == ("letter", acme.id, "Acme")
+    assert (found.article_id, found.topic, found.published_on) == (None, None, date(2026, 5, 1))
+    assert found.url.endswith(f"/notices/{found.notice_id}")
+    assert found.source_name == "WARN letter to Ohio"
+    assert search_evidence(pg, "submarine", topic="closure") == []
+
+
+def test_letter_filters_and_notices_without_company_or_date(pg):
+    acme = _company(pg, "Acme")
+    _letter(pg, "a", "Closing for lack of demand.", company=acme, day=date(2024, 1, 1))
+    _letter(pg, "b", "Closing after a fire.", employer="Beta", day=None)
+    _letter(pg, "c", "Closing after a flood.", employer="Gamma", day=None,
+            effective_date=date(2026, 6, 1))
+    _story(pg, acme, "Acme closing")
+
+    def keys(**kw) -> set[str | None]:
+        return {e.notice_id for e in search_evidence(pg, "closing", **kw)}
+
+    assert keys() == {"a", "b", "c", None}
+    assert keys(company_id=acme.id) == {"a", None}
+    assert keys(after=date(2026, 5, 15)) == {"c"}
+    assert keys(before=date(2024, 6, 1)) == {"a"}
+    [beta] = [e for e in search_evidence(pg, "fire")]
+    assert (beta.company_id, beta.company, beta.published_on) == (None, "Beta", None)
