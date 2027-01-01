@@ -11,8 +11,17 @@ import pytest
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
-from warn_v2.db.models import Base, Company, CompanyArticle, EvidencePassage, Notice
+from warn_v2.db.models import (
+    VECTOR_SIZE,
+    Base,
+    Company,
+    CompanyArticle,
+    EvidencePassage,
+    EvidenceVector,
+    Notice,
+)
 from warn_v2.evidence.search import search_evidence
+from warn_v2.evidence.vectors import embed_evidence
 
 _PG_URL = os.environ.get("TEST_POSTGRES_URL")
 
@@ -28,7 +37,7 @@ def pg() -> Iterator[Session]:
     admin = create_engine(_PG_URL, isolation_level="AUTOCOMMIT")
     with admin.connect() as conn:
         conn.execute(text(f'CREATE SCHEMA "{schema}"'))
-    engine = create_engine(_PG_URL, connect_args={"options": f"-csearch_path={schema}"})
+    engine = create_engine(_PG_URL, connect_args={"options": f"-csearch_path={schema},public"})
     try:
         Base.metadata.create_all(engine)
         with Session(engine) as session:
@@ -194,3 +203,61 @@ def test_letter_filters_and_notices_without_company_or_date(pg):
     assert keys(before=date(2024, 6, 1)) == {"a"}
     [beta] = [e for e in search_evidence(pg, "fire")]
     assert (beta.company_id, beta.company, beta.published_on) == (None, "Beta", None)
+
+
+class _Fake:
+    """Two meanings: texts about money and the rest. Records what it was given."""
+
+    def __init__(self) -> None:
+        self.seen: list[str] = []
+
+    def texts(self, texts) -> list[list[float]]:
+        self.seen += texts
+        return [self.question(t) for t in texts]
+
+    def question(self, question: str) -> list[float]:
+        money = any(w in question.lower() for w in ("money", "cash", "debt"))
+        return [1.0, 0.1 if money else 1.0] + [0.0] * (VECTOR_SIZE - 2)
+
+
+def test_search_by_meaning_needs_no_shared_word(pg):
+    fake = _Fake()
+    acme, beta = _company(pg, "Acme"), _company(pg, "Beta")
+    _story(pg, acme, "Acme opens a cafe")
+    _story(pg, acme, "Acme is drowning in debt", day=date(2024, 1, 1))
+    _story(pg, acme, "Acme cash is hidden", hidden_at=datetime.now(UTC))
+    rejected = _story(pg, acme, "Acme cash rejected later", fits=None)
+    report = _story(pg, beta, "BETA CORP: costs of closing sites", source="sec", fits=None)
+    pg.add(EvidencePassage(article_id=report.id, position=0, text="We ran out of cash."))
+    _letter(pg, "a", "Our debt is due.", company=acme)
+    _letter(pg, "empty", "")
+    stats = embed_evidence(pg, fake)
+    assert (stats.embedded, stats.left) == (5, 0)
+    assert {"BETA CORP: We ran out of cash.", "Acme Ohio: Our debt is due."} <= set(fake.seen)
+    assert not any("hidden" in t or "costs of closing" in t for t in fake.seen)
+    rejected.fits = False
+    pg.flush()
+
+    def found(**kw) -> list[str]:
+        return [e.text for e in search_evidence(
+            pg, "money?", meaning=fake.question("money?"), **kw)]
+
+    assert search_evidence(pg, "money?") == []
+    assert set(found()[:3]) == {
+        "Acme is drowning in debt", "We ran out of cash.", "Our debt is due."}
+    assert found()[3:] == ["Acme opens a cafe"]
+    assert found(company_id=beta.id) == ["We ran out of cash."]
+    assert found(before=date(2024, 6, 1)) == ["Acme is drowning in debt"]
+    assert "Our debt is due." not in found(topic="closure")
+
+
+def test_embedding_continues_and_follows_its_source(pg):
+    acme = _company(pg, "Acme")
+    first = _story(pg, acme, "Acme closes")
+    assert embed_evidence(pg, _Fake(), max_minutes=0).left == 1
+    assert embed_evidence(pg, _Fake()).embedded == 1
+    _story(pg, acme, "Acme closes again")
+    assert embed_evidence(pg, _Fake()).embedded == 1
+    pg.delete(first)
+    pg.commit()
+    assert pg.query(EvidenceVector).count() == 1

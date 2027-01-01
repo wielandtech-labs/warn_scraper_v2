@@ -155,6 +155,8 @@ def test_common_words_of_the_greeting_are_not_names():
     "The jobs end due to the sale and the chief elected officer is as follows: Zelda Madeup.",
     "Dislocated Worker Unit PO Box 1 Madison, WI 53707 Zelda Madeup jobs end due to the sale.",
     "Maureen Madeup, Department of Labor, was told that the jobs end due to the sale.",
+    "I asked Zelda to share the reasons behind the sale with us.",
+    "Zelda emphasized that the sale is not about the quality of the work.",
 ])
 def test_names_that_once_got_through(leak):
     from warn_v2.evidence.letters import prose

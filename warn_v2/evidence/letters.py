@@ -109,7 +109,10 @@ _PERSON = re.compile(
     rf"|\b(?:{_FIRST_NAMES}) (?:[A-Z]\.? )?[A-Z][a-z]"
     # A letter typed in capitals.
     rf"|\b(?:{_FIRST_NAMES.upper()}) (?:[A-Z]\.? )?[A-Z]{{2}}"
-    rf"|\b(?:MR|MRS|MS|MAYOR|GOVERNOR|SENATOR)\b\.? [A-Z]{{2}}")
+    rf"|\b(?:MR|MRS|MS|MAYOR|GOVERNOR|SENATOR)\b\.? [A-Z]{{2}}"
+    # A talk with somebody, who may go by a first name: "I asked Chip to ...".
+    r"|\b(?:I|[Hh]e|[Ss]he) (?:asked|told|informed|said|met|spoke)\b"
+    r"|\b(?!(?:We|They|It)\b)[A-Z][a-z]+ emphasi[sz]ed\b")
 _COMPANY = re.compile(r"\b(?:inc|llc|llp|lp|corp|corporation|company|co|ltd|group)\b", re.I)
 # "FROM: ... DATE: ...": a memo's or a form's fields, not a sentence. A page
 # header in the middle of one repeats the addressee.

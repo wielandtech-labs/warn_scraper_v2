@@ -5,7 +5,7 @@ branch instead.  These need a real server, so they are skipped unless
 ``TEST_POSTGRES_URL`` is set, e.g.::
 
     docker run --rm -d --name wv2-pg -e POSTGRES_PASSWORD=pw \
-        -p 127.0.0.1:55432:5432 postgres:17-alpine
+        -p 127.0.0.1:55432:5432 pgvector/pgvector:0.8.7-pg17
     TEST_POSTGRES_URL=postgresql+psycopg://postgres:pw@127.0.0.1:55432/postgres \
         python -m pytest tests/test_upsert_postgres.py
 
@@ -56,7 +56,7 @@ def pg() -> Iterator[Session]:
     admin = create_engine(_PG_URL, isolation_level="AUTOCOMMIT")
     with admin.connect() as conn:
         conn.execute(text(f'CREATE SCHEMA "{schema}"'))
-    engine = create_engine(_PG_URL, connect_args={"options": f"-csearch_path={schema}"})
+    engine = create_engine(_PG_URL, connect_args={"options": f"-csearch_path={schema},public"})
     try:
         Base.metadata.create_all(engine)
         with Session(engine) as session:

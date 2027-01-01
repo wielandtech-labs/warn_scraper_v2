@@ -4,7 +4,9 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
+from pgvector.sqlalchemy import HALFVEC
 from sqlalchemy import (
+    DDL,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -210,6 +212,42 @@ class EvidencePassage(Base):
             "(article_id IS NULL) <> (notice_id IS NULL)", name="ck_evidence_passages_one_source"
         ),
     )
+
+
+VECTOR_SIZE = 768
+
+
+class EvidenceVector(Base):
+    """The meaning of a headline or a passage, for search by meaning (Postgres only).
+
+    Written by warn_v2.evidence.vectors. A table of its own, so that reading
+    articles doesn't read these. Two bytes a number: as good for ranking as four.
+    """
+
+    __tablename__ = "evidence_vectors"
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    # Exactly one of these two is set.
+    article_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("company_articles.id", ondelete="CASCADE"), unique=True
+    )
+    passage_id: Mapped[int | None] = mapped_column(
+        BigInteger, ForeignKey("evidence_passages.id", ondelete="CASCADE"), unique=True
+    )
+    embedding: Mapped[list[float]] = mapped_column(HALFVEC(VECTOR_SIZE), nullable=False)
+
+    __table_args__ = (
+        CheckConstraint(
+            "(article_id IS NULL) <> (passage_id IS NULL)", name="ck_evidence_vectors_one_source"
+        ),
+    )
+
+
+# For tables built from the models (tests, benchmarks); production has a migration.
+event.listen(
+    EvidenceVector.__table__, "before_create",
+    DDL("CREATE EXTENSION IF NOT EXISTS vector SCHEMA public").execute_if(dialect="postgresql"),
+)
 
 
 class CompanyMergeOverride(Base):
