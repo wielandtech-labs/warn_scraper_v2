@@ -7,6 +7,10 @@ Data:   Cumulative Excel workbook (ADA-compliant version of the Tableau
         so ``fetch()`` reads the current link from the page.  The sibling "WARN
         Data by Year" workbook is an aggregate table, not notices.
 
+The site sits behind a Cloudflare challenge (since 2026-12-31) that 403s httpx's
+TLS fingerprint regardless of User-Agent; ``_get()`` uses curl_cffi with
+``impersonate="chrome"`` (same fix as MD and TN).
+
 Excel columns (12, A-L):
   Company | Street Address | City | County | State | ZIP |
   Notice Type | Number of Employees Affected | Notice Date | Layoff Date |
@@ -37,9 +41,10 @@ from collections import defaultdict
 from datetime import date, datetime
 from urllib.parse import urljoin
 
-import httpx
 import openpyxl
 from bs4 import BeautifulSoup
+from curl_cffi import requests as cffi_requests
+from curl_cffi.requests.exceptions import RequestException
 
 from warn_v2.scrapers._helpers import as_date, as_int, as_str
 from warn_v2.scrapers.base import NoticeRow, ParseFailed, ScrapeFailed
@@ -48,20 +53,19 @@ from warn_v2.scrapers.registry import register
 
 _SOURCE_URL = "https://workforce.iowa.gov/employers/resources/warn/notices"
 
-_UA = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-        "(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
-    ),
-    "Referer": _SOURCE_URL,
-}
+
+def _get(url: str) -> bytes:
+    try:
+        r = cffi_requests.get(url, impersonate="chrome", timeout=60, allow_redirects=True)
+        r.raise_for_status()
+        return r.content
+    except RequestException as e:
+        raise ScrapeFailed(f"IA: GET {url}: {e}") from e
 
 
 def _discover_xl_url() -> str:
     """Return the current "WARN Event Log" workbook URL from the source page."""
-    r = httpx.get(_SOURCE_URL, headers=_UA, timeout=60, follow_redirects=True)
-    r.raise_for_status()
-    soup = BeautifulSoup(r.content, "html.parser")
+    soup = BeautifulSoup(_get(_SOURCE_URL), "html.parser")
     for a in soup.find_all("a", href=True):
         if "warn event log" in (a.get("aria-label") or a.get_text()).lower():
             return urljoin(_SOURCE_URL, a["href"])
@@ -85,12 +89,7 @@ class IAScraper:
     required_fields = frozenset({"employer", "notice_date"})
 
     def fetch(self) -> bytes:
-        try:
-            r = httpx.get(_discover_xl_url(), headers=_UA, timeout=60, follow_redirects=True)
-            r.raise_for_status()
-            return r.content
-        except httpx.HTTPError as e:
-            raise ScrapeFailed(f"IA: GET {e.request.url}: {e}") from e
+        return _get(_discover_xl_url())
 
     def parse(self, raw: bytes) -> list[NoticeRow]:
         try:
