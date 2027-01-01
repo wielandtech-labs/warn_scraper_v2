@@ -180,6 +180,27 @@ class CompanyArticle(Base):
     )
 
 
+class EvidencePassage(Base):
+    """A piece of a company's report to the SEC, for evidence search.
+
+    Written by warn_v2.evidence.filings. Never the text of a news article: those
+    have a headline and a link only.
+    """
+
+    __tablename__ = "evidence_passages"
+
+    id: Mapped[int] = mapped_column(BigIntPK, primary_key=True, autoincrement=True)
+    article_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("company_articles.id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)  # 0 is the first
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+
+    __table_args__ = (
+        UniqueConstraint("article_id", "position", name="uq_evidence_passages_article_position"),
+    )
+
+
 class CompanyMergeOverride(Base):
     """An admin's merge decision for one company; wins over the consolidator.
 
