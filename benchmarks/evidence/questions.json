@@ -1,0 +1,1198 @@
+[
+ {
+  "id": 1,
+  "kind": "one",
+  "q": "Why did Air Wisconsin lay off over 500 people in 2025?",
+  "filter": "",
+  "grades": {
+   "a26958": 2,
+   "a26957": 2,
+   "n86d2fdd0": 2,
+   "a27176": 1
+  }
+ },
+ {
+  "id": 2,
+  "kind": "one",
+  "q": "Why did Cracker Barrel close its restaurants around Portland?",
+  "filter": "",
+  "grades": {
+   "a57597": 2,
+   "a58383": 2,
+   "a42573": 2,
+   "a57598": 2,
+   "a55999": 2
+  }
+ },
+ {
+  "id": 3,
+  "kind": "one",
+  "q": "Why did Texas de Brazil leave MacArthur Center?",
+  "filter": "",
+  "grades": {
+   "a49492": 2
+  }
+ },
+ {
+  "id": 4,
+  "kind": "one",
+  "q": "Why is the Merrifield Garden Center in Gainesville closing?",
+  "filter": "",
+  "grades": {
+   "a4927": 2,
+   "a4928": 2,
+   "a4761": 2
+  }
+ },
+ {
+  "id": 5,
+  "kind": "one",
+  "q": "What made Medaille University shut down?",
+  "filter": "",
+  "grades": {
+   "a19800": 2,
+   "a19798": 1,
+   "a19799": 1
+  }
+ },
+ {
+  "id": 6,
+  "kind": "one",
+  "q": "Why did Bittrex stop operating in the United States?",
+  "filter": "",
+  "grades": {
+   "a25440": 2,
+   "a29855": 1
+  }
+ },
+ {
+  "id": 7,
+  "kind": "one",
+  "q": "What led to the layoffs at Cruise in 2023?",
+  "filter": "",
+  "grades": {
+   "a1067": 2,
+   "a3854": 2,
+   "a1068": 2,
+   "a1069": 2,
+   "a4883": 1,
+   "a3786": 1
+  }
+ },
+ {
+  "id": 8,
+  "kind": "one",
+  "q": "Why did Satur Farms close its Calverton facility?",
+  "filter": "",
+  "grades": {
+   "a32607": 2,
+   "a31431": 1
+  }
+ },
+ {
+  "id": 9,
+  "kind": "one",
+  "q": "Why did Centerra cut security jobs?",
+  "filter": "",
+  "grades": {
+   "a9664": 2,
+   "a14438": 2,
+   "n555742b5": 2
+  }
+ },
+ {
+  "id": 10,
+  "kind": "one",
+  "q": "What happened to Tupperware's factory in South Carolina?",
+  "filter": "",
+  "grades": {
+   "a16969": 2,
+   "a16711": 2,
+   "a17072": 2,
+   "a8172": 2,
+   "a16710": 1,
+   "a16970": 1,
+   "a28602": 1
+  }
+ },
+ {
+  "id": 11,
+  "kind": "one",
+  "q": "Did tariffs cost jobs at Cardinal Health?",
+  "filter": "",
+  "grades": {
+   "a17724": 2,
+   "a50515": 1
+  }
+ },
+ {
+  "id": 12,
+  "kind": "one",
+  "q": "Was the Bud Light boycott behind the Anheuser-Busch layoffs?",
+  "filter": "",
+  "grades": {
+   "a46433": 2,
+   "a46208": 2,
+   "a35397": 2,
+   "a46246": 2,
+   "a46243": 2,
+   "a47784": 1,
+   "a47377": 1
+  }
+ },
+ {
+  "id": 13,
+  "kind": "one",
+  "q": "Where did the work from Master Lock's Milwaukee plant go?",
+  "filter": "",
+  "grades": {
+   "a14941": 2
+  }
+ },
+ {
+  "id": 14,
+  "kind": "one",
+  "q": "Why did Exact Sciences lay off workers in 2022?",
+  "filter": "",
+  "grades": {
+   "a37774": 2,
+   "a48134": 2,
+   "a37775": 1,
+   "a47925": 1
+  }
+ },
+ {
+  "id": 15,
+  "kind": "one",
+  "q": "What went wrong at Bitwise Industries?",
+  "filter": "",
+  "grades": {
+   "a16663": 2,
+   "a14952": 2,
+   "a18037": 1,
+   "a17907": 1
+  }
+ },
+ {
+  "id": 16,
+  "kind": "one",
+  "q": "Did Block cut jobs because of AI?",
+  "filter": "",
+  "grades": {
+   "a21021": 2,
+   "a20929": 2
+  }
+ },
+ {
+  "id": 17,
+  "kind": "one",
+  "q": "Why did Savarino Companies shut down?",
+  "filter": "",
+  "grades": {
+   "a10001": 2,
+   "a10000": 1
+  }
+ },
+ {
+  "id": 18,
+  "kind": "one",
+  "q": "Why did Visa and Plaid call off their merger?",
+  "filter": "",
+  "grades": {
+   "a63260": 2,
+   "a63261": 2,
+   "a38507": 1
+  }
+ },
+ {
+  "id": 19,
+  "kind": "one",
+  "q": "Why did Nike close its store in Northeast Portland?",
+  "filter": "",
+  "grades": {
+   "a43049": 2,
+   "a43004": 2,
+   "a42960": 2,
+   "a37405": 2,
+   "a59698": 1
+  }
+ },
+ {
+  "id": 20,
+  "kind": "one",
+  "q": "Why did Saltzer Health close its clinics?",
+  "filter": "",
+  "grades": {
+   "a32780": 2,
+   "a32781": 1
+  }
+ },
+ {
+  "id": 21,
+  "kind": "one",
+  "q": "What happened to Zulily after it was sold?",
+  "filter": "",
+  "grades": {
+   "a7337": 2,
+   "a468": 2,
+   "a16239": 2,
+   "a1340": 2,
+   "a4518": 1
+  }
+ },
+ {
+  "id": 22,
+  "kind": "one",
+  "q": "Why did Pet Valu leave the US market?",
+  "filter": "",
+  "grades": {
+   "a1997": 2,
+   "a4506": 2,
+   "a4171": 2,
+   "a4262": 2,
+   "a4109": 2,
+   "a269": 1
+  }
+ },
+ {
+  "id": 23,
+  "kind": "one",
+  "q": "Why is Starbucks closing coffeehouses?",
+  "filter": "company=Starbucks",
+  "grades": {
+   "s64062": 2,
+   "s64064": 2,
+   "a6272": 2,
+   "a41561": 2,
+   "a6046": 2,
+   "s64063": 1,
+   "a44572": 1,
+   "a44537": 1
+  }
+ },
+ {
+  "id": 24,
+  "kind": "one",
+  "q": "How many jobs did Intel plan to cut in its 2024 cost reduction, and why?",
+  "filter": "company=Intel",
+  "grades": {
+   "s63784": 2,
+   "a5555": 2,
+   "a2465": 1,
+   "a5849": 1
+  }
+ },
+ {
+  "id": 25,
+  "kind": "one",
+  "q": "What reason did Dropbox give for its 2024 layoffs?",
+  "filter": "company=Dropbox",
+  "grades": {
+   "s64048": 2,
+   "a4569": 1
+  }
+ },
+ {
+  "id": 26,
+  "kind": "one",
+  "q": "What did Illumina spend on spinning off Grail?",
+  "filter": "company=Illumina",
+  "grades": {
+   "s63993": 2,
+   "a885": 1
+  }
+ },
+ {
+  "id": 27,
+  "kind": "one",
+  "q": "Why did Hasbro cut 1,100 jobs?",
+  "filter": "",
+  "grades": {
+   "a36373": 2,
+   "s64084": 2
+  }
+ },
+ {
+  "id": 28,
+  "kind": "one",
+  "q": "Why did PG&E go bankrupt?",
+  "filter": "",
+  "grades": {
+   "a42863": 2,
+   "a49018": 1
+  }
+ },
+ {
+  "id": 29,
+  "kind": "one",
+  "q": "Why is Archer Aviation cutting its workforce?",
+  "filter": "",
+  "grades": {
+   "s63758": 2,
+   "a1310": 2,
+   "a1475": 2
+  }
+ },
+ {
+  "id": 30,
+  "kind": "one",
+  "q": "What happened with EyePoint's drug trial before the layoffs?",
+  "filter": "",
+  "grades": {
+   "s7": 2,
+   "s6": 2
+  }
+ },
+ {
+  "id": 31,
+  "kind": "one",
+  "q": "What is Cisco putting its money into while it cuts jobs?",
+  "filter": "company=Cisco",
+  "grades": {
+   "s63771": 2,
+   "s63772": 2,
+   "a30324": 1
+  }
+ },
+ {
+  "id": 32,
+  "kind": "one",
+  "q": "What is FedEx changing in Europe?",
+  "filter": "company=FedEx",
+  "grades": {
+   "s63767": 2,
+   "s63768": 2
+  }
+ },
+ {
+  "id": 33,
+  "kind": "one",
+  "q": "Who is taking over Mueller's water meter business?",
+  "filter": "",
+  "grades": {
+   "s63982": 2
+  }
+ },
+ {
+  "id": 34,
+  "kind": "one",
+  "q": "Which plants did GM's 2018 plan affect?",
+  "filter": "company=General Motors",
+  "grades": {
+   "s63979": 2
+  }
+ },
+ {
+  "id": 35,
+  "kind": "one",
+  "q": "Why is Caribou Biosciences cutting staff?",
+  "filter": "",
+  "grades": {
+   "s64090": 2
+  }
+ },
+ {
+  "id": 36,
+  "kind": "one",
+  "q": "Why is Capricor giving up its San Diego building?",
+  "filter": "",
+  "grades": {
+   "s1142": 2
+  }
+ },
+ {
+  "id": 37,
+  "kind": "one",
+  "q": "Why did Beachbody cut a third of its staff?",
+  "filter": "",
+  "grades": {
+   "s64088": 2
+  }
+ },
+ {
+  "id": 38,
+  "kind": "one",
+  "q": "Is Northpointe Bank leaving the mortgage business?",
+  "filter": "",
+  "grades": {
+   "s64008": 2
+  }
+ },
+ {
+  "id": 39,
+  "kind": "one",
+  "q": "Why did Wright Tree Service lay off 100 people in Florida?",
+  "filter": "",
+  "grades": {
+   "ncb24aab1": 2
+  }
+ },
+ {
+  "id": 40,
+  "kind": "one",
+  "q": "Why is Yokohama's tire plant in Salem closing?",
+  "filter": "",
+  "grades": {
+   "n518313ea": 2
+  }
+ },
+ {
+  "id": 41,
+  "kind": "one",
+  "q": "Why did Volcano eCigs close?",
+  "filter": "",
+  "grades": {
+   "n3c466353": 2
+  }
+ },
+ {
+  "id": 42,
+  "kind": "one",
+  "q": "Why did Inlanta Mortgage shut down?",
+  "filter": "",
+  "grades": {
+   "n96d0810e": 2
+  }
+ },
+ {
+  "id": 43,
+  "kind": "one",
+  "q": "Why did Conn-Selmer close its Eastlake factory?",
+  "filter": "",
+  "grades": {
+   "n2fe6ea5d": 2
+  }
+ },
+ {
+  "id": 44,
+  "kind": "one",
+  "q": "Why were staff at the Ritz-Carlton in Naples laid off?",
+  "filter": "",
+  "grades": {
+   "n0edc8cc1": 2,
+   "a38456": 2
+  }
+ },
+ {
+  "id": 45,
+  "kind": "one",
+  "q": "Why did the Sandpiper Bay resort shut?",
+  "filter": "",
+  "grades": {
+   "n0f59bcfc": 2
+  }
+ },
+ {
+  "id": 46,
+  "kind": "one",
+  "q": "Why did Cleveland-Cliffs stop making tinplate in Weirton?",
+  "filter": "",
+  "grades": {
+   "n269d9a96": 2
+  }
+ },
+ {
+  "id": 47,
+  "kind": "one",
+  "q": "Why did PrimeFlight cut jobs at the Milwaukee airport?",
+  "filter": "",
+  "grades": {
+   "nae9a3573": 2
+  }
+ },
+ {
+  "id": 48,
+  "kind": "one",
+  "q": "Why did the First Step recovery center in Milwaukee close?",
+  "filter": "",
+  "grades": {
+   "nffe44bea": 2
+  }
+ },
+ {
+  "id": 49,
+  "kind": "one",
+  "q": "Why did Kaman close its Orlando plant?",
+  "filter": "",
+  "grades": {
+   "n854d606a": 2
+  }
+ },
+ {
+  "id": 50,
+  "kind": "one",
+  "q": "Why might the NeuroBehavioral Hospitals in Florida close?",
+  "filter": "",
+  "grades": {
+   "nd9b473f2": 2
+  }
+ },
+ {
+  "id": 51,
+  "kind": "words",
+  "q": "Which businesses closed because they lost their lease?",
+  "filter": "",
+  "grades": {
+   "a33866": 2,
+   "a8258": 2,
+   "a46935": 2,
+   "a38963": 2,
+   "a16321": 2,
+   "nc6e84d81": 2,
+   "nfc6e591a": 2,
+   "n2f37f82c": 2,
+   "n95484a7a": 2,
+   "nc434fcf0": 1,
+   "n77e0bb0b": 1,
+   "n1e858b75": 1
+  }
+ },
+ {
+  "id": 52,
+  "kind": "words",
+  "q": "Who shut down because customers stopped buying their products?",
+  "filter": "",
+  "grades": {
+   "nf2133b23": 2,
+   "n9ab352a5": 2,
+   "n154ab400": 2,
+   "n518313ea": 2,
+   "n96d0810e": 2,
+   "a42578": 2,
+   "a14119": 2,
+   "a52625": 1,
+   "nfaa8cb70": 1,
+   "n269d9a96": 1
+  }
+ },
+ {
+  "id": 53,
+  "kind": "words",
+  "q": "Which companies folded after their biggest customer walked away?",
+  "filter": "",
+  "grades": {
+   "n2bc2fd98": 2,
+   "n9f85b2c9": 2,
+   "n120c77a2": 2,
+   "n9678ef9f": 2,
+   "n14df7b93": 2,
+   "nad044c0a": 1,
+   "n9194d385": 1
+  }
+ },
+ {
+  "id": 54,
+  "kind": "words",
+  "q": "Which employers replaced workers with software?",
+  "filter": "",
+  "grades": {
+   "a5984": 2,
+   "a8667": 2,
+   "a55894": 2,
+   "a21021": 2,
+   "a17963": 2,
+   "a20065": 2,
+   "n6a01ec21": 2,
+   "n7d3f73e3": 2,
+   "a18933": 1,
+   "a40974": 1
+  }
+ },
+ {
+  "id": 55,
+  "kind": "words",
+  "q": "Which factories moved their production south of the border?",
+  "filter": "",
+  "grades": {
+   "a7070": 2,
+   "a27194": 2,
+   "a31625": 2,
+   "a7943": 2,
+   "a17072": 2,
+   "a16969": 2,
+   "ne1e38086": 1
+  }
+ },
+ {
+  "id": 56,
+  "kind": "words",
+  "q": "Which workplaces were wrecked by a storm?",
+  "filter": "",
+  "grades": {
+   "a1539": 2,
+   "a21394": 2,
+   "a12407": 2,
+   "a18809": 2,
+   "a3660": 2,
+   "a38456": 2,
+   "n9e61eaaf": 2,
+   "nb11d5df0": 2,
+   "n618af3db": 2,
+   "n0edc8cc1": 2,
+   "nded0c5a0": 1,
+   "nad869f8f": 1,
+   "n33b25cc0": 1
+  }
+ },
+ {
+  "id": 57,
+  "kind": "words",
+  "q": "Where did a blaze put people out of work?",
+  "filter": "",
+  "grades": {
+   "a22311": 2,
+   "a16373": 2,
+   "a8669": 2,
+   "a32774": 2,
+   "a14393": 2,
+   "a8086": 2,
+   "n619c82d2": 2,
+   "nf4ae0757": 2,
+   "a22270": 1,
+   "a50669": 1
+  }
+ },
+ {
+  "id": 58,
+  "kind": "words",
+  "q": "Which firms ran out of money when their lender pulled the plug?",
+  "filter": "",
+  "grades": {
+   "nef7e35a6": 2,
+   "nfa4f3c84": 2,
+   "n502c3824": 1,
+   "nee8d1825": 1,
+   "nae042e6e": 1,
+   "nf208616e": 1
+  }
+ },
+ {
+  "id": 59,
+  "kind": "words",
+  "q": "Which contractors lost work when Washington canceled deals?",
+  "filter": "",
+  "grades": {
+   "a20256": 2,
+   "a22759": 2,
+   "ncd528776": 2,
+   "n81b3f172": 2,
+   "n2d623f12": 2,
+   "nde51b24d": 1,
+   "a14488": 1,
+   "a8478": 1
+  }
+ },
+ {
+  "id": 60,
+  "kind": "words",
+  "q": "Which care providers closed or cut jobs after losing government insurance money?",
+  "filter": "",
+  "grades": {
+   "a9918": 2,
+   "a2548": 2,
+   "a12993": 2,
+   "n3d60aca8": 2,
+   "n7677de34": 2,
+   "n596c25e9": 1,
+   "a20446": 1
+  }
+ },
+ {
+  "id": 61,
+  "kind": "words",
+  "q": "Which American plants blamed cheap foreign goods?",
+  "filter": "",
+  "grades": {
+   "n154ab400": 2,
+   "n269d9a96": 2,
+   "n33747444": 2,
+   "n2fe6ea5d": 2
+  }
+ },
+ {
+  "id": 62,
+  "kind": "words",
+  "q": "Which shops left because of shoplifting?",
+  "filter": "",
+  "grades": {
+   "a1457": 2,
+   "a14515": 2,
+   "a51238": 2,
+   "a9199": 2,
+   "a37405": 2,
+   "a25297": 2,
+   "a23366": 1,
+   "a59159": 1,
+   "a52828": 1
+  }
+ },
+ {
+  "id": 63,
+  "kind": "words",
+  "q": "Who was let go after a new owner came in?",
+  "filter": "",
+  "grades": {
+   "a4612": 2,
+   "a13333": 2,
+   "a32240": 2,
+   "a1984": 2,
+   "a41194": 2,
+   "a2556": 2,
+   "a40888": 2,
+   "a33467": 2,
+   "a19745": 2,
+   "a62523": 2,
+   "a21718": 2,
+   "a16239": 1,
+   "n29f0d604": 1
+  }
+ },
+ {
+  "id": 64,
+  "kind": "words",
+  "q": "Which delivery firms were dropped by Amazon?",
+  "filter": "",
+  "grades": {
+   "a61397": 2,
+   "n66eaf560": 2,
+   "nc372124f": 2,
+   "a33647": 1,
+   "a34870": 1,
+   "nb6158f6e": 1,
+   "n9fd8ad24": 1
+  }
+ },
+ {
+  "id": 65,
+  "kind": "words",
+  "q": "Which small colleges ran out of students or money?",
+  "filter": "",
+  "grades": {
+   "a1044": 2,
+   "a15788": 2,
+   "a28034": 2,
+   "a22242": 2,
+   "a1872": 2,
+   "a15780": 2,
+   "a2023": 2,
+   "a20927": 2,
+   "a25839": 2,
+   "a12451": 2,
+   "a18160": 1,
+   "a19108": 1,
+   "a56401": 1
+  }
+ },
+ {
+  "id": 66,
+  "kind": "words",
+  "q": "Which plant cleaning crews lost their jobs when the meatpacker ended the deal?",
+  "filter": "",
+  "grades": {
+   "a1822": 2,
+   "n541f8029": 2,
+   "nae6ca942": 2,
+   "n051bae6a": 2,
+   "nf8568e18": 2,
+   "a14544": 1,
+   "a26064": 1
+  }
+ },
+ {
+  "id": 67,
+  "kind": "words",
+  "q": "Which airport workers lost jobs because an airline changed contractors?",
+  "filter": "",
+  "grades": {
+   "n56b5b5f1": 2,
+   "nae9a3573": 2,
+   "n50a58483": 2,
+   "nde5e7b55": 1
+  }
+ },
+ {
+  "id": 68,
+  "kind": "words",
+  "q": "Which carmakers cut back because people aren't buying battery cars?",
+  "filter": "",
+  "grades": {
+   "a4074": 2,
+   "a4471": 2,
+   "a51655": 2,
+   "n1ee30a9c": 2
+  }
+ },
+ {
+  "id": 69,
+  "kind": "words",
+  "q": "Who closed because the land was worth more for something else?",
+  "filter": "",
+  "grades": {
+   "a4927": 2,
+   "a4928": 2,
+   "a4761": 2,
+   "n0f59bcfc": 2
+  }
+ },
+ {
+  "id": 70,
+  "kind": "words",
+  "q": "Which car dealerships laid everyone off because they were sold?",
+  "filter": "",
+  "grades": {
+   "n315641d3": 2
+  }
+ },
+ {
+  "id": 71,
+  "kind": "words",
+  "q": "Which hotels changed hands and let staff go?",
+  "filter": "",
+  "grades": {
+   "n976b13c8": 2,
+   "n6aa6c20b": 2,
+   "nc8034935": 1,
+   "n7a1bdbe0": 1
+  }
+ },
+ {
+  "id": 72,
+  "kind": "words",
+  "q": "Who was let go with no severance pay?",
+  "filter": "",
+  "grades": {
+   "a695": 2,
+   "a27220": 2,
+   "a29608": 2,
+   "a2471": 2,
+   "a11198": 2,
+   "a14589": 2,
+   "a27166": 1,
+   "a16188": 1
+  }
+ },
+ {
+  "id": 73,
+  "kind": "words",
+  "q": "Which campus food service workers lost jobs when the college switched?",
+  "filter": "",
+  "grades": {
+   "nff6614af": 2,
+   "n52759b72": 2,
+   "n3dc5c4d0": 2,
+   "ne3627d11": 2,
+   "n74afbd15": 2,
+   "n67b859b9": 2
+  }
+ },
+ {
+  "id": 74,
+  "kind": "words",
+  "q": "Who could not find enough staff to stay open?",
+  "filter": "",
+  "grades": {
+   "nf8f08573": 2,
+   "a58383": 1,
+   "a60027": 1,
+   "a10611": 1,
+   "a10697": 1
+  }
+ },
+ {
+  "id": 75,
+  "kind": "words",
+  "q": "Which electronic cigarette or vaping sellers were hit by new rules?",
+  "filter": "",
+  "grades": {
+   "n3c466353": 2
+  }
+ },
+ {
+  "id": 76,
+  "kind": "words",
+  "q": "Who kept a plant open longer than planned?",
+  "filter": "",
+  "grades": {
+   "n867694fb": 2,
+   "nb4d56fe3": 2,
+   "n406a1275": 1,
+   "n3c2ddad0": 1
+  }
+ },
+ {
+  "id": 77,
+  "kind": "filter",
+  "q": "Which companies went bankrupt in the second half of 2024?",
+  "filter": "topic=bankruptcy, 2024-07-01 to 2024-12-31",
+  "grades": {
+   "a37896": 2,
+   "a13037": 2,
+   "a10930": 2,
+   "a521": 2,
+   "a6184": 2,
+   "a11504": 2,
+   "a5834": 2,
+   "a43692": 2,
+   "a2548": 2,
+   "a8171": 2,
+   "a8172": 2,
+   "a2759": 2,
+   "a3174": 2,
+   "a14976": 1,
+   "a14746": 1,
+   "a45035": 1,
+   "a43499": 1
+  }
+ },
+ {
+  "id": 78,
+  "kind": "filter",
+  "q": "Which restaurants were in bankruptcy in 2024?",
+  "filter": "topic=bankruptcy, 2024",
+  "grades": {
+   "a17945": 2,
+   "a18658": 1,
+   "a43499": 1
+  }
+ },
+ {
+  "id": 79,
+  "kind": "filter",
+  "q": "Which hospitals or health companies went bankrupt in 2024 and 2025?",
+  "filter": "topic=bankruptcy, 2024-01-01 to 2025-12-31",
+  "grades": {
+   "a2548": 2,
+   "a2759": 2,
+   "a18828": 2,
+   "a3174": 2,
+   "a11699": 2,
+   "a6755": 2,
+   "a45035": 1,
+   "a24710": 1,
+   "a48678": 1
+  }
+ },
+ {
+  "id": 80,
+  "kind": "filter",
+  "q": "Which companies blamed tariffs for layoffs or closures in 2025?",
+  "filter": "2025",
+  "grades": {
+   "a17724": 2,
+   "a12178": 2,
+   "a20625": 1,
+   "a50515": 1
+  }
+ },
+ {
+  "id": 81,
+  "kind": "filter",
+  "q": "Which companies moved their headquarters to Texas?",
+  "filter": "topic=relocation",
+  "grades": {
+   "a36549": 2,
+   "a36206": 2,
+   "a46346": 2,
+   "a8533": 2,
+   "a4992": 2,
+   "a8067": 2,
+   "a58193": 2,
+   "a5078": 2,
+   "a45382": 1
+  }
+ },
+ {
+  "id": 82,
+  "kind": "filter",
+  "q": "Which mergers did regulators try to stop?",
+  "filter": "topic=merger",
+  "grades": {
+   "a63260": 2,
+   "a60188": 2,
+   "a9950": 2,
+   "a35829": 2,
+   "a1139": 2,
+   "a62691": 2,
+   "a60358": 2,
+   "a36307": 2,
+   "a27170": 2,
+   "a56820": 2,
+   "a62259": 2,
+   "a31990": 2,
+   "a1813": 2,
+   "a38507": 2,
+   "a885": 1
+  }
+ },
+ {
+  "id": 83,
+  "kind": "filter",
+  "q": "Which crypto companies laid people off in 2022 and 2023?",
+  "filter": "topic=layoffs, 2022-01-01 to 2023-12-31",
+  "grades": {
+   "a1641": 2,
+   "a29855": 2,
+   "a7878": 2,
+   "a1498": 2,
+   "a28160": 1
+  }
+ },
+ {
+  "id": 84,
+  "kind": "filter",
+  "q": "Where did auto and brewery workers strike in 2023 and early 2024?",
+  "filter": "topic=strike, 2023-06-01 to 2024-06-30",
+  "grades": {
+   "a41618": 2,
+   "a41565": 2,
+   "a38050": 2,
+   "a60197": 1
+  }
+ },
+ {
+  "id": 85,
+  "kind": "filter",
+  "q": "Which newspaper or printing plants closed in 2020?",
+  "filter": "2020",
+  "grades": {
+   "a34675": 2,
+   "a16479": 2,
+   "a5718": 2,
+   "a25776": 2,
+   "a62178": 1
+  }
+ },
+ {
+  "id": 86,
+  "kind": "filter",
+  "q": "What did Starbucks say about its restructuring in 2026?",
+  "filter": "company=Starbucks, 2026",
+  "grades": {
+   "s64062": 2,
+   "s64063": 2,
+   "a13960": 1,
+   "a16136": 1
+  }
+ },
+ {
+  "id": 87,
+  "kind": "filter",
+  "q": "Which federal funding cuts led to layoffs in 2025?",
+  "filter": "2025",
+  "grades": {
+   "a10395": 2,
+   "a22456": 2,
+   "a17557": 2,
+   "a14488": 2,
+   "a11810": 2,
+   "a20256": 2,
+   "n81b3f172": 2,
+   "ncd528776": 2,
+   "n2d623f12": 2,
+   "a22759": 1,
+   "a10737": 1,
+   "a56229": 1
+  }
+ },
+ {
+  "id": 88,
+  "kind": "filter",
+  "q": "Which companies blamed AI for layoffs in 2026?",
+  "filter": "2026",
+  "grades": {
+   "a20065": 2,
+   "a11409": 2,
+   "a20451": 2,
+   "a17963": 2,
+   "a18933": 2,
+   "a21021": 2,
+   "a20929": 2,
+   "a63976": 1,
+   "a15894": 1
+  }
+ },
+ {
+  "id": 89,
+  "kind": "none",
+  "q": "Why did Buc-ee's close its Texas stores?",
+  "filter": "",
+  "grades": {}
+ },
+ {
+  "id": 90,
+  "kind": "none",
+  "q": "How much severance does In-N-Out pay when it closes a restaurant?",
+  "filter": "",
+  "grades": {}
+ },
+ {
+  "id": 91,
+  "kind": "none",
+  "q": "Why did Trader Joe's file for bankruptcy?",
+  "filter": "",
+  "grades": {}
+ },
+ {
+  "id": 92,
+  "kind": "none",
+  "q": "Which companies closed because of a volcanic eruption?",
+  "filter": "",
+  "grades": {}
+ },
+ {
+  "id": 93,
+  "kind": "none",
+  "q": "Is Publix planning layoffs because of automation?",
+  "filter": "",
+  "grades": {}
+ },
+ {
+  "id": 94,
+  "kind": "none",
+  "q": "Which employers moved to a four-day week instead of cutting jobs?",
+  "filter": "",
+  "grades": {}
+ },
+ {
+  "id": 95,
+  "kind": "none",
+  "q": "Why did Patagonia shut its factories?",
+  "filter": "",
+  "grades": {}
+ },
+ {
+  "id": 96,
+  "kind": "none",
+  "q": "Which companies will announce layoffs next year?",
+  "filter": "",
+  "grades": {}
+ },
+ {
+  "id": 97,
+  "kind": "none",
+  "q": "What is the average salary at Dropbox?",
+  "filter": "",
+  "grades": {}
+ },
+ {
+  "id": 98,
+  "kind": "none",
+  "q": "Can I sue my employer for not giving 60 days of notice?",
+  "filter": "",
+  "grades": {}
+ },
+ {
+  "id": 99,
+  "kind": "none",
+  "q": "Did Chick-fil-A lay off its office staff after a merger?",
+  "filter": "",
+  "grades": {}
+ },
+ {
+  "id": 100,
+  "kind": "none",
+  "q": "Why did Costco close its Seattle headquarters?",
+  "filter": "",
+  "grades": {}
+ }
+]
