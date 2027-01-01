@@ -1232,13 +1232,14 @@ def test_timeline_serves_cached_gzip_or_plain_json(api_client, db, url):
     db.commit()
     plain = api_client.get(url, headers={"Accept-Encoding": "identity"})
     assert "content-encoding" not in plain.headers
-    assert plain.headers["vary"] == "Accept-Encoding"  # from GZipMiddleware
+    # from GZipMiddleware and PublicCORSMiddleware
+    assert plain.headers["vary"] == "Accept-Encoding, Origin"
     assert plain.json()["periods"]
 
     with api_client.stream("GET", url, headers={"Accept-Encoding": "gzip"}) as resp:
         raw = b"".join(resp.iter_raw())
     assert resp.headers["content-encoding"] == "gzip"
-    assert resp.headers["vary"] == "Accept-Encoding"
+    assert resp.headers["vary"] == "Accept-Encoding, Origin"
     assert len(raw) > 1024
     # One gzip layer -- GZipMiddleware didn't compress the cached bytes again.
     assert gzip.decompress(raw) == plain.content

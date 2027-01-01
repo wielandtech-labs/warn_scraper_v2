@@ -43,6 +43,8 @@ def apply_notice_filters(
     min_county_pct: float | None = None,
     after: date | None = None,
     before: date | None = None,
+    effective_after: date | None = None,
+    effective_before: date | None = None,
     geocoded_only: bool = False,
     bbox: tuple[float | None, float | None, float | None, float | None] | None = None,
     location_joined: bool = False,
@@ -64,6 +66,10 @@ def apply_notice_filters(
 
     ``min_county_pct`` (percent of the county's jobs) excludes notices with no
     share in the same way: no headcount, or no known county.
+
+    ``effective_after``/``effective_before`` are inclusive bounds on the date the
+    layoff takes effect, our estimates included (``effective_date_estimated``);
+    notices with no effective date are excluded.
 
     ``supplemental`` is ``"only"`` (just supplemental filings) or
     ``"exclude"`` (none of them); anything else, including None, keeps all.
@@ -96,6 +102,10 @@ def apply_notice_filters(
         stmt = stmt.where(Notice.notice_date >= after)
     if before:
         stmt = stmt.where(Notice.notice_date <= before)
+    if effective_after:
+        stmt = stmt.where(Notice.effective_date >= effective_after)
+    if effective_before:
+        stmt = stmt.where(Notice.effective_date <= effective_before)
     box = bbox if bbox is not None and None not in bbox else None
     if (geocoded_only or box) and not location_joined:
         stmt = stmt.join(Location, Notice.location_id == Location.id)

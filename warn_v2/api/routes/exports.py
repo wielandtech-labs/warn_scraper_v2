@@ -161,6 +161,8 @@ def export_notices(
     min_county_pct: float | None = Query(None, gt=0, le=100),
     after: date | None = Query(None),
     before: date | None = Query(None),
+    effective_after: date | None = Query(None),
+    effective_before: date | None = Query(None),
     geocoded_only: bool = Query(False),
     format: str = Query("csv", pattern="^(csv|json)$"),
     access: ExportAccess = Depends(),
@@ -171,7 +173,9 @@ def export_notices(
         state=state, employer=employer, closure_category=closure_category,
         supplemental=supplemental, industry=industry, subsector=subsector, min_layoffs=min_layoffs,
         min_county_pct=min_county_pct,
-        after=after, before=before, geocoded_only=geocoded_only,
+        after=after, before=before,
+        effective_after=effective_after, effective_before=effective_before,
+        geocoded_only=geocoded_only,
         location_joined=True, company_joined=True,
     )
     columns = [c for c in NOTICE_PUBLIC_COLS if c not in _NOTICE_TAIL_COLS]
@@ -199,7 +203,12 @@ def notice_export_stmt() -> Select:
     source of the public dataset mirror (warn_v2.scripts.export_public_mirror),
     which emits NOTICE_PUBLIC_COLS only, so the free export and the mirror
     can't drift apart.
+
+    ``company_name`` is the canonical company's, so a merged spelling variant
+    doesn't show up as a second company. The other company columns stay those
+    of the matched record, which the industry filters also read.
     """
+    canon = aliased(Company)
     return (
         select(
             Notice.notice_id, Notice.state, Notice.employer, Notice.notice_date,
@@ -212,7 +221,7 @@ def notice_export_stmt() -> Select:
             Notice.counted_layoffs,
             Notice.county_employment, Notice.county_employment_year,
             func.round(cast(Notice.county_impact_pct, Numeric), 4).label("county_impact_pct"),
-            Company.name.label("company_name"),
+            canon.name.label("company_name"),
             _trusted(Company.naics_code), _trusted(Company.naics_desc),
             Location.city, Location.county, Location.zip, Location.lat, Location.lon,
             Notice.source_url, Notice.raw_notice_url,
@@ -221,6 +230,7 @@ def notice_export_stmt() -> Select:
         )
         .select_from(Notice)
         .outerjoin(Company, Company.id == Notice.company_id)
+        .outerjoin(canon, canon.id == func.coalesce(Company.canonical_company_id, Company.id))
         .outerjoin(Location, Location.id == Notice.location_id)
         .where(Notice.is_superseded.is_(False))
         .order_by(Notice.notice_date.desc().nullslast(), Notice.scraped_at.desc())
