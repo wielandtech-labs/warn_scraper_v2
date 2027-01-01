@@ -1592,10 +1592,13 @@ def fetch_news_cmd(
     relocations, new facilities, restructuring, mergers, bankruptcies.
 
     Reads each company's newsroom and SEC filings and stores headlines and
-    links for the notice pages. Press stories come from scan-headlines.
+    links for the notice pages. Press stories come from scan-headlines. Then
+    stores the passages of new SEC reports for evidence search.
     """
     from warn_v2.db.session import session_scope
+    from warn_v2.evidence.filings import index_filings
     from warn_v2.news.run import fetch_news
+    from warn_v2.news.web import Web
 
     logging.getLogger("httpx").setLevel(logging.WARNING)  # a line per page fetched
 
@@ -1607,6 +1610,14 @@ def fetch_news_cmd(
     click.echo(
         f"checked={stats.checked} failed={stats.failed} "
         f"with_news={stats.companies_with_news} new_articles={stats.articles}"
+    )
+    if dry_run:
+        return
+    with session_scope() as session:
+        filings = index_filings(session, Web())
+    click.echo(
+        f"filings_indexed={filings.indexed} no_section={filings.no_section} "
+        f"unavailable={filings.unavailable}"
     )
 
 
