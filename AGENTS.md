@@ -88,12 +88,12 @@ resources:
     memory: 2Gi
 ```
 
-### iSCSI PVC node affinity
+### PVCs and nodes
 
-The `synostorage-iscsi-retain` storage class creates PVCs that bind to a single
-node (`wtech7063`). Any pod that mounts the PDF PVC
-(`warn-v2-warn-v2-pdfs`) will be scheduled on that node. This is fine on the
-current single-effective-node setup; revisit if the cluster grows.
+The PDF, report, snapshot and news-archive PVCs are on NFS (`ReadWriteMany`),
+so pods on any node can share them, and the old and new API pods overlap during
+a rollout. Only `provider-profile` (enricher) is iSCSI (`ReadWriteOnce`), which
+attaches to one node at a time.
 
 ---
 
