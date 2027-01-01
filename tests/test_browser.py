@@ -242,10 +242,12 @@ def test_radar_calendar_opens_a_day(
 
 
 def test_header_fits_the_narrowest_desktop(ui: Ui) -> None:
-    """A ninth nav item pushed "Sign in" off the edge at 1024px."""
+    """A ninth nav item (#634) pushed "Sign in" off the edge at 1024px. Checked
+    with wide letters, because the page uses each visitor's system font."""
     ui.page.set_viewport_size({"width": 1024, "height": 800})
     ui.page.goto("/radar")
     expect(ui.page.locator("header").get_by_role("link", name="Sign in")).to_be_visible()
+    ui.page.add_style_tag(content="header { letter-spacing: 0.4px }")
     assert ui.page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 

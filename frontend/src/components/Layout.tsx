@@ -150,9 +150,10 @@ export function Layout({ children }: { children: ReactNode }) {
               Layoff notices
             </span>
           </Link>
-          {/* Desktop nav + account (lg and up; below that it does not fit). */}
-          <div className="hidden items-center gap-2 lg:flex xl:gap-3">
-            <nav className="flex">
+          {/* Desktop nav + account (lg and up; below that it does not fit).
+              The search box gives up width when a wide font needs it. */}
+          <div className="hidden min-w-0 items-center gap-2 lg:flex xl:gap-3">
+            <nav className="flex shrink-0">
               {NAV.map((item) => (
                 <Link
                   key={item.to}
