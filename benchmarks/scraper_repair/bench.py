@@ -32,6 +32,7 @@ HERE = Path(__file__).parent
 REPO = HERE.parents[1]
 TASKS_DIR = HERE / "tasks"
 IMAGE = "warn-repair-bench"
+MAX_CAPTURE = 1_000_000  # bytes of output kept from one command
 
 # What the agent gets from the broken commit. Everything else (docs, CLAUDE.md,
 # git history) stays out.
@@ -110,7 +111,10 @@ def prepare(task: Task, dest: Path) -> None:
 
 def _source_files(root: Path) -> Iterator[Path]:
     """Regular .py files under root/warn_v2. Symlinks are never followed."""
-    for folder, dirs, files in os.walk(root / "warn_v2", followlinks=False):
+    top = root / "warn_v2"
+    if top.is_symlink():  # os.walk follows the top folder even with followlinks=False
+        return
+    for folder, dirs, files in os.walk(top, followlinks=False):
         dirs[:] = [d for d in dirs if not (Path(folder) / d).is_symlink()]
         for name in files:
             path = Path(folder) / name
@@ -142,6 +146,7 @@ class Sandbox:
             "--security-opt", "no-new-privileges",
             "--read-only", "--tmpfs", "/tmp:size=512m",
             "--memory", "4g", "--cpus", "2", "--pids-limit", "512",
+            "--ulimit", "fsize=1000000000",
             "--user", f"{os.getuid()}:{os.getgid()}",
             "--volume", f"{workspace.resolve()}:/work",
             "--env", "LD_PRELOAD=/usr/local/lib/libfaketime.so.1",
@@ -159,15 +164,27 @@ class Sandbox:
 
     def bash(self, command: str, timeout: int = 120) -> tuple[int, str]:
         """Run one command in /work. Returns (exit code, stdout+stderr)."""
-        done = subprocess.run(
-            ["docker", "exec", self.name, "timeout", "-k", "5", str(timeout),
-             "bash", "-c", command],
-            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        # Output is cut inside the container, so a runaway command can't fill the
+        # host's memory. The host timeout covers background processes that keep
+        # the output open after the shell has exited.
+        script = (
+            f'timeout -k 5 "$1" bash -c "$2" 2>&1 | head -c {MAX_CAPTURE}; '
+            "exit ${PIPESTATUS[0]}"
         )
-        output = done.stdout.decode(errors="replace")
-        if done.returncode in (124, 137):
-            output += f"\n[command stopped after {timeout}s]"
-        return done.returncode, output
+        try:
+            done = subprocess.run(
+                ["docker", "exec", self.name, "bash", "-c", script, "_", str(timeout), command],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=timeout + 10,
+            )
+            code, raw = done.returncode, done.stdout
+        except subprocess.TimeoutExpired as e:
+            code, raw = 124, e.stdout or b""
+        output = raw.decode(errors="replace")
+        if code == 124:
+            output += f"\n[stopped after {timeout}s]"
+        elif code == 137:
+            output += "\n[killed: out of time or memory]"
+        return code, output
 
 
 # --- grading ----------------------------------------------------------------
@@ -280,7 +297,8 @@ def patch(task: Task, workspace: Path) -> str:
         shutil.copytree(workspace, Path(tmp, "b"), symlinks=True,
                         ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache", "incident",
                                                       "pyproject.toml"))
-        done = subprocess.run(["git", "diff", "--no-index", "--no-prefix", "a", "b"], cwd=tmp, capture_output=True)
+        done = subprocess.run(["git", "diff", "--no-index", "--no-prefix", "a", "b"],
+                              cwd=tmp, capture_output=True)
     return done.stdout.decode(errors="replace")
 
 

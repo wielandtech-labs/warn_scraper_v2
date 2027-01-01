@@ -180,6 +180,7 @@ uv run warn-v2 enrich --state CA --dry-run
 ## More docs
 
 - [Repairing a broken scraper](docs/repairing-scrapers.md)
+- [Scraper repair benchmark](benchmarks/scraper_repair/README.md)
 - [Analytics: BLS indicators, sentiment reports, outlook](docs/analytics.md)
 - [Operations: production deployment and local-testing notes](docs/operations.md)
 - [Roadmap](docs/ROADMAP.md) · [Deferred states](docs/deferred-states.md) ·

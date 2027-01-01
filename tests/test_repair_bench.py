@@ -53,6 +53,16 @@ def test_overlay_takes_only_regular_python_files(tmp_path: Path) -> None:
     assert found == {"new.py": "new", "sample.csv": "kept"}
 
 
+def test_overlay_ignores_a_linked_source_folder(tmp_path: Path) -> None:
+    outside, src, dest = tmp_path / "outside", tmp_path / "src", tmp_path / "dest"
+    for folder in (outside, src, dest / "warn_v2"):
+        folder.mkdir(parents=True)
+    (outside / "private.py").write_text("x")
+    (src / "warn_v2").symlink_to(outside)
+    bench.overlay_source(src, dest)
+    assert list((dest / "warn_v2").iterdir()) == []
+
+
 def test_grade_needs_hidden_tests_and_no_regressions() -> None:
     assert bench.Grade({"a": True}, [], 1).resolved
     assert not bench.Grade({}, [], 1).resolved
