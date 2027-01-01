@@ -1,0 +1,65 @@
+name: Publish to MCP Registry
+
+# The registry lists server.json as it is on main. It needs no secret: GitHub's
+# own identity token proves this repo belongs to the wielandtech-labs org.
+on:
+  push:
+    branches: [ main ]
+    paths: [ server.json ]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-mcp
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.65
+    steps:
+      - uses: actions/checkout@v6
+
+      # The same merge deploys the server; don't list a version nobody can reach.
+      - name: Wait until this version is live
+        run: |
+          want="$(jq -r .version server.json)"
+          url="$(jq -r '.remotes[0].url' server.json)"
+          body='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"publish-mcp","version":"1"}}}'
+          for _ in $(seq 80); do
+            live="$(curl -sS -m 20 "$url" -H 'Content-Type: application/json' \
+              -H 'Accept: application/json, text/event-stream' -d "$body" \
+              | jq -r '.result.serverInfo.version' 2>/dev/null || true)"
+            echo "live: ${live:-none}, want: $want"
+            [ "$live" = "$want" ] && exit 0
+            sleep 30
+          done
+          exit 1
+
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          archive=mcp-publisher_linux_amd64.tar.gz
+          base="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl -fsSL -o "$archive" "$base/$archive"
+          curl -fsSL -o "$archive.sigstore.json" "$base/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+
+      - name: Publish
+        run: |
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish
