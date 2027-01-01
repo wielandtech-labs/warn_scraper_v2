@@ -19,6 +19,7 @@ from warn_v2.api.routes import (
     admin,
     admin_articles,
     admin_events,
+    ask,
     auth,
     billing,
     companies,
@@ -42,6 +43,7 @@ from warn_v2.api.routes import (
 )
 from warn_v2.api.security_headers import SecurityHeadersMiddleware
 from warn_v2.api.seo import site_base_url
+from warn_v2.ask import answer
 from warn_v2.observability.collector import WarnCollector
 
 log = logging.getLogger(__name__)
@@ -54,6 +56,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         log.info("WarnCollector registered with Prometheus REGISTRY")
     except Exception:
         log.warning("could not register WarnCollector at startup", exc_info=True)
+    answer.service()  # a wrong setting stops the rollout here, not a visitor's question
     stop_warmer = timeline_warm.start()
     async with mcp_server.running(app):
         yield
@@ -128,6 +131,9 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
     app.include_router(admin_articles.router, prefix="/api")  # require_admin per route
     app.include_router(admin_events.router, prefix="/api")  # require_admin per route
     app.include_router(logos.router, prefix="/api")  # dozens per page; see module
+    # Its own, tighter limits; and an answer takes too long to hold the database
+    # connection that enforce_limits opens.
+    app.include_router(ask.router, prefix="/api")
     limited = [Depends(ratelimit.enforce_limits)]
     # Export routes register before notices/companies so /api/notices/export and
     # /api/companies/export aren't swallowed by the parametric /{id} routes.

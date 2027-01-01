@@ -303,6 +303,9 @@ class WarnCollector(Collector):
             # ------------------------------------------------------------------
             yield from _ml_metrics(s)
 
+            # What the questions to the language model used and cost.
+            yield from _ask_metrics(s)
+
             # ------------------------------------------------------------------
             # 11. Stale-scraper detection (warn_v2/observability/freshness.py):
             #     Poisson probability that a state's silence since it last
@@ -327,6 +330,46 @@ def _report_metrics():
             "partly refreshed set still counts as stale.",
             value=datetime.combine(min(known), time.min, tzinfo=UTC).timestamp(),
         )
+
+
+def _ask_metrics(s):
+    from sqlalchemy import func, select
+
+    from warn_v2.ask import answer, budget
+    from warn_v2.db.models import AskQuestion
+
+    yield GaugeMetricFamily(
+        "warn_ask_spent_today_usd",
+        "Cost of today's (UTC) questions, with the most that running ones can add.",
+        value=budget.spent(s) / 1e6,
+    )
+    yield GaugeMetricFamily(
+        "warn_ask_daily_cap_usd", "Spending limit per UTC day.", value=budget.daily_cap() / 1e6
+    )
+    if found := answer.service():
+        yield GaugeMetricFamily(
+            "warn_ask_has_budget", "0 once today's spending limit has stopped the questions.",
+            value=float(answer.has_budget(s, found[0])),
+        )
+    kinds = ("input_tokens", "cache_write_tokens", "cache_read_tokens", "output_tokens")
+    cost = CounterMetricFamily(
+        "warn_ask_cost_usd", "Cost of all questions, at list prices.", labels=["model"])
+    questions = CounterMetricFamily(
+        "warn_ask_questions", "Questions that reached the model.", labels=["model"])
+    tokens = CounterMetricFamily(
+        "warn_ask_tokens", "Tokens of all questions.", labels=["model", "kind"])
+    rows = s.execute(
+        select(
+            AskQuestion.model, func.count(), func.sum(AskQuestion.microusd),
+            *(func.sum(getattr(AskQuestion, kind)) for kind in kinds),
+        ).group_by(AskQuestion.model)
+    )
+    for model, count, microusd, *used in rows:
+        questions.add_metric([model], float(count))
+        cost.add_metric([model], float(microusd) / 1e6)
+        for kind, number in zip(kinds, used, strict=True):
+            tokens.add_metric([model, kind.removesuffix("_tokens")], float(number))
+    yield from (cost, questions, tokens)
 
 
 def _freshness_metrics(s):

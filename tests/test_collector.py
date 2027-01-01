@@ -306,3 +306,25 @@ def test_report_age_gauge_follows_the_oldest_report(
     for code, day in (("US", "2026-01-12"), ("TX", "2026-01-05")):
         (tmp_path / f"{code}.md").write_text(f"# T\n\n_Generated {day} · x_\n", encoding="utf-8")
     assert values() == [datetime(2026, 1, 5, tzinfo=UTC).timestamp()]
+
+
+def test_question_costs_are_exported(db: Session, monkeypatch) -> None:
+    from warn_v2.ask import budget
+    from warn_v2.db.models import AskBudget, AskQuestion
+
+    monkeypatch.setattr("warn_v2.db.session.get_session_factory",
+                        lambda: sessionmaker(bind=db.get_bind()))
+    monkeypatch.setenv("ASK_DAILY_USD", "2")
+    db.add(AskBudget(day=budget.today(), microusd=1_500_000))
+    db.add(AskQuestion(
+        provider="claude", model="m", outcome="answered", requests=2, input_tokens=10,
+        cache_write_tokens=20, cache_read_tokens=30, output_tokens=40, microusd=250_000,
+        milliseconds=5))
+    db.commit()
+    registry = CollectorRegistry()
+    registry.register(WarnCollector())
+    text = generate_latest(registry).decode()
+    assert "warn_ask_spent_today_usd 1.5" in text
+    assert "warn_ask_daily_cap_usd 2.0" in text
+    assert 'warn_ask_cost_usd_total{model="m"} 0.25' in text
+    assert 'warn_ask_tokens_total{kind="cache_read",model="m"} 30.0' in text

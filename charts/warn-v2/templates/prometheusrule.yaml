@@ -87,6 +87,58 @@ spec:
               State {{ "{{ $labels.state }}" }} has had no successful scrape
               in over 8 days.
 
+        {{- if .Values.ask.provider }}
+
+        # Questions to the language model (/api/ask) cost money. The limit is
+        # enforced in the app; these say that it is near, reached, or that the
+        # provider has stopped serving us.
+        - alert: WarnAskBudgetHigh
+          expr: max(warn_ask_spent_today_usd) > 0.8 * max(warn_ask_daily_cap_usd)
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Questions have cost ${{ "{{ $value | printf \"%.2f\" }}" }} today'
+            description: >-
+              That is over 80% of the daily limit. Near the limit the page says
+              to come back tomorrow (UTC). See ask_questions for what they used.
+
+        - alert: WarnAskBudgetReached
+          expr: max(warn_ask_has_budget) == 0
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Questions are off until midnight UTC: the daily limit is used up"
+            description: >-
+              Look at ask_questions for an unusual day before raising
+              ask.dailyUsd.
+
+        - alert: WarnAskProviderStopped
+          expr: sum by (outcome) (increase(warn_ask_results_total{outcome=~"no_credit|bad_key"}[30m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ .Values.ask.provider }} refuses our questions: {{ "{{ $labels.outcome }}" }}"
+            description: >-
+              no_credit: the balance or the limit set at the provider is used up.
+              bad_key: the key in {{ .Values.ask.secretName }} is wrong or revoked.
+              Every question fails until it is fixed or ask.provider is switched.
+
+        - alert: WarnAskFailing
+          expr: >-
+            sum(increase(warn_ask_results_total{outcome=~"provider_error|unsourced|out_of_room"}[1h])) > 5
+            and
+            sum(increase(warn_ask_results_total{outcome=~"provider_error|unsourced|out_of_room"}[1h]))
+            > 0.3 * sum(increase(warn_ask_results_total[1h]))
+          labels:
+            severity: warning
+          annotations:
+            summary: "Many questions end without an answer"
+            description: >-
+              Over 30% in the last hour. Compare warn_ask_results_total by
+              outcome, and read the API log for "ask:".
+        {{- end }}
         {{- if $offline }}
 
         # The states in scraper.offlineStates are left out of the alerts above

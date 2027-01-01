@@ -231,6 +231,20 @@ def guard_mail_endpoint(request: Request, scope: str) -> None:
     throttle(mail_ip_limiter, f"{scope}:{_client_ip(request)}", MAIL_IP_LIMIT)
 
 
+# Questions to the language model: each costs money, and the day's budget is for
+# everybody, so no one address may use up much of it.
+ASK_PER_MINUTE = int(os.getenv("RATE_ASK_PER_MIN", "4"))
+ASK_PER_DAY = int(os.getenv("RATE_ASK_PER_DAY", "20"))
+ask_minute_limiter = SlidingWindowLimiter()
+ask_day_limiter = SlidingWindowLimiter(window=86400)
+
+
+def guard_ask(request: Request) -> None:
+    ident = _client_ip(request)
+    throttle(ask_minute_limiter, ident, ASK_PER_MINUTE)
+    throttle(ask_day_limiter, ident, ASK_PER_DAY)
+
+
 # ...and a per-recipient budget on the mail itself. A repeat of the same mail
 # within the cooldown is skipped, and no address gets more than
 # RECIPIENT_DAILY_LIMIT mails of one kind per day. Budgets are per kind so a
