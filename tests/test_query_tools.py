@@ -275,6 +275,7 @@ def test_a_new_client_connects_without_a_key(client, data):
     tools = {t["name"]: t for t in _rpc(client, "tools/list").json()["result"]["tools"]}
     assert set(tools) == set(query_tools.TOOLS) == set(mcp_server.DESCRIPTIONS)
     for tool in tools.values():
+        assert all(p.get("description") for p in tool["inputSchema"]["properties"].values())
         assert tool["annotations"]["readOnlyHint"] is True
         assert tool["inputSchema"]["additionalProperties"] is False
         assert "db" not in tool["inputSchema"]["properties"]
@@ -387,6 +388,12 @@ def test_registry_entry_matches_the_server():
     assert entry["version"] == mcp_server.VERSION
     assert entry["remotes"] == [{"type": "streamable-http", "url": "https://warnindex.com/mcp"}]
     assert len(entry["description"]) <= 100
+    icon = entry["icons"][0]
+    shown = mcp_server.build_server().icons[0]
+    assert (icon["src"], icon["sizes"]) == (shown.src, shown.sizes)
+    # Served from frontend/public at the site root.
+    png = (Path(__file__).parents[1] / "frontend/public" / icon["src"].split("/")[-1]).read_bytes()
+    assert "x".join(str(int.from_bytes(png[i:i + 4])) for i in (16, 20)) == icon["sizes"][0]
 
 
 def test_llms_txt(client):

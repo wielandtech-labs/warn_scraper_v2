@@ -3,8 +3,15 @@
   "name": "io.github.wielandtech-labs/warn-index",
   "title": "WARN Index",
   "description": "US layoff notices (WARN Act) from state agencies, updated daily, with source links. No key.",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "websiteUrl": "https://warnindex.com",
+  "icons": [
+    {
+      "src": "https://warnindex.com/icon-512.png",
+      "mimeType": "image/png",
+      "sizes": ["512x512"]
+    }
+  ],
   "repository": {
     "url": "https://github.com/wielandtech-labs/warn_scraper_v2",
     "source": "github"
