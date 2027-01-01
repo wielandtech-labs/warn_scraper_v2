@@ -1,15 +1,19 @@
+3m
 accenture
 adecco usa
 adesa
 advance auto parts
 ahf products
+ahlstrom
 all american homes
 alorica
 alsco
 amazon
 amdocs
 american airlines
+american apparel
 american medical response
+america s auto auction
 amerihealth caritas
 amerisourcebergen
 apl logistics
@@ -19,10 +23,13 @@ aramark
 aramark services
 asama coldwater manufacturing
 atrium windows doors
+at t
 bank of america
+barclays capital
+belden
 bellsouth
-benihana
 best buy
+big lots
 bloomingdale s
 boise cascade
 boscov s
@@ -36,12 +43,15 @@ century aluminum
 ceva logistics
 ch2m hill
 charming charlie
+charter communication
+chevron
 children s place
 chromalloy
 cinemark
 citibank
 citicorp credit services
 cnh
+coach usa
 coldwater creek
 comcast
 commscope
@@ -57,7 +67,9 @@ dayco
 dick s sporting goods
 diebold
 divosta
+djo global
 dollar tree
+dupont
 durham school services
 dylan s candy bar
 dynegy
@@ -66,6 +78,7 @@ east texas medical center
 el camino hospital
 energizer
 entercom
+equistar
 exxon mobil
 fedex freight
 fedex supply chain
@@ -73,6 +86,7 @@ first brands group
 first student
 fleetwood homes
 fleetwood travel trailers
+flsmidth
 fluor
 fmc technologies
 foodland
@@ -88,6 +102,7 @@ georgia pacific
 gerdau
 giant eagle
 gildan
+gkn aerospace
 gkn sinter metals
 global payments
 goodwill industries of san joaquin
@@ -96,7 +111,7 @@ google
 gxo logistics
 harbison walker international
 health net
-hilton grand vacations
+hilex poly
 hmshost
 hollywood casino
 honeywell
@@ -104,7 +119,7 @@ hostess
 hostess brands
 howmet aerospace
 hrl laboratories
-hyatt
+hubbell
 hylife foods windom
 ikea
 ingram micro
@@ -121,6 +136,7 @@ kbr
 kellogg s
 kimberly clark
 kindred hospital
+kohl s
 krueger international
 labcorp
 lake charles memorial health system
@@ -128,7 +144,7 @@ leggett platt
 leidos
 lockheed martin
 macy s
-marriott
+manheim
 mattel
 maximus
 mcgraw hill
@@ -143,17 +159,20 @@ mission linen supply
 mittera
 modine
 molina healthcare
-montage palmetto bluff
 muller martini
 mv transportation
 navitor
 nd paper
+new era cap
 nordstrom
 nortech systems
 northern foundry
 northrop grumman
 northrop grumman technical services
+northshore mining
 novelis
+novitex government solutions
+nypro
 oreck
 ormet
 otg management
@@ -162,13 +181,12 @@ pacific gas and electric
 packers sanitation services
 palmetto gba
 paper source
-pappas restaurants
+parkdale
 parker hannifin
 penda
 penn parking
 petvet care centers
 pexco
-p f chang s
 pixelle specialty solutions
 pkl services
 probuild
@@ -177,9 +195,9 @@ public health solutions
 quebecor world
 republic national distributing
 rite aid
-ritz carlton
-rosa mexicano
+rocktenn
 roundy s
+ryder
 saks fifth avenue
 sandvik
 sangamo therapeutics
@@ -192,6 +210,7 @@ sema4
 sitel
 smith nephew
 sodexo
+sonoco products
 spartronics
 standard furniture
 state farm
@@ -208,11 +227,16 @@ trinity rail trinity tank car
 turner industries
 tyson foods
 under armour
+unilever
 union underwear
+ups
+usaa
 vaisala
+valmont
 value city
 verizon
 verizon wireless
+vesuvius usa
 viasystems
 visteon
 walgreens
@@ -223,6 +247,7 @@ watson laboratories
 wellpath
 wells fargo
 westrock
+weyerhaeuser
 williamson dickie
 winn dixie
 xanterra parks resorts

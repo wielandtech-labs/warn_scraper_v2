@@ -1055,6 +1055,8 @@ def test_sibling_exact_name_wins_over_other_spacing(db) -> None:
         ("EASTERN AIR LINES, INC.", "Eastern Airlines, LLC"),  # and the other way
         ("United", "United Magazine Company"),  # not a reviewed brand
         ("Macy's", "Macy's Logistics and Operations"),  # a division, not a site
+        ("Marriott", "Marriott Austin"),  # hotel brand, usually someone else's business
+        ("Dana Corporation", "Dana Corporation Wix Filtration"),  # division after legal name
     ],
 )
 def test_sibling_prepass_rejects_lookalikes(db, known, filed) -> None:
@@ -1066,6 +1068,51 @@ def test_sibling_prepass_rejects_lookalikes(db, known, filed) -> None:
     )
     db.refresh(twin)
     assert twin.unique_id is None
+
+
+def test_sibling_site_must_be_in_the_filing_state(db) -> None:
+    _provider_enriched(db, "Cinemark", "555555555")
+    here, elsewhere = _company(db, name="Cinemark Tulsa"), _company(db, name="Cinemark Toledo")
+    _notice(db, here.id, state="OK")
+    _notice(db, elsewhere.id, state="OK")
+    db.commit()
+    enrich_batch(
+        db, _StubClient(), provider=_MissProviderCounting(), inter_delay_s=0, tiers={"provider"}
+    )
+    db.refresh(here)
+    db.refresh(elsewhere)
+    assert here.unique_id == "555555555"
+    assert elsewhere.unique_id is None
+
+
+@pytest.mark.parametrize("filed", ["Portland Facility", "Portland/Multnomah"])
+def test_place_only_name_is_never_looked_up(db, filed) -> None:
+    """Issue #564: the lookup returns whoever else carries the place name."""
+    c = _company(db, name=filed)
+    _notice(db, c.id, state="OR")
+    db.commit()
+    provider = _MissProviderCounting()
+    enrich_batch(db, _StubClient(), provider=provider, inter_delay_s=0, tiers={"provider"})
+    db.refresh(c)
+    assert provider.calls == []  # not even the fallback query "Portland"
+    assert c.provider_attempted_at is not None  # leaves the queue
+    assert c.enriched_at is None
+
+
+def test_place_only_name_is_neither_donor_nor_copy(db) -> None:
+    _provider_enriched(db, "Portland - Production Facility", "555555555")  # a hospital's data
+    _provider_enriched(db, "Hollister", "666666666")
+    twin = _company(db, name="Portland")
+    copy = _company(db, name="Hollister Distribution Center")
+    _notice(db, copy.id, state="CA")
+    db.commit()
+    enrich_batch(
+        db, _StubClient(), provider=_MissProviderCounting(), inter_delay_s=0, tiers={"provider"}
+    )
+    db.refresh(twin)
+    db.refresh(copy)
+    assert twin.unique_id is None
+    assert copy.unique_id is None
 
 
 def test_sibling_never_copies_a_foreign_namesake(db) -> None:

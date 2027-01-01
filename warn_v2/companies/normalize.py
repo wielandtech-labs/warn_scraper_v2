@@ -13,6 +13,7 @@ from __future__ import annotations
 import html
 import re
 import unicodedata
+from collections.abc import Collection
 from functools import cache
 from urllib.parse import urlsplit
 
@@ -162,6 +163,13 @@ _GENERIC_SINGLE_TOKENS: frozenset[str] = frozenset({
     "foundation", "institute", "international", "national", "regional",
     "store",
 })
+# Pieces of a name that a source cut up ("Operations", "LLC", "and"): enriched as
+# Marathon Petroleum, a gun store and others. Too common inside real names to
+# join the set above, which also weakens match_is_consistent.
+_GENERIC_ALONE: frozenset[str] = _GENERIC_SINGLE_TOKENS | _LEGAL_SUFFIXES | {
+    "and", "communications", "entertainment", "facility", "hotel", "local", "operations",
+    "plastics", "products", "resources",
+}
 # Joining words ignored when checking that a match stays faithful to the original.
 _STOPWORDS: frozenset[str] = frozenset({
     "the", "of", "and", "for", "at", "in", "on", "to", "a", "an",
@@ -440,10 +448,14 @@ def _place_names() -> frozenset[str]:
     )
 
 
-def is_site_tail(tokens: list[str]) -> bool:
+def is_site_tail(tokens: list[str], states: Collection[str] = ()) -> bool:
     """True when ``tokens`` (from ``cleaned_key``) only say where or what kind of
     site: "12 cypress", "corporate office", "wichita falls store". A lone
-    "center" is not one: Target Center and Wells Fargo Center are arenas."""
+    "center" is not one: Target Center and Wells Fargo Center are arenas.
+
+    Places must be in one of ``states`` (where the company filed); without any,
+    every US place counts."""
+    places = frozenset().union(*map(_state_places, states)) if states else _place_names()
     if tokens in (["center"], ["centre"]):
         return False
     i = 0
@@ -452,12 +464,148 @@ def is_site_tail(tokens: list[str]) -> bool:
             i += 1
             continue
         for n in range(min(4, len(tokens) - i), 0, -1):
-            if " ".join(tokens[i : i + n]) in _place_names():
+            if " ".join(tokens[i : i + n]) in places:
                 i += n
                 break
         else:
             return False
     return True
+
+
+# --- names that are only a place (#564) ---
+# Words that say "one of the employer's sites", so what is left is not a name:
+# "Portland - Production Facility", "Oregon - Remote Employees". "Manufacturing",
+# "center" and "stores" are not here: "Canton Manufacturing", "Seattle Center" and
+# "Century 21 Stores" are employers.
+_SITE_EVIDENCE = re.compile(
+    r"\b(?:plants?|facilit(?:y|ies)|sites?|locations?|warehouses?|offices?|"
+    r"headquarters|hq|employees?|remote|statewide|maintenance|call center|"
+    r"distribution (?:center|ctr))\b"
+)
+# Words allowed beside the place without proving anything.
+_UNIT_WORDS: frozenset[str] = (
+    _SITE_WORDS - _LEGAL_SUFFIXES - {"of", "county", "department", "dept"}
+) | {
+    "remote", "employee", "employees", "statewide", "multiple", "various", "maintenance",
+}
+_LEADING_SITE_NO = re.compile(r"^\s*\(?#\s*\d+")
+_STREET_NUMBER = re.compile(r"\b\d+\s+\w+")
+_NAME_SEGMENT = re.compile(r"\s+[-\u2013]\s+|--+|[/,()]")
+# "1750 Quentin Rd." anywhere, "Walker Rd" only beside a place. Spelled-out
+# words need the house number: "State Street - Boston" is a bank.
+_STREET = r"(?:rd|ave|blvd|dr|hwy|pkwy|ln)"
+_NUMBERED_STREET = re.compile(
+    rf"^\d+ (?:\w+ ){{1,4}}(?:{_STREET}|road|avenue|boulevard|drive|highway|parkway|lane|"
+    r"street|st)$"
+)
+# Ohio rows that lost their employer: "Warren/ Trumbull 56 (330) 385-7100 UFCW".
+_CITY_COUNTY_ROW = re.compile(
+    r"^([a-z. ]+)/\s*([a-z ]+?)\s+(?:\d|\(|unknown\b)", re.IGNORECASE
+)
+_BARE_STREET = re.compile(rf"^(?:[a-z]+ ){{1,3}}{_STREET}$")
+# Words that make a place name an employer's: "City of Conway", "Lincoln University".
+_EMPLOYER_WORDS = frozenset({"of", "and", "the", "county", "university", "college"})
+
+
+@cache
+def _state_places(state: str) -> frozenset[str]:
+    """City, county and state names of one state, lowercase, plus its code."""
+    from warn_v2.geo import city_centroids, county_centroids
+    from warn_v2.states import STATE_NAMES
+
+    prefix = f"{state}|"
+    keys = [*city_centroids._load(), *county_centroids._load()]
+    return frozenset(
+        {canonical_name(k[len(prefix):]) for k in keys if k.startswith(prefix)}
+        | {state.lower(), STATE_NAMES.get(state, state).lower()}
+    )
+
+
+def _segment_place(tokens: list[str], places: frozenset[str]) -> str | None:
+    """The one place a segment names besides unit words and numbers; "" when it
+    names none; None when other words, or a second place, remain."""
+    def unit(ts: list[str]) -> bool:
+        return all(t in _UNIT_WORDS or t.isdigit() or len(t) == 1 for t in ts)
+
+    for size in range(len(tokens), 0, -1):  # longest first: "Plant City", "North Canton"
+        for i in range(len(tokens) - size + 1):
+            place = " ".join(tokens[i : i + size])
+            if place in places and unit(tokens[:i] + tokens[i + size :]):
+                return place
+    return "" if unit(tokens) else None
+
+
+def is_place_only(
+    name: str | None, worksites: Collection[tuple[str, str | None, str | None]]
+) -> bool:
+    """True when a WARN "company" only says where the site is, so a lookup would
+    return whoever else carries the place name (#564: "#3113 - Beaverton", an auto
+    parts store, became the city's school district).
+
+    ``worksites`` are the (state, city, county) of the company's notices. The
+    place must exist in every state it filed in, or any state without notices.
+
+    Plenty of employers are named after a place (Corning, Hershey, Enterprise),
+    so the place alone is not enough. The name must also show it means a site (a
+    facility word, a store number in front, "City/County", a state after it), or
+    the notices must name no other city. Legal suffixes, "City of X" and
+    "X County" always mean an employer.
+    """
+    from warn_v2.geo import city_centroids
+    from warn_v2.states import STATE_NAMES
+
+    q = search_name(name)
+    text = _WS.sub(" ", html.unescape(name or "")).strip()
+    states = {s for s, _, _ in worksites}
+    places = (
+        frozenset.intersection(*(_state_places(s) for s in states)) if states else _place_names()
+    )
+
+    row = _CITY_COUNTY_ROW.match(text)
+    if row and all(canonical_name(p) in places for p in row.groups()):
+        return True
+
+    def split(s: str) -> list[list[str]]:
+        parts = (_PUNCT.sub(" ", p.lower()).split() for p in _NAME_SEGMENT.split(s))
+        return [p for p in parts if p]
+
+    head, segments = split(q), split(text)
+    words = [t for seg in head for t in seg]
+    if _NUMBERED_STREET.match(" ".join(words)):
+        return True
+    legal = _LEGAL_SUFFIXES - {s.lower() for s in states}  # "Aurora, CO": Colorado
+    if "&" in q or any(w in _EMPLOYER_WORDS or w in legal for w in words):
+        return False
+    if len(segments) > 1 and _BARE_STREET.match(" ".join(segments[0])):
+        return all(_segment_place(seg, places) for seg in segments[1:])
+    named = [_segment_place(seg, places) for seg in head]
+    if None in named or not any(named):
+        return False
+    found = [p for p in named if p]
+    tail = [_segment_place(seg, places) for seg in segments if seg not in head]
+    site_text = " ".join(
+        " ".join(seg) for seg in segments if _segment_place(seg, places) is not None
+    )
+    if (
+        _SITE_EVIDENCE.search(site_text)
+        or _LEADING_SITE_NO.match(text)
+        or len(found) > 1
+        or q.endswith("/")
+        # "Berkeley - C2 Educational Systems, Inc.": the employer comes second.
+        or any(seg[-1] in legal for seg in segments if seg not in head)
+    ):
+        return True
+    if any(w not in found[0].split() and not w.isdigit() for w in words):
+        return False  # "Seattle Center", "Canton Manufacturing"
+    if found[0] in {STATE_NAMES.get(s, "").lower() for s in states}:
+        return True
+    if any(p and p != found[0] for p in tail) or _STREET_NUMBER.search(text[len(q):]):
+        return False  # "DuPont (Pickaway)", "Smithfield 601 North Church Street"
+    # Ohio writes "City/County", and a lone county in parentheses is no city.
+    cities = [(s, city.split("/")[0]) for s, city, _ in worksites if city]
+    return bool(worksites) and all(
+        city_centroids.lookup(s, c) is None or canonical_name(c) == found[0] for s, c in cities
+    )
 
 
 def _cut_blank_run(s: str) -> str:
@@ -604,7 +752,7 @@ def is_unsearchable(cleaned: str) -> bool:
         return True
     if len(cleaned) > _MAX_QUERY_LEN:
         return True
-    if len(tokens) == 1 and tokens[0].lower() in _GENERIC_SINGLE_TOKENS:
+    if len(tokens) == 1 and tokens[0].lower().strip(",)") in _GENERIC_ALONE:
         return True
     if _HEADER_ARTIFACT.search(cleaned):
         return True
