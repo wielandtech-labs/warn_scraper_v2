@@ -1,290 +1,259 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
-import { useMemo } from "react";
+import { useRef } from "react";
 
 import { api } from "../api/client";
+import type { CalendarDayOut, RadarCalendarOut } from "../api/types";
 import { ClosureBadge } from "../components/ClosureBadge";
 import { CompanyLogo } from "../components/CompanyLogo";
-import { DataTable, type DataTableColumnDef } from "../components/DataTable";
+import { EstimatedMark } from "../components/EstimatedMark";
 import { EMPTY_FILTERS, FilterBar, type FilterValues } from "../components/FilterBar";
 import { PageHeader } from "../components/PageHeader";
-import { Pagination } from "../components/Pagination";
 import { QueryError } from "../components/QueryError";
-import { SkeletonTable } from "../components/Skeleton";
-import { StateSilhouette } from "../components/StateSilhouette";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
-import { fmtDate, fmtNum } from "../lib/format";
-import { EstimatedMark } from "../components/EstimatedMark";
-import type { OccupationEstimate, RadarNoticeOut } from "../api/types";
+import { fmtMonth, fmtNum, fmtRelativeDays } from "../lib/format";
 
-const PAGE_SIZE = 50;
-// Cohorts this close get the brand-red countdown chip.
-const SOON_DAYS = 14;
-// Default lookahead. Also clamps far-future junk dates out of the first view.
-const DEFAULT_DAYS = 180;
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+// Employers named in a day's cell; the rest are behind "+N more".
+const CELL_EMPLOYERS = 3;
 
-const HORIZONS = [
-  { label: "30 days", value: 30 },
-  { label: "60 days", value: 60 },
-  { label: "90 days", value: 90 },
-  { label: "6 months", value: 180 },
-  { label: "1 year", value: 365 },
-  { label: "2 years", value: 730 },
-] as const;
+const ARROW =
+  "inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 text-lg leading-none text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800";
 
-const MIN_COHORTS = [
-  { label: "Any size", value: 0 },
-  { label: "50+", value: 50 },
-  { label: "100+", value: 100 },
-  { label: "250+", value: 250 },
-  { label: "500+", value: 500 },
-] as const;
+const plural = (n: number, word: string) => `${fmtNum(n)} ${word}${n === 1 ? "" : "s"}`;
 
-/* A labelled row of pill buttons -- the radar's two view controls. */
-function Pills({
-  label,
-  options,
-  value,
-  onChange,
+function fmtUtc(iso: string, options: Intl.DateTimeFormatOptions): string {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString(undefined, {
+    ...options,
+    timeZone: "UTC",
+  });
+}
+
+const fmtDay = (iso: string) => fmtUtc(iso, { weekday: "long", month: "long", day: "numeric" });
+
+/** "2027-01" moved by `delta` months. */
+function shiftMonth(month: string, delta: number): string {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7);
+}
+
+/** The month's dates in whole weeks: null for the days outside the month. */
+function monthCells(month: string): (string | null)[] {
+  const [y, m] = month.split("-").map(Number);
+  const lead = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
+  const length = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  return Array.from({ length: Math.ceil((lead + length) / 7) * 7 }, (_, i) => {
+    const d = i - lead + 1;
+    return d >= 1 && d <= length ? `${month}-${String(d).padStart(2, "0")}` : null;
+  });
+}
+
+function MonthGrid({
+  data,
+  selected,
+  onSelect,
 }: {
-  label: string;
-  options: readonly { label: string; value: number }[];
-  value: number;
-  onChange: (v: number) => void;
+  data: RadarCalendarOut;
+  selected: string | undefined;
+  onSelect: (day: string) => void;
 }) {
+  const byDate = new Map(data.days.map((d) => [d.date, d]));
+  const maxWorkers = Math.max(1, ...data.days.map((d) => d.workers));
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
-        {label}
-      </span>
-      <div
-        role="group"
-        aria-label={label}
-        className="inline-flex flex-wrap rounded-full border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-slate-900"
-      >
-        {options.map((o) => (
-          <button
-            key={o.value}
-            type="button"
-            aria-pressed={value === o.value}
-            onClick={() => onChange(o.value)}
-            className={
-              "rounded-full px-3 py-1 text-xs font-medium transition-colors " +
-              (value === o.value
-                ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100")
-            }
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800">
+      <div aria-hidden className="grid grid-cols-7 gap-px">
+        {WEEKDAYS.map((w) => (
+          <div
+            key={w}
+            className="bg-slate-50 py-1.5 text-center text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:bg-slate-950 dark:text-slate-400"
           >
-            {o.label}
-          </button>
+            {w}
+          </div>
         ))}
+      </div>
+      <div className="mt-px grid grid-cols-7 gap-px">
+        {monthCells(data.month).map((date, i) => {
+          if (!date) return <div key={i} className="bg-slate-50 dark:bg-slate-950" />;
+          const day = byDate.get(date);
+          const past = date < data.today;
+          const number = (
+            <span
+              className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full text-xs tabular-nums ${
+                date === data.today
+                  ? "bg-slate-900 font-semibold text-white dark:bg-slate-100 dark:text-slate-900"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              {Number(date.slice(8))}
+            </span>
+          );
+          const cell = "min-h-16 p-1 md:min-h-28 md:p-1.5";
+          if (!day)
+            return (
+              <div key={date} className={`${cell} bg-white dark:bg-slate-900`}>
+                {number}
+              </div>
+            );
+          const more = day.notices.length - CELL_EMPLOYERS;
+          return (
+            <button
+              key={date}
+              type="button"
+              aria-pressed={date === selected}
+              aria-label={`${fmtDay(date)}: ${plural(day.notices.length, "notice")}, ${plural(day.workers, "worker")}`}
+              onClick={() => onSelect(date)}
+              className={`${cell} flex min-w-0 flex-col bg-white text-left hover:bg-slate-50 focus-visible:z-10 dark:bg-slate-900 dark:hover:bg-slate-800/60 ${
+                date === selected
+                  ? "z-10 outline outline-2 -outline-offset-2 outline-slate-900 dark:outline-slate-100"
+                  : ""
+              }`}
+            >
+              <span className="flex w-full flex-wrap items-center justify-between gap-x-1">
+                {number}
+                <span
+                  className={`hidden text-xs font-semibold tabular-nums md:inline ${past ? "text-slate-500 dark:text-slate-400" : ""}`}
+                >
+                  {day.workers > 0 ? fmtNum(day.workers) : "—"}
+                </span>
+              </span>
+              <span className="mt-0.5 hidden w-full space-y-0.5 text-xs md:block">
+                {day.notices.slice(0, CELL_EMPLOYERS).map((n) => (
+                  <span
+                    key={n.notice_id}
+                    className={`block truncate ${past ? "text-slate-500 dark:text-slate-400" : "text-slate-700 dark:text-slate-300"}`}
+                  >
+                    {n.employer}
+                  </span>
+                ))}
+                {more > 0 && (
+                  <span className="block text-slate-500 dark:text-slate-400">+{more} more</span>
+                )}
+              </span>
+              <span className="w-full text-center text-sm font-semibold tabular-nums md:hidden">
+                {day.notices.length}
+              </span>
+              {/* Workers that day, on the month's scale. */}
+              <span className="mt-auto block w-full pt-1">
+                <span
+                  className={`block h-1 rounded-full ${past ? "bg-slate-300 dark:bg-slate-600" : "bg-brand/70"}`}
+                  style={{ width: `${Math.max(4, (day.workers / maxWorkers) * 100)}%` }}
+                />
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-/** "~40 Machinists" when a count estimate exists, else "12% Machinists".
- *  Employer-filed counts are exact, so they drop the "~". */
-function occupationChip(o: OccupationEstimate, filed: boolean): string {
-  if (o.estimate != null && o.estimate >= 1)
-    return `${filed ? "" : "~"}${fmtNum(o.estimate)} ${o.title}`;
-  return `${o.pct}% ${o.title}`;
+function DayPanel({ day }: { day: CalendarDayOut }) {
+  return (
+    <>
+      <div className="border-b border-slate-200 px-4 py-3 dark:border-slate-800">
+        <h2 className="text-lg font-semibold">{fmtDay(day.date)}</h2>
+        <p className="text-xs text-slate-500 dark:text-slate-400">
+          {fmtRelativeDays(day.date)} · {plural(day.notices.length, "notice")} ·{" "}
+          {plural(day.workers, "worker")}
+        </p>
+      </div>
+      <ul className="divide-y divide-slate-100 xl:max-h-[40rem] xl:overflow-y-auto dark:divide-slate-800">
+        {day.notices.map((n) => (
+          <li key={n.notice_id}>
+            <Link
+              to="/notices/$noticeId"
+              params={{ noticeId: n.notice_id }}
+              className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800/50"
+            >
+              <CompanyLogo
+                name={n.employer}
+                companyId={n.company_id}
+                hasLogo={n.has_logo}
+                size={28}
+              />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-slate-900 dark:text-slate-100">
+                  {n.employer} <ClosureBadge category={n.closure_category} />
+                </span>
+                <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                  {n.city || n.county ? `${n.city || n.county}, ${n.state}` : n.state}
+                  {n.effective_date_estimated && (
+                    <>
+                      {" · date"}
+                      <EstimatedMark />
+                    </>
+                  )}
+                </span>
+              </span>
+              <span className="shrink-0 text-sm font-semibold tabular-nums">
+                {fmtNum(n.layoff_count)}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
 }
 
 export function RadarPage() {
-  useDocumentTitle("Upcoming layoffs radar — WARN Index");
+  useDocumentTitle("Upcoming layoffs calendar — WARN Index");
   const navigate = useNavigate({ from: "/radar" });
-  const search = useSearch({ from: "/radar" });
-  // Clamp URL-supplied numbers into the API's accepted ranges so a mangled
-  // link degrades to a sane view instead of a permanent 422 error banner.
-  const page = Math.max(1, search.page ?? 1);
-  const offset = (page - 1) * PAGE_SIZE;
-  const days = Math.min(730, Math.max(1, search.days ?? DEFAULT_DAYS));
-  // A shared link can carry a value outside the pill presets; show it as an
-  // extra, selected pill rather than leaving the active filter invisible.
-  const withCurrent = (
-    opts: readonly { label: string; value: number }[],
-    value: number,
-    label: string,
-  ) => (opts.some((o) => o.value === value) ? opts : [...opts, { label, value }]);
-  const minLayoffs = Math.max(0, search.min_layoffs ?? 0);
+  const { month, day, ...filters } = useSearch({ from: "/radar" });
+  const panelRef = useRef<HTMLDivElement>(null);
 
-  const apiParams = {
-    state: search.state,
-    closure_category: search.closure_category,
-    industry: search.industry,
-    subsector: search.subsector,
-    min_layoffs: minLayoffs || undefined,
-    days,
-    limit: PAGE_SIZE,
-    offset,
-  };
-
+  // Clamped so a mangled link shows a calendar instead of a 422 error.
+  const minLayoffs = Math.max(0, Math.round(filters.min_layoffs ?? 0)) || undefined;
+  const apiParams = { ...filters, min_layoffs: minLayoffs, month };
   const query = useQuery({
-    queryKey: ["radar", apiParams],
-    queryFn: () => api.listRadar(apiParams),
+    queryKey: ["radar-calendar", apiParams],
+    queryFn: () => api.radarCalendar(apiParams),
+    placeholderData: keepPreviousData, // no flash to empty between months
   });
-
   const industriesQuery = useQuery({
     queryKey: ["stats", "industries"],
     queryFn: () => api.statsIndustries(),
   });
 
-  const handleFilterChange = (next: FilterValues, opts?: { replace?: boolean }) => {
-    navigate({
-      search: (prev) => ({ ...prev, ...next, page: 1 }),
-      replace: opts?.replace,
-    });
-  };
+  const handleFilterChange = (next: FilterValues, opts?: { replace?: boolean }) =>
+    navigate({ search: (prev) => ({ ...prev, ...next }), replace: opts?.replace });
+  const goToMonth = (m: string) =>
+    navigate({ search: (prev) => ({ ...prev, month: m, day: undefined }) });
 
-  const handlePageChange = (newOffset: number) => {
-    navigate({
-      search: (prev) => ({ ...prev, page: Math.floor(newOffset / PAGE_SIZE) + 1 }),
-    });
-  };
+  const data = query.data;
+  // The day asked for, else the next one with a notice, else the month's last.
+  const selected =
+    data &&
+    (data.days.find((d) => d.date === day) ??
+      data.days.find((d) => d.date >= data.today) ??
+      data.days.at(-1));
+  const thisMonth = data?.today.slice(0, 7);
+  const lastMonth = data?.months.at(-1)?.month;
 
-  // Sorting disabled on every column: the radar's one meaningful order is
-  // soonest-effective-first (server-side); client sorting would silently
-  // reshuffle only the fetched page.
-  const columns = useMemo<DataTableColumnDef<RadarNoticeOut>[]>(
-    () => [
-      {
-        header: "Effective",
-        accessorKey: "effective_date",
-        enableSorting: false,
-        cell: (info) => {
-          const row = info.row.original;
-          return (
-            <Link
-              to="/notices/$noticeId"
-              params={{ noticeId: row.notice_id }}
-              className="whitespace-nowrap font-medium text-sky-700 hover:underline dark:text-sky-400"
-            >
-              {fmtDate(row.effective_date)}
-              {row.effective_date_estimated && <EstimatedMark />}
-              <span
-                className={`ml-1.5 rounded-full px-1.5 py-0.5 text-xs font-normal ${
-                  row.days_until <= SOON_DAYS
-                    ? "bg-brand/10 text-brand dark:bg-brand/20 dark:text-brand-dark"
-                    : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                }`}
-              >
-                {row.days_until === 0 ? "today" : `in ${row.days_until}d`}
-              </span>
-            </Link>
-          );
-        },
-      },
-      {
-        header: "Employer",
-        accessorKey: "employer",
-        enableSorting: false,
-        cell: (info) => {
-          const row = info.row.original;
-          return (
-            <span className="flex items-center gap-2.5">
-              <CompanyLogo name={row.employer} companyId={row.company_id} size={24} />
-              <span className="min-w-0">
-                {row.company_id == null ? (
-                  <span className="font-medium">{row.employer}</span>
-                ) : (
-                  <Link
-                    to="/companies/$companyId"
-                    params={{ companyId: String(row.company_id) }}
-                    className="font-medium text-slate-900 hover:text-sky-700 hover:underline dark:text-slate-100 dark:hover:text-sky-400"
-                  >
-                    {row.employer}
-                  </Link>
-                )}{" "}
-                <ClosureBadge category={row.closure_category} />
-              </span>
-            </span>
-          );
-        },
-      },
-      {
-        id: "location",
-        enableSorting: false,
-        header: "Location",
-        cell: (info) => {
-          const row = info.row.original;
-          const place = [row.city, row.county].filter(Boolean).join(", ");
-          return (
-            <span className="inline-flex items-center gap-1.5">
-              <StateSilhouette code={row.state} size={16} className="shrink-0 text-slate-300 dark:text-slate-600" />
-              <span>
-                {place ? `${place} · ` : ""}
-                {row.state}
-              </span>
-            </span>
-          );
-        },
-      },
-      {
-        header: "Workers",
-        accessorKey: "layoff_count",
-        enableSorting: false,
-        meta: { align: "right" },
-        cell: (info) => (
-          <span className="font-semibold tabular-nums">{fmtNum(info.getValue() as number | null)}</span>
-        ),
-      },
-      {
-        id: "industry",
-        enableSorting: false,
-        header: "Industry",
-        cell: (info) => {
-          const row = info.row.original;
-          // No sector name also covers pseudo-codes like 999990
-          // ("unclassified") — never show a raw NAICS code here.
-          if (!row.naics_code || !row.sector_name)
-            return (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
-                Industry unknown
-              </span>
-            );
-          return row.sector_name;
-        },
-      },
-      {
-        id: "roles",
-        enableSorting: false,
-        header: "Likely roles (est.)",
-        cell: (info) => {
-          const preview = info.row.original.occupation_preview;
-          if (!preview || preview.length === 0) return "—";
-          const filed = info.row.original.occupation_source === "employer_filing";
-          return (
-            <span className="text-xs text-slate-600 dark:text-slate-400">
-              {preview.map((o) => occupationChip(o, filed)).join(" · ")}
-            </span>
-          );
-        },
-      },
-    ],
-    [],
-  );
+  const selectDay = async (date: string) => {
+    await navigate({
+      search: (prev) => ({ ...prev, day: date }),
+      replace: true,
+      resetScroll: false,
+    });
+    // Below xl the panel sits under the grid, possibly off screen.
+    panelRef.current?.scrollIntoView({ block: "nearest" });
+  };
 
   return (
     <div className="space-y-4">
       <PageHeader
         kicker="Upcoming"
         title="Layoff radar"
-        lede={
-          <>
-            WARN notices must be filed at least 60 days before separation — these layoffs
-            haven&apos;t happened yet. Cohorts are listed by the date they hit the labor market,
-            soonest first.
-          </>
-        }
+        lede="Employers usually have to announce a large layoff at least 60 days ahead. This calendar shows each one on the day it takes effect."
         aside={
-          query.data && (
-            <div className="text-right">
+          data && (
+            <div className="sm:text-right">
               <div className="font-display text-3xl font-semibold tabular-nums">
-                {fmtNum(query.data.total)}
+                {fmtNum(data.upcoming_workers)}
               </div>
               <div className="text-xs text-slate-500 dark:text-slate-400">
-                upcoming {query.data.total === 1 ? "cohort" : "cohorts"}
+                workers in {plural(data.upcoming_notices, "upcoming notice")}
               </div>
             </div>
           )
@@ -292,63 +261,102 @@ export function RadarPage() {
       />
 
       <FilterBar
-        values={search}
+        values={filters}
         onChange={handleFilterChange}
         showEmployer={false}
         showDates={false}
         industries={industriesQuery.data}
       />
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <Pills
-          label="Horizon"
-          options={withCurrent(HORIZONS, days, `${days} days`)}
-          value={days}
-          onChange={(v) => navigate({ search: (prev) => ({ ...prev, days: v, page: 1 }) })}
-        />
-        <Pills
-          label="Cohort size"
-          options={withCurrent(MIN_COHORTS, minLayoffs, `${minLayoffs}+`)}
-          value={minLayoffs}
-          onChange={(v) =>
-            navigate({ search: (prev) => ({ ...prev, min_layoffs: v || undefined, page: 1 }) })
-          }
-        />
-      </div>
-
-      {query.isLoading && <SkeletonTable rows={10} />}
+      {query.isLoading && (
+        <div className="h-[36rem] animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+      )}
       {query.isError && (
         <QueryError message="Error loading the radar." onRetry={() => query.refetch()} />
       )}
-      {query.data && (
+      {data && thisMonth && lastMonth && (
         <>
-          <DataTable
-            data={query.data.items}
-            columns={columns}
-            emptyMessage="No upcoming layoffs match your filters."
-            emptyAction={
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                className="btn-secondary"
-                onClick={() => handleFilterChange(EMPTY_FILTERS)}
+                aria-label="Previous month"
+                className={ARROW}
+                disabled={data.month <= thisMonth}
+                onClick={() => goToMonth(shiftMonth(data.month, -1))}
               >
-                Clear all filters
+                ‹
               </button>
-            }
-          />
-          <Pagination
-            total={query.data.total}
-            limit={query.data.limit}
-            offset={query.data.offset}
-            onPageChange={handlePageChange}
-          />
-          <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
-            Likely roles apply the national BLS OEWS staffing pattern for the
-            employer's industry to the reported worker count. They are a
-            statistical prior from the industry's employment mix — not
-            information about the actual affected roles. Notices reported
-            without a dated separation are not shown here; see all notices for
-            the complete record.
+              <button
+                type="button"
+                aria-label="Next month"
+                className={ARROW}
+                disabled={data.month >= lastMonth}
+                onClick={() => goToMonth(shiftMonth(data.month, 1))}
+              >
+                ›
+              </button>
+              <h2 className="ml-1 text-xl font-semibold" aria-live="polite">
+                {fmtUtc(`${data.month}-01`, { month: "long", year: "numeric" })}
+              </h2>
+            </div>
+            {/* Months with a notice: most of the later ones have none. */}
+            <div
+              role="group"
+              aria-label="Months with upcoming layoffs"
+              className="flex flex-wrap gap-1.5"
+            >
+              {data.months.map((m) => (
+                <button
+                  key={m.month}
+                  type="button"
+                  aria-pressed={m.month === data.month}
+                  title={`${plural(m.notices, "notice")}, ${plural(m.workers, "worker")}`}
+                  onClick={() => goToMonth(m.month)}
+                  className={`rounded-full border px-2.5 py-0.5 text-xs font-medium transition-colors ${
+                    m.month === data.month
+                      ? "border-slate-900 bg-slate-900 text-white dark:border-slate-100 dark:bg-slate-100 dark:text-slate-900"
+                      : "border-slate-300 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  {fmtMonth(m.month)}{" "}
+                  <span className="tabular-nums opacity-70">{fmtNum(m.notices)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div
+            className={`grid items-start gap-4 transition-opacity xl:grid-cols-[minmax(0,1fr)_20rem] ${
+              query.isPlaceholderData ? "opacity-60" : ""
+            }`}
+          >
+            <MonthGrid data={data} selected={selected?.date} onSelect={selectDay} />
+            <div ref={panelRef} className="card scroll-mt-20 overflow-hidden !p-0">
+              {selected ? (
+                <DayPanel key={selected.date} day={selected} />
+              ) : (
+                <div className="p-5 text-center text-sm text-slate-600 dark:text-slate-400">
+                  <p>No layoffs take effect this month with these filters.</p>
+                  {Object.values(filters).some(Boolean) && (
+                    <button
+                      type="button"
+                      className="btn-secondary mt-3"
+                      onClick={() => handleFilterChange(EMPTY_FILTERS)}
+                    >
+                      Clear all filters
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            The bar compares each day&apos;s workers with the month&apos;s busiest day. Workers in a
+            layoff filed more than once count once, so a day can total less than its notices. Plans
+            change: employers can postpone or cancel, and not every state publishes the update.
+            Notices without an effective date, and ones marked rescinded, are not shown.
           </p>
         </>
       )}

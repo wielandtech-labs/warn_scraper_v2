@@ -125,26 +125,34 @@ export interface OccupationEstimate {
 
 export type OccupationSource = "employer_filing" | "oews_estimate";
 
-// /radar — an upcoming layoff cohort (effective_date is today or later).
-export interface RadarNoticeOut {
+// /radar/calendar — one month of layoffs by the day they take effect.
+export interface CalendarNoticeOut {
   notice_id: string;
   employer: string;
   company_id: number | null;
+  has_logo: boolean;
   state: string;
   city: string | null;
   county: string | null;
   notice_date: string | null;
-  effective_date: string;
   effective_date_estimated: boolean;
-  days_until: number;
   layoff_count: number | null;
   closure_category: string | null;
-  naics_code: string | null; // null → "industry unknown"
-  sector: string | null;
-  sector_name: string | null;
-  occupation_preview: OccupationEstimate[] | null; // top 3; null without data
-  occupation_source: OccupationSource | null; // null when no preview
-  oews_vintage: string | null;
+}
+
+export interface CalendarDayOut {
+  date: string;
+  workers: number; // a re-filed layoff counts once
+  notices: CalendarNoticeOut[]; // largest first
+}
+
+export interface RadarCalendarOut {
+  month: string; // YYYY-MM
+  today: string;
+  upcoming_notices: number; // from today on
+  upcoming_workers: number;
+  months: { month: string; notices: number; workers: number }[]; // this month on
+  days: CalendarDayOut[]; // only days with a notice
 }
 
 // /notices/{id}/occupation-mix — the full occupation mix (filed or estimated).

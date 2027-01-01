@@ -23,14 +23,15 @@ function BrandMark({ className }: { className?: string }) {
 }
 
 const NAV_LINK =
-  "relative flex h-14 items-center px-2 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 xl:px-3 dark:text-slate-400 dark:hover:text-slate-100";
+  "relative flex h-14 items-center px-1.5 text-sm font-medium text-slate-600 transition-colors hover:text-slate-900 xl:px-3 dark:text-slate-400 dark:hover:text-slate-100";
 // Active route: ink text + a brand-red rule under the label.
 const NAV_ACTIVE =
-  "!text-slate-900 dark:!text-slate-100 after:absolute after:inset-x-2 xl:after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand";
+  "!text-slate-900 dark:!text-slate-100 after:absolute after:inset-x-1.5 xl:after:inset-x-3 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand";
 
 const NAV = [
   { to: "/", label: "Dashboard" },
   { to: "/notices", label: "Notices" },
+  { to: "/radar", label: "Radar" },
   { to: "/companies", label: "Companies" },
   { to: "/states", label: "States" },
   { to: "/map", label: "Map" },
@@ -149,9 +150,10 @@ export function Layout({ children }: { children: ReactNode }) {
               Layoff notices
             </span>
           </Link>
-          {/* Desktop nav + account (lg and up; below that it does not fit). */}
-          <div className="hidden items-center gap-3 lg:flex">
-            <nav className="flex">
+          {/* Desktop nav + account (lg and up; below that it does not fit).
+              The search box gives up width when a wide font needs it. */}
+          <div className="hidden min-w-0 items-center gap-2 lg:flex xl:gap-3">
+            <nav className="flex shrink-0">
               {NAV.map((item) => (
                 <Link
                   key={item.to}

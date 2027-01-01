@@ -171,6 +171,9 @@ workers each notice adds to its event. Any new query that totals workers must
 `func.sum(Notice.counted_layoffs)`; summing `layoff_count` brings the double
 count back (it was ~1.6% nationally, ~22% in WV). Per-notice display still uses
 `layoff_count`, and notice counts still count filings.
+One exception: totals by *effective* date (`/api/radar/calendar`) take each
+event's largest `layoff_count`, because `counted_layoffs` sits on the first
+notice and a postponed layoff would show 0 workers on its new date.
 
 Grouping is deterministic and re-runs after every upsert (for the states it
 touched), after `mark-superseded`, and over all states at the end of

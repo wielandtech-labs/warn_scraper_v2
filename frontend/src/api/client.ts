@@ -35,7 +35,7 @@ import type {
   OccupationMixOut,
   Page,
   ParentGroupStat,
-  RadarNoticeOut,
+  RadarCalendarOut,
   PeriodStat,
   ScraperRunOut,
   SearchResults,
@@ -144,15 +144,13 @@ export interface NoticesQuery {
   offset?: number;
 }
 
-export interface RadarQuery {
+export interface RadarCalendarQuery {
+  month?: string; // YYYY-MM
   state?: string;
   closure_category?: string;
   industry?: string;
   subsector?: string;
   min_layoffs?: number;
-  days?: number;
-  limit?: number;
-  offset?: number;
 }
 
 /** /api/map-places: one entry per distinct geocoded point, as parallel
@@ -224,11 +222,11 @@ export const api = {
     get<ArticleOut[]>(`/api/notices/${encodeURIComponent(id)}/news`),
 
   // ---------- Radar (upcoming layoffs by effective date) ----------
-  listRadar: (q: RadarQuery = {}) =>
-    get<Page<RadarNoticeOut>>(
-      "/api/radar" + qs(q as Record<string, string | number | undefined>),
+  radarCalendar: (q: RadarCalendarQuery = {}) =>
+    get<RadarCalendarOut>(
+      "/api/radar/calendar" + qs(q as Record<string, string | number | undefined>),
     ),
-  /** Full estimated occupation mix for one notice (list rows carry the top 3). */
+  /** Occupation mix for one notice: filed titles, or the industry's estimate. */
   getOccupationMix: (id: string) =>
     get<OccupationMixOut>(`/api/notices/${encodeURIComponent(id)}/occupation-mix`),
 

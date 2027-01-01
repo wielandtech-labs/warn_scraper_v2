@@ -27,6 +27,7 @@ router = APIRouter(tags=["seo"], include_in_schema=False)
 _APP_PAGES = [
     "/",
     "/notices",
+    "/radar",
     "/companies",
     "/map",
     "/stats",
@@ -77,6 +78,7 @@ company's history, count layoffs by period, state or industry, and check data fr
 ## Pages
 
 - [Notices]({base}/notices): every notice, with filters
+- [Radar]({base}/radar): calendar of upcoming layoffs by the day they take effect
 - [Companies]({base}/companies): filing history by employer
 - [States]({base}/states): one page per state
 - [Statistics]({base}/stats): trends by period, state and industry

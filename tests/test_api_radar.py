@@ -285,6 +285,100 @@ def test_occupation_preview_top3_and_estimates(api_client, db):
     assert [o["estimate"] for o in brews["occupation_preview"]] == [7]
 
 
+def test_withdrawn_layoffs_are_left_out(api_client, db):
+    """AeroFarms (VA) was on the live radar as "AeroFarms, Inc. - Rescinded";
+    MI keeps rescinded notices with a count of 0."""
+    _notice(db, effective_date=date(2026, 7, 9), employer="AeroFarms, Inc. - Rescinded")
+    _notice(db, effective_date=date(2026, 7, 9), employer="Zeroed", layoff_count=0)
+    _notice(db, effective_date=date(2026, 7, 9), employer="No Count", layoff_count=None)
+    db.commit()
+
+    radar = api_client.get("/api/radar").json()
+    assert [r["employer"] for r in radar["items"]] == ["No Count"]
+    (day,) = api_client.get("/api/radar/calendar").json()["days"]
+    assert [n["employer"] for n in day["notices"]] == ["No Count"]
+
+
+# ---------------------------------------------------------------------------
+# /api/radar/calendar
+# ---------------------------------------------------------------------------
+
+def test_calendar_lists_a_month_by_day(api_client, db, monkeypatch):
+    from warn_v2.api.routes import radar
+
+    monkeypatch.setattr(radar, "_today", lambda: date(2026, 7, 10))
+    _notice(db, effective_date=date(2026, 6, 30), employer="Last Month")
+    _notice(db, effective_date=date(2026, 7, 9), employer="Already Out", layoff_count=5)
+    _notice(db, effective_date=date(2026, 7, 31), employer="Small", layoff_count=10)
+    _notice(db, effective_date=date(2026, 7, 31), employer="Unknown", layoff_count=None)
+    _notice(db, effective_date=date(2026, 7, 31), employer="Big", layoff_count=90,
+            city="Wichita")
+    _notice(db, effective_date=date(2026, 12, 1), employer="December", layoff_count=7)
+    _notice(db, effective_date=date(2062, 7, 1), employer="Typo")
+    db.commit()
+
+    body = api_client.get("/api/radar/calendar").json()
+    assert (body["month"], body["today"]) == ("2026-07", "2026-07-10")
+    assert [(d["date"], d["workers"], [n["employer"] for n in d["notices"]])
+            for d in body["days"]] == [
+        ("2026-07-09", 5, ["Already Out"]),
+        ("2026-07-31", 100, ["Big", "Small", "Unknown"]),
+    ]
+    assert body["days"][1]["notices"][0]["city"] == "Wichita"
+    # Months without a notice are skipped, and so is the year-2062 typo.
+    assert body["months"] == [
+        {"month": "2026-07", "notices": 4, "workers": 105},
+        {"month": "2026-12", "notices": 1, "workers": 7},
+    ]
+    # Totals start today: the 9th is over.
+    assert (body["upcoming_notices"], body["upcoming_workers"]) == (4, 107)
+
+    december = api_client.get("/api/radar/calendar?month=2026-12").json()
+    assert [d["date"] for d in december["days"]] == ["2026-12-01"]
+    assert december["months"] == body["months"]
+
+
+def test_calendar_counts_a_refiled_layoff_once(api_client, db):
+    """Workers count once per event, and on a postponed layoff's new date too.
+
+    Owens & Minor (VA) re-filed 419 workers with a later date; counted_layoffs
+    is 0 on that second notice, which once made its day read "0 workers"."""
+    first = _notice(db, effective_date=date(2026, 6, 25), employer="First", layoff_count=419)
+    for day, count in ((9, 419), (9, 425), (20, 419)):
+        again = _notice(
+            db, effective_date=date(2026, 7, day), employer="Again", layoff_count=count
+        )
+        again.event_id, again.counted_layoffs = first.notice_id, 0
+    _notice(db, effective_date=date(2026, 7, 20), employer="Typo", layoff_count=-50)
+    db.commit()
+
+    body = api_client.get("/api/radar/calendar").json()
+    assert [(d["date"], d["workers"]) for d in body["days"]] == [
+        ("2026-07-09", 425), ("2026-07-20", 419),
+    ]
+    assert body["months"] == [{"month": "2026-07", "notices": 4, "workers": 425}]
+    assert body["upcoming_workers"] == 425
+
+
+def test_calendar_filters_apply_to_days_and_months(api_client, db):
+    _notice(db, effective_date=date(2026, 7, 9), employer="Foods", naics="311999")
+    _notice(db, effective_date=date(2026, 7, 9), employer="Texan", state="TX")
+    _notice(db, effective_date=date(2026, 8, 9), employer="Tiny", layoff_count=3)
+    db.commit()
+
+    for query, employer in (("state=tx", "Texan"), ("industry=31-33", "Foods")):
+        body = api_client.get(f"/api/radar/calendar?{query}").json()
+        assert [n["employer"] for d in body["days"] for n in d["notices"]] == [employer]
+        assert [m["notices"] for m in body["months"]] == [1]
+    body = api_client.get("/api/radar/calendar?min_layoffs=50").json()
+    assert [m["month"] for m in body["months"]] == ["2026-07"]
+
+
+@pytest.mark.parametrize("month", ["2026-13", "2026-7", "0000-01", "july"])
+def test_calendar_rejects_a_bad_month(api_client, db, month):
+    assert api_client.get(f"/api/radar/calendar?month={month}").status_code == 422
+
+
 # ---------------------------------------------------------------------------
 # /api/notices/{id}/occupation-mix
 # ---------------------------------------------------------------------------

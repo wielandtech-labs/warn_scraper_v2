@@ -29,7 +29,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 
 from warn_v2.api import create_app
-from warn_v2.api.routes import reports, stats
+from warn_v2.api.routes import radar, reports, stats
 from warn_v2.auth import hash_password
 from warn_v2.db.models import (
     Base,
@@ -210,6 +210,45 @@ def test_footer_leads_to_the_mcp_instructions(ui: Ui) -> None:
     top, header = heading.bounding_box(), ui.page.locator("header").first.bounding_box()
     assert top and header and top["y"] >= header["y"] + header["height"]
     expect(ui.page.get_by_text("https://warnindex.com/mcp", exact=True)).to_be_visible()
+
+
+def test_radar_calendar_opens_a_day(
+    ui: Ui, seeded: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The next day with a layoff is open at first; picking another day lists
+    its notices and survives a reload."""
+    monkeypatch.setattr(radar, "_today", lambda: _TODAY)
+    soon, later = _TODAY + timedelta(days=1), _TODAY + timedelta(days=5)
+    seeded.add_all([
+        Notice(notice_id="r-1", state="TX", employer="Soon Foods", company_id=1,
+               location_id=1, notice_date=_LAST_MONTH, effective_date=soon, layoff_count=40),
+        Notice(notice_id="r-2", state="CA", employer="Later Steel", company_id=2,
+               location_id=2, notice_date=_LAST_MONTH, effective_date=later, layoff_count=1200),
+    ])
+    seeded.commit()
+    ui.page.goto("/")
+    ui.page.locator("header").get_by_role("link", name="Radar", exact=True).click()
+    expect(ui.page.get_by_role("link", name="Soon Foods")).to_be_visible()
+
+    ui.page.get_by_role(
+        "button", name=f"{later:%B} {later.day}: 1 notice, 1,200 workers"
+    ).click()
+    expect(ui.page.get_by_role("link", name="Later Steel")).to_contain_text("Fresno, CA")
+    expect(ui.page.get_by_role("link", name="Soon Foods")).to_have_count(0)
+    ui.page.reload()
+    ui.page.get_by_role("link", name="Later Steel").click()
+    expect(ui.page).to_have_url(re.compile(r"/notices/r-2$"))
+    assert ui.errors == []
+
+
+def test_header_fits_the_narrowest_desktop(ui: Ui) -> None:
+    """A ninth nav item (#634) pushed "Sign in" off the edge at 1024px. Checked
+    with wide letters, because the page uses each visitor's system font."""
+    ui.page.set_viewport_size({"width": 1024, "height": 800})
+    ui.page.goto("/radar")
+    expect(ui.page.locator("header").get_by_role("link", name="Sign in")).to_be_visible()
+    ui.page.add_style_tag(content="header { letter-spacing: 0.4px }")
+    assert ui.page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 # ----- Maps -----

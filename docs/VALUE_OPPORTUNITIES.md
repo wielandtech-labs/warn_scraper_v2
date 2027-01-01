@@ -68,6 +68,10 @@ data about the actual affected roles.
   Still open: digest email integration, A2 ad-spec export, paid-tier gating.
   **Hidden 2026-10-07:** the /radar page was pulled from the nav and sitemap
   pending quality fixes; the route and `/api/radar` still work by direct URL.
+  **Back 2027-01-01** as a month calendar (`/api/radar/calendar`): every notice
+  on the day it takes effect, rescinded ones left out. The page no longer shows
+  the occupation preview; the industry prior read as wrong too often (crossing
+  guards at a vertical farm). It stays on the notice page and in `/api/radar`.
 - **Shipped (second cut — real roles):** many letter PDFs carry a literal
   "Position Titles / Number Impacted" table (sampled 2026-07-09: most of
   OH/FL/WI/CT/NE/AK stored PDFs, some GA/IN). The tier-4 table parser now
