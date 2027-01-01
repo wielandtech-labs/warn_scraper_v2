@@ -14,12 +14,14 @@ import re
 import signal
 import threading
 import time
-from collections.abc import Collection
+from collections import defaultdict
+from collections.abc import Collection, Mapping
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -28,13 +30,14 @@ from warn_v2.companies.normalize import (
     alt_queries,
     cleaned_key,
     differs_only_in_spacing,
+    is_place_only,
     is_site_tail,
     is_unsearchable,
     legal_head,
     match_is_consistent,
     search_name,
 )
-from warn_v2.db.models import Company, Notice
+from warn_v2.db.models import Company, Location, Notice
 from warn_v2.enrichment.agent import (
     EnrichmentContext,
     EnrichmentResult,
@@ -265,11 +268,32 @@ def _spaceless(cleaned: str) -> str:
 _US_ADDRESS = re.compile(r"\b(?:United States|Puerto Rico)\s*$", re.IGNORECASE)
 
 
-def _add_donor(donors: dict, donor: Company) -> None:
+# (state, city, county) of a company's notices, and the same by company id.
+Sites = Collection[tuple[str, str | None, str | None]]
+Worksites = Mapping[int, Sites]
+
+
+def _load_worksites(session: Session) -> Worksites:
+    sites: dict[int, set[tuple[str, str | None, str | None]]] = defaultdict(set)
+    rows = session.execute(
+        select(Notice.company_id, Notice.state, Location.city, Location.county)
+        .outerjoin(Location, Notice.location_id == Location.id)
+        .where(Notice.company_id.is_not(None))
+        .distinct()
+    )
+    for company_id, state, city, county in rows:
+        if company_id is not None:
+            sites[company_id].add((state, city, county))
+    return sites
+
+
+def _add_donor(donors: dict, donor: Company, worksites: Worksites) -> None:
     """Register a provider-enriched company as a propagation donor, under its
     cleaned name and under the same name without spaces."""
     if donor.hq_address and not _US_ADDRESS.search(donor.hq_address):
         return
+    if is_place_only(donor.name, worksites.get(donor.id, ())):
+        return  # "Portland - Production Facility", enriched as a hospital
     cleaned = cleaned_key(donor.name)
     if not cleaned or is_unsearchable(cleaned) or cleaned in _NOT_SIBLINGS:
         return
@@ -281,7 +305,7 @@ def _add_donor(donors: dict, donor: Company) -> None:
             donors[key] = _DONOR_CONFLICT
 
 
-def _load_donor_index(session: Session) -> dict:
+def _load_donor_index(session: Session, worksites: Worksites) -> dict:
     """Map name key (_add_donor) -> provider-enriched donor Company (or _DONOR_CONFLICT).
 
     Donors are provider hits with a unique id only — the highest-quality anchor.
@@ -297,7 +321,7 @@ def _load_donor_index(session: Session) -> dict:
         )
     )
     for donor in rows:
-        _add_donor(donors, donor)
+        _add_donor(donors, donor, worksites)
     return donors
 
 
@@ -318,35 +342,50 @@ def _site_brands() -> frozenset[str]:
 
     A reviewed list, because a shared first word proves little: "United Regional
     Medical" is not United. Left out on purpose: franchises and licensees
-    (McDonald's, YMCA, Blue Cross), generic words, and names whose enriched
+    (McDonald's, YMCA, Blue Cross), every hotel and restaurant brand (the site
+    is usually someone else's business), generic words, and names whose enriched
     record is a different company ("Adventist Health" is the Florida system,
     the unmatched sites belong to the California one)."""
     path = Path(__file__).parent / "_data" / "site_brands.txt"
     return frozenset(path.read_text(encoding="utf-8").split("\n")) - {""}
 
 
-def _site_donor(donors: dict, cleaned: str) -> Company | None:
+def _site_donor(donors: dict, cleaned: str, states: Collection[str]) -> Company | None:
     """The brand ``cleaned`` is a site of ("cinemark 12 cypress" -> Cinemark)."""
     tokens = cleaned.split()
     for n in range(len(tokens) - 1, 0, -1):
         head = " ".join(tokens[:n])
-        if head in _site_brands() and is_site_tail(tokens[n:]):
+        if head in _site_brands() and is_site_tail(tokens[n:], states):
             donor = donors.get(head)
             return None if donor is _DONOR_CONFLICT else donor
     return None
 
 
-def _find_donor(donors: dict, name: str) -> Company | None:
+def _legal_donor(donors: dict, name: str, cleaned: str, states: Collection[str]) -> Any:
+    """The legal entity a site is appended to ("BASF Corporation Orrville" -> BASF)."""
+    head = cleaned_key(legal_head(name))
+    if not head or not cleaned.startswith(head + " "):
+        return None
+    tail = cleaned[len(head) :].split()
+    return donors.get(head) if is_site_tail(tail, states) else None
+
+
+def _find_donor(donors: dict, name: str, sites: Sites) -> Company | None:
     """The enriched company ``name`` is another spelling or a site of, if unambiguous.
 
     Tries the exact cleaned name, then ignoring spaces, then the reviewed
     spellings, then the legal entity a site is appended to, then known brands.
     The first key that exists decides, so "Delta Air Lines" keeps its own donor
     even though "Delta Airlines" has another unique id.
+
+    A longer name only matches when every extra word is a place in a state it
+    filed in (``sites``), a site word or a number (#565): a division or a
+    partner named there can be another business.
     """
     cleaned = cleaned_key(name)
-    if not cleaned or cleaned in _NOT_SIBLINGS:
+    if not cleaned or cleaned in _NOT_SIBLINGS or is_place_only(name, sites):
         return None
+    states = {state for state, _, _ in sites}
     for key in (cleaned, _spaceless(cleaned)):
         donor = donors.get(key)
         if donor is _DONOR_CONFLICT:
@@ -358,7 +397,9 @@ def _find_donor(donors: dict, name: str) -> Company | None:
             return donor if same else None
     donor = donors.get(_spelling_fixes().get(cleaned, ""))
     if donor is None:
-        donor = donors.get(cleaned_key(legal_head(name))) or _site_donor(donors, cleaned)
+        donor = _legal_donor(donors, name, cleaned, states) or _site_donor(
+            donors, cleaned, states
+        )
     return None if donor is _DONOR_CONFLICT else donor
 
 
@@ -393,7 +434,9 @@ def _persist_sibling_result(session: Session, company: Company, donor: Company) 
     session.commit()
 
 
-def _propagate_siblings(session: Session, donors: dict, *, dry_run: bool = False) -> int:
+def _propagate_siblings(
+    session: Session, donors: dict, worksites: Worksites, *, dry_run: bool = False
+) -> int:
     """Enrich every pending site-variant twin of a provider-enriched donor.
 
     Runs over ALL unenriched rows, not just this batch: the backlog twins are
@@ -411,7 +454,7 @@ def _propagate_siblings(session: Session, donors: dict, *, dry_run: bool = False
         select(Company.id, Company.name).where(Company.enriched_at.is_(None))
     ).all()
     for company_id, name in pending:
-        donor = _find_donor(donors, name)
+        donor = _find_donor(donors, name, worksites.get(company_id, ()))
         if donor is None:
             continue
         log.info(
@@ -551,8 +594,9 @@ def enrich_batch(
     # Sibling pre-pass: enrich site-variant twins of provider-enriched
     # companies for free before spending any provider budget. Must run before
     # find_pending so propagated rows drop out of the queue this same run.
-    donors = _load_donor_index(session)
-    stats_sibling = _propagate_siblings(session, donors, dry_run=dry_run)
+    worksites = _load_worksites(session)
+    donors = _load_donor_index(session, worksites)
+    stats_sibling = _propagate_siblings(session, donors, worksites, dry_run=dry_run)
     if stats_sibling:
         log.info(
             "enrich_batch: propagated enrichment to %d sibling company/companies",
@@ -615,11 +659,13 @@ def enrich_batch(
         query = search_name(company.name)
         if query != company.name:
             log.info("company_id=%d: search query %r (from %r)", company.id, query, company.name)
-        unsearchable = is_unsearchable(query)
+        sites = worksites.get(company.id, ())
+        place_only = is_place_only(company.name, sites)
+        unsearchable = place_only or is_unsearchable(query)
 
         # A donor may have appeared mid-run (a fresh provider hit on a twin
         # earlier in this batch) — copy it instead of burning another lookup.
-        donor = _find_donor(donors, company.name)
+        donor = _find_donor(donors, company.name, sites)
         if donor is not None and donor.id != company.id:
             log.info(
                 "company_id=%d name=%r: sibling enrichment from company_id=%d "
@@ -639,7 +685,8 @@ def enrich_batch(
             attempted = True
             if unsearchable:
                 # Aggressive cleaning collapsed the name to a lone generic token
-                # ("Alliance"); a lookup would only match by luck — treat as a miss.
+                # ("Alliance"), or it is only a place ("Portland Facility"); a
+                # lookup would only match by luck — treat as a miss.
                 log.info(
                     "company_id=%d name=%r: query %r too generic to search; skipping provider",
                     company.id, company.name, query,
@@ -717,7 +764,7 @@ def enrich_batch(
                     )
                     if not dry_run:
                         _persist_provider_result(session, company, pr)
-                        _add_donor(donors, company)  # twins later in this batch copy it
+                        _add_donor(donors, company, worksites)  # twins later in this batch copy it
                     enriched += 1
                     stats_provider += 1
                     continue
@@ -728,7 +775,8 @@ def enrich_batch(
                 # the miss. The attempt stamp above stays either way: the
                 # company got its real provider shot on the primary query.
                 alt_hit = None
-                for alt in alt_queries(company.name):
+                # Part of a place-only name is no better ("Akron/Summit" -> "Akron").
+                for alt in [] if place_only else alt_queries(company.name):
                     if not provider_ok:
                         break
                     log.info(
@@ -789,7 +837,7 @@ def enrich_batch(
                     )
                     if not dry_run:
                         _persist_provider_result(session, company, alt_hit)
-                        _add_donor(donors, company)
+                        _add_donor(donors, company, worksites)
                     enriched += 1
                     stats_provider_alt += 1
                     continue

@@ -1,11 +1,14 @@
 """Tests for conservative company-name normalization."""
 from __future__ import annotations
 
+import pytest
+
 from warn_v2.companies.normalize import (
     alt_queries,
     canonical_name,
     cleaned_key,
     dba_name,
+    is_place_only,
     is_site_tail,
     is_unsearchable,
     legal_head,
@@ -666,3 +669,64 @@ def test_is_site_tail():
     assert not is_site_tail("commercial airplane group".split())
     assert not is_site_tail("knit products".split())
     assert not is_site_tail(["center"])
+    # With states, the place must be in one of them: Cleveland is in Ohio, not Oregon.
+    assert is_site_tail("cleveland plant".split(), {"OR", "OH"})
+    assert not is_site_tail("cleveland plant".split(), {"OR"})
+
+
+@pytest.mark.parametrize(
+    ("name", "sites"),
+    [
+        ("Portland - Production Facility", []),
+        ("Portland - Production and Maintenance P", []),  # cut off by the source
+        ("#3113 - Beaverton", []),
+        ("Oregon - Remote Employees", [("OR", None, None)]),
+        ("Oregon - Statewide", [("OR", None, None)]),
+        ("Walker Rd - Hillsboro", []),
+        ("1750 Quentin Rd.", [("PA", "Lebanon", None)]),
+        ("Portland Facility", [("OR", "Portland", "Multnomah")]),
+        ("Portland, Oregon Facility", [("OR", "Portland", None)]),
+        ("Riverside Distribution Center", [("CA", "Riverside", None)]),
+        ("Akron/Summit", [("OH", None, None)]),
+        ("Warren/ Trumbull 56 (330) 385-7100 UFCW Local 880", [("OH", None, None)]),
+        ("Dublin", [("OH", "(Franklin)", None)]),  # the notices name no other city
+        ("Berkeley - C2 Educational Systems, Inc.", [("CA", "El Cerrito", None)]),
+    ],
+)
+def test_place_only_names(name, sites):
+    assert is_place_only(name, sites)
+
+
+def test_name_fragments_are_unsearchable():
+    for name in ("LLC", "and", "Operations", "Facility)", "Entertainment,"):
+        assert is_unsearchable(search_name(name)), name
+    assert not is_unsearchable(search_name("Southwest - Dallas Lovefield Airport"))
+
+
+@pytest.mark.parametrize(
+    ("name", "sites"),
+    [
+        ("City of Portland", [("OR", "Portland", None)]),
+        ("Greenville County", [("SC", "Greenville", None)]),
+        ("Lincoln University", [("PA", None, None)]),
+        ("Portland General Electric", [("OR", "Portland", None)]),
+        ("Hillsboro Medical Center", [("OR", "Hillsboro", None)]),
+        ("Oregon Steel Mills", [("OR", "Portland", None)]),
+        ("Columbia Sportswear", [("OR", "Portland", None)]),
+        ("Corning Incorporated", [("NY", "Corning", None)]),
+        ("Seattle Center", [("WA", "Seattle", None)]),
+        ("Canton Manufacturing", [("PA", "Canton", None)]),
+        ("Century 21 Stores", [("FL", None, None)]),
+        ("Boise Cascade - Homedale Beam Plant", [("ID", "Homedale", None)]),
+        ("State Street - Boston", [("MA", "Boston", None)]),
+        ("DuPont (Pickaway) 65", [("OH", None, None)]),
+        ("Hudson", [("FL", "Orlando", None)]),  # a shop chain working elsewhere
+        ("Enterprise", [("UT", None, None), ("SC", "Columbia", None)]),
+        ("Smithfield 601 North Church Street Smithfield, VA 23430", [("VA", "Smithfield", None)]),
+        ("Ames Department Stores (Altoona)", []),
+        ("Acme Widgets", [("CA", "Fresno", None)]),
+        ("", []),
+    ],
+)
+def test_employers_named_after_places_are_searchable(name, sites):
+    assert not is_place_only(name, sites)
