@@ -84,12 +84,47 @@ def la_2025_pdf() -> bytes:
 def test_la_2025_layout_parses_all_rows(la_2025_pdf: bytes) -> None:
     scraper = get_scraper("LA")
     rows = scraper.parse(la_2025_pdf)
-    # 24 dated data rows across 2 pages; one has notice date "Not specified"
-    # and is skipped, as is a rescission footnote with empty date cells.
-    assert len(rows) == 23
-    assert all(r.notice_date is not None for r in rows)
-    months = {r.notice_date.month for r in rows}
+    # 24 notices across 2 pages, one undated. UPS also has a rescission
+    # footnote, with every other cell empty, which is not a notice.
+    assert len(rows) == 24
+    assert sum("UPS" in r.employer for r in rows) == 1
+    months = {r.notice_date.month for r in rows if r.notice_date}
     assert min(months) == 1 and max(months) == 12
+
+
+def test_la_2025_keeps_notice_with_unspecified_date(la_2025_pdf: bytes) -> None:
+    """LWC gives GDIT's notice date as "Not specified"; the 103-worker notice
+    used to be dropped for it."""
+    rows = get_scraper("LA").parse(la_2025_pdf)
+    (gdit,) = [r for r in rows if r.notice_date is None]
+    assert gdit.employer == "General Dynamics Information Technology (GDIT)"
+    assert gdit.effective_date == date(2025, 11, 14)
+    assert gdit.layoff_count == 103
+
+
+@pytest.mark.parametrize(
+    ("employer", "city", "location_city"),
+    [
+        ("PosiGen", "Rose", "St. Rose"),
+        ("Smitty", "N Roseland", "Roseland"),
+        ("Roux 61", "Bluebonnet Baton Rouge", "Baton Rouge"),
+        ("Boeing", "New Orleans", None),
+    ],
+)
+def test_la_2025_location_city_from_city_line(
+    la_2025_pdf: bytes, employer: str, city: str, location_city: str | None
+) -> None:
+    """The location gets the real city; ``city`` is hashed into notice_id, so
+    it keeps its old value and existing notices aren't duplicated."""
+    rows = get_scraper("LA").parse(la_2025_pdf)
+    row = next(r for r in rows if employer in r.employer)
+    assert (row.city, row.location_city) == (city, location_city)
+
+
+def test_la_location_city_ignores_wrapped_city_name() -> None:
+    from warn_v2.scrapers.states.la import _location_city
+
+    assert _location_city("1 Main St Baton\nRouge, LA 70801", "Baton Rouge") is None
 
 
 def test_la_2025_employer_address_split(la_2025_pdf: bytes) -> None:
