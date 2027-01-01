@@ -300,8 +300,9 @@ def accept_merge_suggestion(
     Only while the company is still the root of its group, as it was when the
     model proposed it, and no admin has since kept it separate: otherwise its
     override would now move a different group (or undo another decision), so
-    the suggestion is stale (409) until the next ml-er-suggest run. Accepting also withdraws the company's other open
-    suggestions, which proposed moving the same group elsewhere."""
+    the suggestion is stale (409) until the next ml-er-suggest run.
+    Accepting also withdraws the company's other open suggestions, which
+    proposed moving the same group elsewhere."""
     row = _open_suggestion(db, suggestion_id)
     if _is_stale(db, row):
         raise HTTPException(status_code=409,
