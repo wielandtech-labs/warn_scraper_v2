@@ -148,7 +148,18 @@ It writes `repeat_risk_survival.{json,md}`. It is **not** part of the weekly job
 
   Otherwise it stays a research result, and the 90/180-day curves are its only product use.
 
-**Results.** Pending the first run on production data (it needs the database or a public snapshot).
+**Results.** Production run of 2026-10-13: 62,006 events, test years 2010 to 2024. Brier@365, IBS and C@365 are IPCW.
+
+| model | PR-AUC (95% CI) | ECE | Brier@90 | Brier@180 | Brier@365 | IBS | C@365 |
+|---|---|---|---|---|---|---|---|
+| life table | 0.491 (0.454 to 0.526) | 0.022 | 0.073 | 0.101 | 0.119 | 0.100 | 0.754 |
+| hazard logistic regression | 0.583 (0.534 to 0.626) | 0.014 | 0.069 | 0.096 | 0.115 | 0.096 | 0.764 |
+| **hazard gradient boosting** | **0.609 (0.564 to 0.649)** | 0.016 | 0.066 | 0.092 | **0.112** | 0.092 | 0.787 |
+| classifier (gradient boosting) | 0.597 (0.551 to 0.638) | **0.008** | — | — | 0.113 | — | 0.777 |
+
+- **The decision rule passes.** The hazard GBM's PR-AUC is 0.011 higher [0.008, 0.015], and its Brier@365 is lower, though only by 0.001. The classifier is still better calibrated by ECE.
+- **It holds on the new company grouping.** With `--er-keys` on 2027-01-01 (test years 2010 to 2025), the gap is 0.009 [0.007, 0.013] and Brier@365 is 0.134 against 0.136.
+- The classifier still serves the site. Switching the weekly job to the hazard model is a separate change.
 
 **Limitation shared with the classifier.** Coverage holes are found with hindsight. The mask that cuts `followup_days` (and gates the classifier's labels) is computed from every notice up to `as_of`, so whether a month before a fold's cutoff counts as a hole can depend on filings after that cutoff. A retrain on Jan 1 of Y would see a slightly different censoring pattern than the backtest assumes. Per-fold masks would remove this, at the cost of recomputing coverage for every fold.
 
