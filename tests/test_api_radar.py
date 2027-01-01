@@ -339,15 +339,25 @@ def test_calendar_lists_a_month_by_day(api_client, db, monkeypatch):
 
 
 def test_calendar_counts_a_refiled_layoff_once(api_client, db):
-    _notice(db, effective_date=date(2026, 7, 9), employer="First", layoff_count=500)
-    again = _notice(db, effective_date=date(2026, 7, 9), employer="Again", layoff_count=510)
-    again.counted_layoffs = 10
+    """Workers count once per event, and on a postponed layoff's new date too.
+
+    Owens & Minor (VA) re-filed 419 workers with a later date; counted_layoffs
+    is 0 on that second notice, which once made its day read "0 workers"."""
+    first = _notice(db, effective_date=date(2026, 6, 25), employer="First", layoff_count=419)
+    for day, count in ((9, 419), (9, 425), (20, 419)):
+        again = _notice(
+            db, effective_date=date(2026, 7, day), employer="Again", layoff_count=count
+        )
+        again.event_id, again.counted_layoffs = first.notice_id, 0
+    _notice(db, effective_date=date(2026, 7, 20), employer="Typo", layoff_count=-50)
     db.commit()
 
     body = api_client.get("/api/radar/calendar").json()
-    assert body["days"][0]["workers"] == 510
-    assert body["months"][0]["workers"] == 510
-    assert body["upcoming_workers"] == 510
+    assert [(d["date"], d["workers"]) for d in body["days"]] == [
+        ("2026-07-09", 425), ("2026-07-20", 419),
+    ]
+    assert body["months"] == [{"month": "2026-07", "notices": 4, "workers": 425}]
+    assert body["upcoming_workers"] == 425
 
 
 def test_calendar_filters_apply_to_days_and_months(api_client, db):

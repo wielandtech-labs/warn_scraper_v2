@@ -99,7 +99,7 @@ class CalendarNoticeOut(BaseModel):
 
 class CalendarDayOut(BaseModel):
     date: date
-    workers: int  # sums counted_layoffs, so a re-filed layoff counts once
+    workers: int  # a layoff filed more than once counts once (see _Tally)
     notices: list[CalendarNoticeOut]  # largest first
 
 
@@ -143,6 +143,29 @@ def _month_start(month: date, offset: int = 0) -> date:
     """First day of the month ``offset`` months after ``month``'s."""
     index = month.year * 12 + month.month - 1 + offset
     return date(index // 12, index % 12 + 1, 1)
+
+
+class _Tally:
+    """Notices, and their workers with each event (re-filed layoff) counted once.
+
+    Takes an event's largest count among the notices added, not the sum of
+    counted_layoffs: that sits on the event's first notice, so a layoff
+    re-filed with a later date would show 0 workers on its new date.
+    """
+
+    def __init__(self) -> None:
+        self.notices = 0
+        self._by_event: dict[str, int] = {}
+
+    def add(self, notice_id: str, event_id: str | None, layoff_count: int | None) -> None:
+        self.notices += 1
+        key = event_id or notice_id
+        # A few sources publish negative counts (typos): those add nothing.
+        self._by_event[key] = max(self._by_event.get(key, 0), layoff_count or 0)
+
+    @property
+    def workers(self) -> int:
+        return sum(self._by_event.values())
 
 
 def _still_planned(stmt: Select) -> Select:
@@ -335,20 +358,21 @@ def radar_calendar(
         )
 
     this_month = _month_start(today)
-    per_day = db.execute(
+    ahead = db.execute(
         _between(
-            select(Notice.effective_date, func.count(), func.sum(Notice.counted_layoffs)),
+            select(
+                Notice.effective_date, Notice.notice_id, Notice.event_id, Notice.layoff_count
+            ),
             this_month,
             _month_start(today, _CALENDAR_MONTHS),
-        ).group_by(Notice.effective_date)
-    ).all()
-    months = {f"{this_month:%Y-%m}": [0, 0]}
-    upcoming = [0, 0]
-    for day, notices, workers in sorted(per_day, key=lambda r: r[0]):
-        month_total = months.setdefault(f"{day:%Y-%m}", [0, 0])
-        for total in (month_total, upcoming) if day >= today else (month_total,):
-            total[0] += notices
-            total[1] += workers or 0
+        ).order_by(Notice.effective_date)
+    )
+    months = {f"{this_month:%Y-%m}": _Tally()}
+    upcoming = _Tally()
+    for day, *counted in ahead:
+        months.setdefault(f"{day:%Y-%m}", _Tally()).add(*counted)
+        if day >= today:
+            upcoming.add(*counted)
 
     rows = db.scalars(
         _between(
@@ -363,11 +387,14 @@ def radar_calendar(
         )
     )
     days: list[CalendarDayOut] = []
+    tally = _Tally()
     for n in rows:
         assert n.effective_date is not None
         if not days or days[-1].date != n.effective_date:
             days.append(CalendarDayOut(date=n.effective_date, workers=0, notices=[]))
-        days[-1].workers += n.counted_layoffs or 0
+            tally = _Tally()
+        tally.add(n.notice_id, n.event_id, n.layoff_count)
+        days[-1].workers = tally.workers
         days[-1].notices.append(
             CalendarNoticeOut(
                 notice_id=n.notice_id,
@@ -386,10 +413,11 @@ def radar_calendar(
     return RadarCalendarOut(
         month=f"{first:%Y-%m}",
         today=today,
-        upcoming_notices=upcoming[0],
-        upcoming_workers=upcoming[1],
+        upcoming_notices=upcoming.notices,
+        upcoming_workers=upcoming.workers,
         months=[
-            CalendarMonthOut(month=m, notices=c[0], workers=c[1]) for m, c in months.items()
+            CalendarMonthOut(month=m, notices=t.notices, workers=t.workers)
+            for m, t in months.items()
         ],
         days=days,
     )
