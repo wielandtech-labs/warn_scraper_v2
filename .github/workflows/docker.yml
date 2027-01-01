@@ -11,6 +11,7 @@ on:
       - "!**.md"
       - "!docs/**"
       - "!scripts/**"
+      - "!benchmarks/**"
       - "!.github/workflows/ci.yml"
       - "warn_v2/reports/published/**"
   pull_request:
@@ -20,6 +21,7 @@ on:
       - "!**.md"
       - "!docs/**"
       - "!scripts/**"
+      - "!benchmarks/**"
       - "warn_v2/reports/published/**"
 
 concurrency:
@@ -67,7 +69,7 @@ jobs:
         fi
         # Same paths as on.push above; keep the two in sync.
         newer="$({
-          git diff --name-only "$SHA" "$head" -- . ':(exclude,glob)**/*.md' ':(exclude,glob)docs/**' ':(exclude,glob)scripts/**' ':(exclude).github/workflows/ci.yml'
+          git diff --name-only "$SHA" "$head" -- . ':(exclude,glob)**/*.md' ':(exclude,glob)docs/**' ':(exclude,glob)scripts/**' ':(exclude,glob)benchmarks/**' ':(exclude).github/workflows/ci.yml'
           git diff --name-only "$SHA" "$head" -- warn_v2/reports/published
         } | sort -u)"
         if [ -n "$newer" ]; then

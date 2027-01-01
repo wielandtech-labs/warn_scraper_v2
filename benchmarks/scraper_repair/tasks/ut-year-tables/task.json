@@ -1,0 +1,11 @@
+{
+  "state": "UT",
+  "fix_commit": "35d7609027351c695881d51fb2cd6dc127caae34",
+  "fixed_on": "2026-07-10",
+  "clock": "2026-07-10",
+  "kind": "HTML, missed tables",
+  "incident": {
+    "source.html": "warn_v2/scrapers/fixtures/ut/archive_all_years.html"
+  },
+  "regression_count": 351
+}

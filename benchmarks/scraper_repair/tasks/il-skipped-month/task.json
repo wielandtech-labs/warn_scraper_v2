@@ -1,0 +1,18 @@
+{
+  "state": "IL",
+  "fix_commit": "45e64ae451fcbec0265ecf4cffd876e3acb2f462",
+  "fixed_on": "2026-12-12",
+  "clock": "2026-12-12",
+  "kind": "newest file skipped",
+  "incident": {
+    "landing.html": "warn_v2/scrapers/fixtures/il/archive_2026_12.html",
+    "nov.xlsx": "warn_v2/scrapers/fixtures/il/nov2026.xlsx",
+    "older.xlsx": "warn_v2/scrapers/fixtures/il/sample.xlsx"
+  },
+  "responses": {
+    "https://www.illinoisworknet.com/LayoffRecovery/Pages/ArchivedWARNReports.aspx": "landing.html",
+    "https://www.illinoisworknet.com/DownloadPrint/Nov_2026_Monthly_WARN_Report.xlsx": "nov.xlsx",
+    "https://www.illinoisworknet.com/DownloadPrint/October2026MonthlyWARNReport.xlsx": "older.xlsx"
+  },
+  "regression_count": 388
+}

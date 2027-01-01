@@ -1,0 +1,11 @@
+{
+  "state": "MS",
+  "fix_commit": "17986f4ad3a9e2f96118625cd09e90bab376956b",
+  "fixed_on": "2026-10-07",
+  "clock": "2026-10-07",
+  "kind": "PDF table layout",
+  "incident": {
+    "source.pdf": "warn_v2/scrapers/fixtures/ms/sample_ghost_company.pdf"
+  },
+  "regression_count": 369
+}
