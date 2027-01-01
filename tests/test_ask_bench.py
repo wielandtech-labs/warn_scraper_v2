@@ -1,6 +1,7 @@
 """The evaluation of answers (benchmarks/ask): its questions, grading and limits."""
 from __future__ import annotations
 
+import json
 import re
 from datetime import date
 
@@ -8,11 +9,11 @@ import pandas as pd
 import pytest
 from sqlalchemy.orm import Session
 
-from benchmarks.ask import run
+from benchmarks.ask import recorded, run
 from benchmarks.ask.grade import grade, says
 from benchmarks.ask.questions import QUESTIONS, Question
 from benchmarks.query_tools import snapshot
-from tests.test_ask import Provider, _call, _say
+from tests.test_ask import Provider, _call, _reply, _say
 from warn_v2.api import query_tools
 from warn_v2.ask import answer as ask
 from warn_v2.db.models import AskQuestion
@@ -70,7 +71,17 @@ def test_grading():
 
 
 @pytest.fixture
-def small(tmp_path, monkeypatch):
+def _restored(monkeypatch):
+    """Undo what run() sets for the whole process."""
+    monkeypatch.setattr(query_tools, "_today", query_tools._today)
+    monkeypatch.setattr(query_tools, "cached_freshness", query_tools.cached_freshness)
+    monkeypatch.setenv("ASK_DAILY_USD", "2")
+    yield
+    query_tools.clear_cache()
+
+
+@pytest.fixture
+def small(tmp_path, monkeypatch, _restored):
     """A public dataset of one notice."""
     row = dict.fromkeys(("naics_code", "naics_desc", "closure_category", "notes", "event_id",
                          "source_url", "raw_notice_url", "effective_date", "county"))
@@ -80,12 +91,7 @@ def small(tmp_path, monkeypatch):
         "counted_layoffs": 200, "effective_date_estimated": False, "is_supplemental": False,
         "is_amendment": False}])
     monkeypatch.setattr(snapshot, "load", lambda cache: df)
-    # run() sets these for the whole process.
-    monkeypatch.setattr(query_tools, "_today", query_tools._today)
-    monkeypatch.setattr(query_tools, "cached_freshness", query_tools.cached_freshness)
-    monkeypatch.setenv("ASK_DAILY_USD", "2")
-    yield snapshot.build(df, f"sqlite:///{tmp_path}/public.db")
-    query_tools.clear_cache()
+    return snapshot.build(df, f"sqlite:///{tmp_path}/public.db")
 
 
 ACME = Question("acme", "number", "How many at Acme?", lambda d: int(d.counted_layoffs.sum()))
@@ -109,3 +115,32 @@ def test_a_run_has_its_own_spending_limit(small):
         outcomes = [r["outcome"] for r in rows]
         assert outcomes[0] == "unsourced" and outcomes[-1] == "budget"
         assert sum(r["usage"]["microusd"] for r in rows) <= 300_000
+
+
+RESULTS = {p.stem: {r["id"]: r for r in json.loads(p.read_text())}
+           for p in run.RESULTS.glob("*.json")}
+
+
+@pytest.mark.parametrize("model", sorted(RESULTS))
+def test_recorded_answers_still_hold(model, tmp_path, monkeypatch, _restored):
+    """The same lookups still return the numbers and links that the model answered with."""
+    df = pd.read_parquet(recorded.NOTICES)
+    monkeypatch.setattr(snapshot, "load", lambda cache: df)
+    engine = snapshot.build(df, f"sqlite:///{tmp_path}/public.db")
+    for q in (q for q in QUESTIONS if q.id in recorded.PARTS):
+        before = RESULTS[model][q.id]
+        calls = [{"type": "tool_use", "id": f"t{i}", "name": c["tool"], "input": c["args"]}
+                 for i, c in enumerate(before["lookups"])]
+        provider = Provider(_reply(*calls, stop="tool_use"), _say(before["text"]))
+        [now] = run.run(provider.model, engine, None, 5, [q], 1)
+        assert (now["id"], now["right"], now["source"]) == (q.id, True, True)
+        assert now["text"] == before["text"]  # a link that no lookup returned is taken out
+
+
+def test_results_dont_publish_news():
+    """Answers about reasons quote headlines, which aren't ours to publish."""
+    private = {q.id for q in QUESTIONS if q.on_copy}
+    assert set(RESULTS) == {"claude-sonnet-5-6", "deepseek-flash"}
+    for rows in RESULTS.values():
+        assert len(rows) == 100
+        assert not any({"text", "sources"} & rows[id_].keys() for id_ in private)
