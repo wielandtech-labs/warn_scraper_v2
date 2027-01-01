@@ -46,6 +46,7 @@ _MONTH_BY_NAME: dict[str, int] = {
 }
 _DATE_RE = re.compile(r"(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})")
 _INT_RE = re.compile(r"\d+")
+_HEADING_RE = re.compile(r"\b(20\d{2}) WARN Notices\b", re.IGNORECASE)
 
 
 class NJScraper:
@@ -90,10 +91,14 @@ class NJScraper:
         return rows
 
     @staticmethod
-    def _extract_rows(raw: bytes, year: int) -> list[NoticeRow]:
+    def _extract_rows(raw: bytes, url_year: int) -> list[NoticeRow]:
         out: list[NoticeRow] = []
+        year = url_year
         with pdfplumber.open(io.BytesIO(raw)) as pdf:
             for page in pdf.pages:
+                # "2026 WARN Notices" above each table; the months carry no year.
+                if heading := _HEADING_RE.search(page.extract_text() or ""):
+                    year = int(heading.group(1))
                 for table in page.extract_tables() or []:
                     for cells in table:
                         if not cells or len(cells) < 5:
@@ -118,7 +123,7 @@ class NJScraper:
                                 effective_date=_first_date(effective_text),
                                 layoff_count=_first_int(workforce_text),
                                 city=city or None,
-                                source_url=URL_TEMPLATE.format(year=year),
+                                source_url=URL_TEMPLATE.format(year=url_year),
                                 extra={
                                     "effective_date_raw": effective_text or "",
                                     "workforce_affected_raw": workforce_text or "",

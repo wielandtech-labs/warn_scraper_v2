@@ -71,9 +71,10 @@ def set_hidden(
 
 # --- nightly audit (driven by the news-audit skill; see .claude/skills/news-audit) ---
 
-# The auditor reads headlines written by strangers. A night that rejects more than
-# this went wrong, or needs a person.
+# The auditor reads headlines written by strangers. A day that rejects more than
+# this, and more than this share of what it read, went wrong or needs a person.
 MAX_AUDIT_REJECTS = 40
+MAX_AUDIT_REJECT_SHARE = 0.1
 
 
 class AuditItem(BaseModel):
@@ -156,14 +157,6 @@ def audit_articles(
     if not wrong <= set(body.checked):
         raise HTTPException(status_code=422, detail="wrong must be part of checked")
     now = datetime.now(UTC)
-    today = db.scalar(select(func.count()).select_from(CompanyArticle).where(
-        CompanyArticle.fits.is_(False), CompanyArticle.audited_at > now - timedelta(hours=20),
-    )) or 0
-    if today + len(wrong) > MAX_AUDIT_REJECTS:
-        raise HTTPException(
-            status_code=409,
-            detail=f"{today} rejected today and {len(wrong)} more: over {MAX_AUDIT_REJECTS} a day",
-        )
 
     def record(ids: set[int], fits: bool) -> int:
         return len(db.scalars(
@@ -181,5 +174,15 @@ def audit_articles(
 
     rejected = record(wrong, False)
     kept = record(set(body.checked) - wrong, True)
+    # Counted after recording: ids that were no open story must not raise the limit.
+    read, rejected_today = db.execute(
+        select(func.count(), func.count().filter(CompanyArticle.fits.is_(False)))
+        .where(CompanyArticle.audited_at > now - timedelta(hours=20))
+    ).one()
+    most = max(MAX_AUDIT_REJECTS, int(MAX_AUDIT_REJECT_SHARE * read))
+    if rejected and rejected_today > most:
+        db.rollback()
+        raise HTTPException(
+            status_code=409, detail=f"{rejected_today} rejections in a day: over {most}")
     db.commit()
     return AuditResult(checked=rejected + kept, rejected=rejected)
