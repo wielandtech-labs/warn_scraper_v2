@@ -27,8 +27,13 @@ It reads the admin API key from `WARNINDEX_ADMIN_KEY` or
 missing, stop and tell the user to mint an admin API key on warnindex.com and
 save it to that file.
 
-**Done means:** every company in this run's queue got exactly one `set`
-(a URL or `none`), and you printed the summary table below.
+**Done means:** every company you worked through got exactly one `set` (a URL
+or `none`), the rest got none at all, and you printed the summary table below.
+
+`set ID none` hides a company from the queue for 90 days, so it is a finding,
+not a way to finish. Use it only after the steps below for **that** company:
+one company's missing logo says nothing about the next. If you stop early,
+leave the others unset. They come back in the next run.
 
 ## Per company
 
@@ -61,6 +66,10 @@ save it to that file.
    least 64px width and at most 300KB. On a 422, try **one** other candidate,
    then `set ID none`.
 
+**A miss needs a search.** Before `set ID none` for a company you could
+identify, search for its logo by name at least once. Being old, small or
+obscure is no reason to skip the search.
+
 **Never guess.** A wrong logo on a layoff notice misattributes the layoff,
 which is worse than a monogram. `set ID none` when:
 - the name is ambiguous (a common name, with nothing in the state/year to pin
@@ -76,10 +85,12 @@ which is worse than a monogram. `set ID none` when:
 
 The run uses the user's subscription, not the API, so keep it light. Handle at
 most N companies (the argument, default 40), with at most about 3 searches or
-fetches per company. Stop early if the queue is empty.
+fetches per company. Stop early if the queue is empty. Running short is fine:
+leave the companies you didn't reach unset.
 
 ## Summary
 
 End with a table, one row per company: id, name, outcome
-(`set` / `favicon-ok` / `miss` / `ambiguous` / `rejected`), and the URL source
-(wikipedia / official site). Then give counts per outcome.
+(`set` / `favicon-ok` / `miss` / `ambiguous` / `rejected` / `not reached`), and
+the URL source (wikipedia / official site). For a `miss`, name what you searched
+for. Then give counts per outcome.
