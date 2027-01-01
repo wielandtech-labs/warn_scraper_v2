@@ -63,20 +63,44 @@ _NAME = r"[A-Z][a-z'\u2019]+(?:[ -](?:[A-Z]\.?|[A-Z][\w'\u2019]+)){1,3}"
 # also a place or a word (Austin, Grant, Dale). Companies named after a person
 # are lost too.
 _FIRST_NAMES = (
-    "Aaron|Adam|Alan|Albert|Alex|Alexander|Alice|Amanda|Amy|Andrea|Andrew|Angela|Ann|Anna|Anne|"
-    "Anthony|Barbara|Benjamin|Betty|Beth|Bill|Bob|Bradley|Brandon|Brenda|Brian|Bruce|Bryan|Carl|"
-    "Carlos|Carol|Carolyn|Catherine|Charles|Cheryl|Chris|Christina|Christine|Christopher|Craig|"
-    "Cynthia|Daniel|Dan|Dave|David|Deborah|Debra|Denise|Dennis|Diane|Donald|Donna|Dorothy|Douglas|"
-    "Edward|Elizabeth|Emily|Eric|Erin|Eugene|Frank|Gary|George|Gerald|Gina|Greg|Gregory|Harold|"
-    "Heather|Helen|Henry|Jack|Jacob|James|Janet|Janice|Jason|Jeff|Jeffrey|Jennifer|Jeremy|Jerry|"
-    "Jessica|Jim|Joan|Joe|John|Jonathan|Jose|Joseph|Joshua|Joyce|Juan|Judith|Judy|Julia|Julie|"
-    "Justin|Karen|Katherine|Kathleen|Kathryn|Kathy|Keith|Kelly|Kenneth|Kevin|Kim|Kimberly|Kyle|"
-    "Larry|Laura|Lauren|Linda|Lisa|Lori|Margaret|Maria|Marie|Marilyn|Martha|Mary|Matt|"
-    "Matthew|Megan|Melissa|Michael|Michelle|Mike|Nancy|Nathan|Nicholas|Nicole|Pamela|Patricia|"
-    "Patrick|Paul|Peter|Philip|Rachel|Ralph|Raymond|Rebecca|Richard|Robert|Roger|Ronald|Russell|"
-    "Ruth|Ryan|Samantha|Samuel|Sandra|Sara|Sarah|Scott|Sean|Sharon|Shirley|Stephanie|Stephen|"
-    "Steve|Steven|Susan|Tammy|Teresa|Theresa|Thomas|Tim|Timothy|Todd|Tom|Tracy|Tyler|Victoria|"
-    "Vincent|Walter|Wayne|William|Zachary"
+    "Aaron|Abigail|Adam|Adrian|Alan|Albert|Alex|Alexander|Alice|Alicia|Alison|Allison|Alyssa|"
+    "Amanda|Amelia|Amy|Andre|Andrea|Andrew|Andy|Angela|Angelo|Anita|Ann|Anna|Anne|Annette|"
+    "Anthony|Antonio|Arlene|Arthur|Audrey|Barbara|Barry|Becky|Benjamin|Bernard|Beth|Betty|"
+    "Bill|Blake|Bob|Bobby|Bonnie|Brad|Bradley|Brandon|Brenda|Brent|Brett|Brian|"
+    "Brittany|Bruce|Bryan|Caleb|Calvin|Candace|Carl|Carla|Carlos|Carol|Caroline|Carolyn|Carrie|"
+    "Cassandra|Catherine|Cathy|Cecilia|Chad|Charlene|Charles|Charlie|Cheryl|Chris|"
+    "Christina|Christine|Christopher|Cindy|Claire|Clarence|Claudia|Clifford|Cody|Colin|Colleen|"
+    "Connie|Connor|Corey|Courtney|Craig|Curt|Curtis|Cynthia|Damon|Dan|Daniel|Danielle|"
+    "Danny|Darlene|Darrell|Darren|Darryl|Dave|David|Deb|Debbie|Deborah|Debra|Delores|Denise|"
+    "Dennis|Derek|Derrick|Devin|Diana|Diane|Dianne|Donald|Donna|Donnie|Doris|Dorothy|Doug|"
+    "Douglas|Duane|Dustin|Dwayne|Dwight|Eddie|Edgar|Edith|Edward|Edwin|Eileen|Elaine|Eleanor|"
+    "Elena|Elizabeth|Ellen|Emily|Emma|Eric|Erica|Erik|Erika|Erin|Ernest|Ethan|Evan|"
+    "Evelyn|Felicia|Fernando|Floyd|Frances|Francisco|Frank|Fred|Frederick|Gail|Gary|Geoff|"
+    "Geoffrey|George|Gerald|Gina|Gladys|Glenn|Gloria|Greg|Gregory|Hannah|Harold|Harry|"
+    "Harvey|Heather|Heidi|Helen|Henry|Herbert|Herman|Howard|Hugh|Ian|Irene|Isaac|Ivan|Jack|"
+    "Jackie|Jacob|Jacqueline|Jaime|Jake|James|Jamie|Jane|Janet|Janice|Jared|Jasmine|Jason|"
+    "Javier|Jeanne|Jeff|Jeffrey|Jen|Jenna|Jennifer|Jenny|Jeremiah|Jeremy|Jerry|Jesse|Jessica|"
+    "Jill|Jim|Joan|Joanne|Jodi|Jody|Joe|Joel|John|Johnny|Jon|Jonathan|Jorge|Jose|Joseph|"
+    "Joshua|Joyce|Juan|Juanita|Judith|Judy|Julia|Julian|Julie|Justin|Karen|Karl|Kate|"
+    "Katherine|Kathleen|Kathryn|Kathy|Katie|Kayla|Keith|Kelly|Ken|Kendra|Kenneth|Kenny|Kerry|"
+    "Kevin|Kim|Kimberly|Kristen|Kristin|Kristina|Kurt|Kyle|Larry|Laura|Lauren|Leah|Leonard|"
+    "Leroy|Leslie|Lillian|Linda|Lindsay|Lindsey|Lisa|Lois|Loretta|Lori|Louise|Lucille|Lucy|"
+    "Luis|Luke|Manuel|Marc|Marcia|Margaret|Margie|Maria|Marie|Marilyn|Mario|Marissa|Marjorie|"
+    "Mark|Marlene|Martha|Marvin|Mary|Mathew|Matt|Matthew|Maureen|Maurice|Maxine|Megan|Melanie|"
+    "Melinda|Melissa|Melvin|Meredith|Michael|Micheal|Michelle|Miguel|Mike|Mildred|"
+    "Miranda|Mitch|Molly|Monica|Monique|Nadine|Nancy|Natalie|Natasha|Nathan|Neal|Neil|Nicholas|"
+    "Nick|Nicole|Nina|Noah|Nora|Norma|Olivia|Omar|Oscar|Pam|Pamela|Patricia|Patrick|"
+    "Paul|Paula|Pauline|Pedro|Peggy|Pete|Peter|Phil|Philip|Phillip|Phyllis|Rachel|Rafael|"
+    "Ralph|Ramon|Randall|Randy|Raul|Ray|Raymond|Rebecca|Regina|Renee|Rhonda|Ricardo|Richard|"
+    "Rick|Ricky|Rita|Robert|Roberta|Roberto|Robin|Robyn|Rodney|Roger|Roland|Ron|Ronald|Ronnie|"
+    "Rosemary|Roy|Ruben|Russell|Ruth|Ryan|Sabrina|Sally|Sam|Samantha|Samuel|Sandra|Sara|Sarah|"
+    "Scott|Sean|Sergio|Seth|Shane|Shannon|Sharon|Shaun|Shawn|Sheila|Shelly|Sheri|Sherri|"
+    "Sherry|Sheryl|Shirley|Sonia|Sophia|Stacey|Stacy|Stan|Stanley|Stephanie|Stephen|Steve|"
+    "Steven|Susan|Suzanne|Sylvia|Tamara|Tammy|Tanya|Tara|Ted|Teresa|Teri|Terrance|"
+    "Terri|Terry|Theresa|Thomas|Tiffany|Tim|Timothy|Tina|Todd|Tom|Toni|Tony|Tonya|Traci|"
+    "Tracy|Travis|Trevor|Tricia|Tyler|Valerie|Vanessa|Veronica|Vicki|Vickie|Victor|"
+    "Victoria|Vincent|Vivian|Walter|Wanda|Wayne|Wendy|Wesley|William|Willie|Yolanda|Yvette|"
+    "Yvonne|Zachary"
 )
 _PERSON = re.compile(
     rf"\b(?:Mr|Mrs|Ms|Miss|Dr(?!,)|Messrs|Esq)\b"
@@ -87,8 +111,12 @@ _PERSON = re.compile(
     rf"|\b(?:{_FIRST_NAMES.upper()}) (?:[A-Z]\.? )?[A-Z]{{2}}"
     rf"|\b(?:MR|MRS|MS|MAYOR|GOVERNOR|SENATOR)\b\.? [A-Z]{{2}}")
 _COMPANY = re.compile(r"\b(?:inc|llc|llp|lp|corp|corporation|company|co|ltd|group)\b", re.I)
-# "FROM: ... DATE: ...": a memo's or a form's fields, not a sentence.
-_FIELDS = re.compile(r"\b(?:from|to|date|name|title|re|subject|address|county|region):\s", re.I)
+# "FROM: ... DATE: ...": a memo's or a form's fields, not a sentence. A page
+# header in the middle of one repeats the addressee.
+_FIELDS = re.compile(
+    r"\b(?:from|to|date|name|title|re|subject|address|county|region):\s|\bpage \d+ of \d+\b"
+    # "Each union's chief elected officer is as follows: ...", an address block.
+    r"|\belected offic|\bdislocated worker unit\b.*\d{5}", re.IGNORECASE)
 _WORD = re.compile(r"[^\W\d_]{3,}")
 
 
