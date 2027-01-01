@@ -322,3 +322,25 @@ def test_exports_use_a_server_side_cursor(api_client, db):
             assert table and all(table), f"{path} export is not streamed: {seen}"
     finally:
         event.remove(db, "do_orm_execute", record)
+
+
+@pytest.mark.parametrize("lead", ["=", "+", "-", "@", "\t", "\r"])
+def test_csv_export_neutralizes_formula_cells(api_client, db, lead):
+    """#542: free text starting with a formula character gets a leading quote."""
+    _notice(db, employer=f"{lead}SUM(A1)", notes=f"{lead}cmd", layoff_count=-5)
+    db.commit()
+
+    rows = _rows(api_client.get("/api/notices/export").text)
+    row = dict(zip(rows[0], rows[1], strict=True))
+    assert row["employer"] == f"'{lead}SUM(A1)"
+    assert row["notes"] == f"'{lead}cmd"
+    assert row["layoff_count"] == "-5"  # a real number is not text
+
+
+def test_json_export_keeps_formula_text_unchanged(api_client, db):
+    """#542: only CSV is neutralized."""
+    _notice(db, employer="=SUM(A1)")
+    db.commit()
+
+    data = api_client.get("/api/notices/export?format=json").json()
+    assert data[0]["employer"] == "=SUM(A1)"

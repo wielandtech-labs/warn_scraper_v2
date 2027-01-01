@@ -21,7 +21,11 @@ import httpx
 import pandas as pd
 from sqlalchemy.orm import Session
 
-from warn_v2.api.routes.exports import NOTICE_PUBLIC_COLS, notice_export_stmt
+from warn_v2.api.routes.exports import (
+    NOTICE_PUBLIC_COLS,
+    neutralize_cell,
+    notice_export_stmt,
+)
 from warn_v2.api.seo import site_base_url
 from warn_v2.pipeline import events
 
@@ -290,7 +294,11 @@ def write_mirror(db: Session, out_dir: Path, now: datetime | None = None) -> pd.
     out_dir.mkdir(parents=True, exist_ok=True)
     df = fetch_frame(db)
     df.to_parquet(out_dir / PARQUET, index=False)
-    df.to_csv(out_dir / CSV_GZ, index=False, compression="gzip")
+    # Only the CSV is neutralized: parquet keeps the text as published (#542).
+    text_cols = df.select_dtypes(include="object").columns
+    safe = df.copy()
+    safe[text_cols] = df[text_cols].map(neutralize_cell)
+    safe.to_csv(out_dir / CSV_GZ, index=False, compression="gzip")
     (out_dir / CARD).write_text(render_card(df, now), encoding="utf-8")
     log.info("public mirror: %d notices written to %s", len(df), out_dir)
     return df
