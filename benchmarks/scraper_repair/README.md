@@ -5,7 +5,38 @@ from this repository's history: the code as it was the day before the fix, the
 file the state had published, and a short report of the symptom. The model gets a
 shell and has to find the cause and fix it.
 
-**Status: 26 tasks, no published model results yet.**
+## Results
+
+One attempt per task at medium effort, run on 2027-01-01:
+
+| | Claude Opus 5.6 | Claude Haiku 5.5 |
+|---|---|---|
+| **Resolved** | **26 of 26** | **24 of 26** |
+| Resolved before four checks were corrected | 23 of 26 | 21 of 26 |
+| Breaks we fixed by 2026-10-31 | 15 of 15 | 15 of 15 |
+| Breaks we fixed after 2026-10-31 | 11 of 11 | 9 of 11 |
+| Cost of all 26 | $11.94 | $0.24 |
+| Median time per task | 4.0 min | 3.4 min |
+
+Haiku's two misses:
+
+- `nm-moved-pdf`: when the state's page is down, its fix goes back to the
+  out-of-date file without saying so.
+- `il-supplemental-rows`: it dates a supplemental notice by the original filing
+  instead of the day the supplement arrived.
+
+Read these numbers with care:
+
+- **One attempt each.** A rerun could move either score by a task or more.
+- **Four checks were corrected after we saw the results**, because they failed
+  correct fixes (see [Limits](#limits)). The same attempts were then graded
+  again, which added three tasks to each model's score.
+- **Some fixes may have been in the training data.** They are public, and Opus
+  5.6's knowledge runs to October 2026. The later breaks are the fairer test.
+- We read the scraper code in all 52 patches and found no hard-coded answers and
+  no tampering with the tests.
+
+## Tasks
 
 | Task | State | What broke | Fixed on |
 |---|---|---|---|
