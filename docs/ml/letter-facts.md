@@ -1,0 +1,109 @@
+# Reading filing letters with a language model: evaluation
+
+**Question.** Fifteen states attach the employer's letter to a WARN notice, and many of them publish little else. How reliably can a program read the worker count, dates, job titles, reason and union status from it, compared with the regex rules in `warn_v2/pdf_extract.py`?
+
+**Status.** Interim, 2027-01-01. Two things are open: a person has not checked the labels yet, and Claude has not been run, because that is billed. Nothing has been written to production notices. Progress is in wielandtech-labs/w_homelab#2924.
+
+Code is in `warn_v2/letters/`. Recordings are in `tests/fixtures/letters/`, and CI replays them (`tests/test_letters_eval.py`).
+
+## Results: held-out letters
+
+100 letters that neither the prompt nor the checks were adjusted on. The prompt was frozen before they were read, and they were read once. The checks were tightened after that, following a code review, but before any of these answers was scored or looked at.
+
+| field | method | precision | recall | no answer | rightly silent |
+|---|---|---|---|---|---|
+| worker_count | qwen3-14b | 90% (64/71) | 72% (64/89) | 29% | 100% |
+| worker_count | regex-at-download | 69% (22/32) | 25% (22/89) | 68% | 100% |
+| worker_count | regex-old-text | 74% (37/50) | 42% (37/89) | 50% | 100% |
+| worker_count | regex | 75% (39/52) | 44% (39/89) | 48% | 100% |
+| letter_date | qwen3-14b | 96% (85/89) | 90% (85/94) | 11% | 100% |
+| first_separation | qwen3-14b | 98% (85/87) | 89% (85/95) | 13% | 100% |
+| first_separation | regex-old-text | 92% (12/13) | 13% (12/95) | 87% | 100% |
+| first_separation | regex | 92% (12/13) | 13% (12/95) | 87% | 100% |
+| last_separation | qwen3-14b | 88% (23/26) | 92% (23/25) | 74% | 99% |
+| reason | qwen3-14b | 73% (47/64) | 81% (47/58) | 36% | 81% |
+| union | qwen3-14b | 98% (60/61) | 94% (60/64) | 39% | 97% |
+| job_titles | qwen3-14b | 70% (854/1225) | 63% (854/1350) | - | - |
+| job_titles | regex-old-text | 100% (18/18) | 1% (18/1350) | - | - |
+| job_titles | regex | 100% (18/18) | 1% (18/1350) | - | - |
+| job_titles that add up | qwen3-14b | 97% (151/156) | 11% (151/1350) | - | - |
+| job_titles that add up | regex-old-text | 100% (18/18) | 1% (18/1350) | - | - |
+| job_titles that add up | regex | 100% (18/18) | 1% (18/1350) | - | - |
+
+| method | median s per letter | tokens in / out | $ per 1,000 letters |
+|---|---|---|---|
+| qwen3-14b | 3.4 | 1665 / 361 | 0 (own GPU) |
+
+- **precision**: of the values given, how many equal the label. **recall**: of the values the letter states, how many were given and right. **no answer**: share of letters without a value. **rightly silent**: of the letters that do not state it, how many got no value. Job titles are counted per row, and a row is right only when title and count both are.
+- **job_titles that add up** counts only lists whose numbers add up to the worker count (within 5%). Those are the only ones written to notices.
+- The regex rules look only for the worker count, first separation date and job titles. They are shown on the same text as the model (`regex`), on the text production had before scans with a near-empty text layer were read by OCR (`regex-old-text`), and as production first stored them (`regex-at-download`, worker count only).
+
+The model finds far more than the rules and is right more often when it answers: 90% against 75% for the worker count, 98% against 92% for the first separation date. For about one in five letters that state a worker count it gives none. The rules remain exact on the few job title tables they recognise. The model's raw title rows are right only 70% of the time (in the development letters, mostly because of the count), which is why only lists that add up are used.
+
+## The test set
+
+200 letters from 15 states, one per employer, half for development and half held out, with the same number from each state in both. States with few letters, letters without a published worker count, and scans are over-represented on purpose, so the numbers are not an average over all stored letters. 73 of the 200 are scans.
+
+Labels were drafted by Claude from the letters before any extractor ran. A person has not checked them yet, so the numbers can still move. If Claude is compared here, it is measured against labels that a Claude model drafted, which may favour it where a letter is ambiguous. 114 letters have at least one field marked `unsure`: vague reasons, 14-day windows, or title lists for a whole country.
+
+The letters name contact people, so the letters themselves are not in this repository. The recordings hold the short quotes and job titles only, without phone numbers and email addresses.
+
+## Method
+
+1. **Text.** `pdfplumber`, or `tesseract` for scans and for PDFs whose text layer has under 200 characters (up to 8 pages).
+2. **Question.** Both models get the same prompt and JSON schema (`warn_v2/letters/facts.py`). For each value the model first copies the passage that states it. Every field can be null.
+3. **Check, in code.** A value is dropped unless its quote is in the letter and the quote holds the value (for a date: the same day, month and, if given, year). A job title is dropped unless it is in the letter, and its count unless that stands near the title. So an invented number does not survive, and neither does one that a letter's text might talk the model into. There is no field for a person, and contact details inside quotes are blanked.
+4. **No adding up.** When a letter lists job titles but states no total, the worker count stays empty. Adding up the titles was tried and was right for 6 of 11 development letters. Labels do add them up, so this costs recall.
+
+## What is written to notices
+
+`warn-v2 read-letters` stores what was read, with its quotes, in `notice_letter_facts`. It changes no notice. `warn-v2 apply-letter-facts` then fills:
+
+- the worker count, only if the state published none;
+- the effective date, only if there is none or it is our own estimate;
+- job titles, only if there are none, they add up to the worker count, and no row could be a person's name.
+
+A value that is already there is never changed. `notice_letter_facts.applied` lists the fields that came from the letter. Reason and union status are stored but not shown anywhere.
+
+## Limits
+
+- A quote proves that the words are in the letter, not that they mean what the model says. In the development letters the wrong worker counts were real numbers with another meaning: one job, the union members, or the company-wide total. A quote cut off just before a "not" could also turn a union status around.
+- A few PDFs have an unreadable text layer that is long enough to pass for text, so nothing is found in them.
+- "Reason" is partly a matter of judgement ("changes in our network"), for the labels too.
+- 100 letters is a small test: 90% precision on 71 answers is compatible with a true value of about 81% to 95%.
+
+## Repeating it
+
+```
+python -m warn_v2.letters.evaluate tests/fixtures/letters
+```
+
+prints the tables from the recordings, without a key, GPU or letter. Change `VERSION` in `facts.py` with any edit to the prompt, the schema or the checks; production then reads every letter again. After an edit to the prompt or schema the models also have to answer for these 200 letters again. Replace the recordings and the tables on this page to match. The letters can be downloaded again from the site by notice id.
+
+## Development letters
+
+The prompt and checks were adjusted on these, so read them as optimistic.
+
+| field | method | precision | recall | no answer | rightly silent |
+|---|---|---|---|---|---|
+| worker_count | qwen3-14b | 96% (72/75) | 80% (72/90) | 25% | 100% |
+| worker_count | regex-at-download | 69% (22/32) | 24% (22/90) | 68% | 100% |
+| worker_count | regex-old-text | 87% (46/53) | 51% (46/90) | 47% | 90% |
+| worker_count | regex | 87% (47/54) | 52% (47/90) | 46% | 90% |
+| letter_date | qwen3-14b | 97% (91/94) | 96% (91/95) | 6% | 80% |
+| first_separation | qwen3-14b | 99% (84/85) | 89% (84/94) | 15% | 83% |
+| first_separation | regex-old-text | 93% (14/15) | 15% (14/94) | 85% | 100% |
+| first_separation | regex | 89% (16/18) | 17% (16/94) | 82% | 100% |
+| last_separation | qwen3-14b | 93% (25/27) | 81% (25/31) | 73% | 97% |
+| reason | qwen3-14b | 78% (47/60) | 78% (47/60) | 40% | 85% |
+| union | qwen3-14b | 100% (61/61) | 91% (61/67) | 39% | 100% |
+| job_titles | qwen3-14b | 74% (605/816) | 67% (605/907) | - | - |
+| job_titles | regex-old-text | 85% (53/62) | 6% (53/907) | - | - |
+| job_titles | regex | 85% (53/62) | 6% (53/907) | - | - |
+| job_titles that add up | qwen3-14b | 94% (180/191) | 20% (180/907) | - | - |
+| job_titles that add up | regex-old-text | 88% (53/60) | 6% (53/907) | - | - |
+| job_titles that add up | regex | 88% (53/60) | 6% (53/907) | - | - |
+
+| method | median s per letter | tokens in / out | $ per 1,000 letters |
+|---|---|---|---|
+| qwen3-14b | 3.2 | 1593 / 329 | 0 (own GPU) |
