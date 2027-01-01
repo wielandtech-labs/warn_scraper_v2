@@ -17,6 +17,22 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 // Employers named in a day's cell; the rest are behind "+N more".
 const CELL_EMPLOYERS = 3;
 
+/* A day's background by workers affected, palest first. Fixed bands, so a color
+   means the same in every month and under every filter. One red hue (the site's
+   "workers" color), kept pale enough that the cell's text stays readable:
+   slate-900 / slate-50 on any of them is at least 5.4:1. */
+const WORKER_BANDS = [
+  { min: 1, label: "1–99", color: "bg-[#fbe0dc] dark:bg-[#40211e]" },
+  { min: 100, label: "100–499", color: "bg-[#f6beb6] dark:bg-[#66271f]" },
+  { min: 500, label: "500–999", color: "bg-[#ee9a8f] dark:bg-[#8f2a22]" },
+  { min: 1000, label: "1,000+", color: "bg-[#e4776b] dark:bg-[#bd3329]" },
+] as const;
+// A day without a notice, or whose notices give no worker count.
+const NO_COUNT = "bg-white dark:bg-slate-900";
+
+const dayColor = (workers: number) =>
+  WORKER_BANDS.filter((b) => workers >= b.min).at(-1)?.color ?? NO_COUNT;
+
 const ARROW =
   "inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-300 text-lg leading-none text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-transparent dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800";
 
@@ -58,7 +74,6 @@ function MonthGrid({
   onSelect: (day: string) => void;
 }) {
   const byDate = new Map(data.days.map((d) => [d.date, d]));
-  const maxWorkers = Math.max(1, ...data.days.map((d) => d.workers));
   return (
     <div className="overflow-hidden rounded-xl border border-slate-200 bg-slate-200 dark:border-slate-800 dark:bg-slate-800">
       <div aria-hidden className="grid grid-cols-7 gap-px">
@@ -75,13 +90,14 @@ function MonthGrid({
         {monthCells(data.month).map((date, i) => {
           if (!date) return <div key={i} className="bg-slate-50 dark:bg-slate-950" />;
           const day = byDate.get(date);
-          const past = date < data.today;
           const number = (
             <span
               className={`inline-flex h-6 min-w-6 items-center justify-center rounded-full text-xs tabular-nums ${
                 date === data.today
                   ? "bg-slate-900 font-semibold text-white dark:bg-slate-100 dark:text-slate-900"
-                  : "text-slate-500 dark:text-slate-400"
+                  : day
+                    ? ""
+                    : "text-slate-500 dark:text-slate-400"
               }`}
             >
               {Number(date.slice(8))}
@@ -94,6 +110,7 @@ function MonthGrid({
                 {number}
               </div>
             );
+          const workers = day.workers > 0 ? fmtNum(day.workers) : "—";
           const more = day.notices.length - CELL_EMPLOYERS;
           return (
             <button
@@ -102,7 +119,7 @@ function MonthGrid({
               aria-pressed={date === selected}
               aria-label={`${fmtDay(date)}: ${plural(day.notices.length, "notice")}, ${plural(day.workers, "worker")}`}
               onClick={() => onSelect(date)}
-              className={`${cell} flex min-w-0 flex-col bg-white text-left hover:bg-slate-50 focus-visible:z-10 dark:bg-slate-900 dark:hover:bg-slate-800/60 ${
+              className={`${cell} ${dayColor(day.workers)} flex min-w-0 flex-col text-left text-slate-900 hover:brightness-95 focus-visible:z-10 dark:text-slate-50 dark:hover:brightness-110 ${
                 date === selected
                   ? "z-10 outline outline-2 -outline-offset-2 outline-slate-900 dark:outline-slate-100"
                   : ""
@@ -110,39 +127,45 @@ function MonthGrid({
             >
               <span className="flex w-full flex-wrap items-center justify-between gap-x-1">
                 {number}
-                <span
-                  className={`hidden text-xs font-semibold tabular-nums md:inline ${past ? "text-slate-500 dark:text-slate-400" : ""}`}
-                >
-                  {day.workers > 0 ? fmtNum(day.workers) : "—"}
+                <span className="hidden text-xs font-semibold tabular-nums md:inline">
+                  {workers}
                 </span>
               </span>
               <span className="mt-0.5 hidden w-full space-y-0.5 text-xs md:block">
                 {day.notices.slice(0, CELL_EMPLOYERS).map((n) => (
-                  <span
-                    key={n.notice_id}
-                    className={`block truncate ${past ? "text-slate-500 dark:text-slate-400" : "text-slate-700 dark:text-slate-300"}`}
-                  >
+                  <span key={n.notice_id} className="block truncate">
                     {n.employer}
                   </span>
                 ))}
-                {more > 0 && (
-                  <span className="block text-slate-500 dark:text-slate-400">+{more} more</span>
-                )}
+                {more > 0 && <span className="block">+{more} more</span>}
               </span>
-              <span className="w-full text-center text-sm font-semibold tabular-nums md:hidden">
-                {day.notices.length}
-              </span>
-              {/* Workers that day, on the month's scale. */}
-              <span className="mt-auto block w-full pt-1">
-                <span
-                  className={`block h-1 rounded-full ${past ? "bg-slate-300 dark:bg-slate-600" : "bg-brand/70"}`}
-                  style={{ width: `${Math.max(4, (day.workers / maxWorkers) * 100)}%` }}
-                />
+              <span className="w-full text-center text-xs font-semibold tabular-nums md:hidden">
+                {workers}
               </span>
             </button>
           );
         })}
       </div>
+    </div>
+  );
+}
+
+/** What the day colors mean. */
+function WorkersKey() {
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-400">
+      <span className="font-medium">Workers affected that day</span>
+      <ul className="flex flex-wrap gap-x-3 gap-y-1">
+        {[...WORKER_BANDS, { label: "None reported", color: NO_COUNT }].map((b) => (
+          <li key={b.label} className="flex items-center gap-1.5 whitespace-nowrap">
+            <span
+              aria-hidden
+              className={`h-3.5 w-3.5 rounded-sm border border-slate-300 dark:border-slate-700 ${b.color}`}
+            />
+            {b.label}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -326,6 +349,8 @@ export function RadarPage() {
             </div>
           </div>
 
+          <WorkersKey />
+
           <div
             className={`grid items-start gap-4 transition-opacity xl:grid-cols-[minmax(0,1fr)_20rem] ${
               query.isPlaceholderData ? "opacity-60" : ""
@@ -353,10 +378,9 @@ export function RadarPage() {
           </div>
 
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            The bar compares each day&apos;s workers with the month&apos;s busiest day. Workers in a
-            layoff filed more than once count once, so a day can total less than its notices. Plans
-            change: employers can postpone or cancel, and not every state publishes the update.
-            Notices without an effective date, and ones marked rescinded, are not shown.
+            Workers in a layoff filed more than once count once, so a day can total less than its
+            notices. Plans change: employers can postpone or cancel, and not every state publishes
+            the update. Notices without an effective date, and ones marked rescinded, are not shown.
           </p>
         </>
       )}
