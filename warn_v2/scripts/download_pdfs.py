@@ -415,9 +415,11 @@ def _apply_fields(
         notice.address = fields["address"]
         changed = True
 
-    # layoff_count: PDF is authoritative
+    # layoff_count: fill-in only, never replace the number the state published. The
+    # one read from the letter is often a misread, or the total over several sites
+    # that the state lists one by one (#603).
     new_count = fields.get("layoff_count")
-    if new_count is not None and notice.layoff_count != new_count:
+    if new_count is not None and notice.layoff_count is None:
         notice.layoff_count = new_count
         changed = True
 
