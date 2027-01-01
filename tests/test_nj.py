@@ -26,7 +26,7 @@ def nj_sample_pdf() -> bytes:
 
 def test_nj_extracts_rows_from_pdf(nj_sample_pdf: bytes, monkeypatch) -> None:
     scraper = get_scraper("NJ")
-    monkeypatch.setattr(scraper, "_year", 2026)  # fetch() sets the year of the file it got
+    monkeypatch.setattr(scraper, "_year", 2031)  # the year comes from the file's heading
     rows = scraper.parse(nj_sample_pdf)
     # The 2026 fixture should have at least the ~10 entries on page 1.
     assert len(rows) >= 10
