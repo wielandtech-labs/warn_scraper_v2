@@ -889,6 +889,62 @@ def backfill_occupations_cmd(
     )
 
 
+@main.command("read-letters")
+@click.option("--ollama-url", envvar="OLLAMA_URL", show_default=True,
+              default="http://ollama.ai.svc.cluster.local:11434")
+@click.option("--model", default="qwen3:14b", show_default=True,
+              help="An Ollama model, or a Claude model (claude-...), which is billed")
+@click.option("--state", default=None, help="Limit to one state abbreviation")
+@click.option("--limit", type=int, default=None, help="Max letters to read")
+@click.option("--max-minutes", type=float, default=120, show_default=True,
+              help="Stop after this long; the next run continues")
+@click.option("--pdf-dir", default="/var/pdfs", show_default=True,
+              type=click.Path(file_okay=False, path_type=Path),
+              help="Root directory of stored PDFs")
+def read_letters_cmd(ollama_url: str, model: str, state: str | None, limit: int | None,
+                     max_minutes: float, pdf_dir: Path) -> None:
+    """Have a language model read the stored filing letters not read yet.
+
+    Stores what it found in notice_letter_facts and changes no notice;
+    apply-letter-facts does that.
+    """
+    from warn_v2.db.session import session_scope
+    from warn_v2.letters.backfill import read_letters
+    from warn_v2.letters.models import Claude, Model, Ollama
+
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # a line per letter
+    reader: Model = Claude(model) if model.startswith("claude") else Ollama(ollama_url, model)
+    with session_scope() as session:
+        stats = read_letters(session, reader, pdf_dir=pdf_dir, state=state, limit=limit,
+                             max_minutes=max_minutes)
+    click.echo(" ".join(f"{k}={v}" for k, v in stats.items()))
+
+
+@main.command("apply-letter-facts")
+@click.option("--dry-run", is_flag=True, help="Print what would be filled, write nothing")
+@click.option("--state", default=None, help="Limit to one state abbreviation")
+def apply_letter_facts_cmd(dry_run: bool, state: str | None) -> None:
+    """Fill what the state did not publish from the letters that were read.
+
+    Only an empty worker count, an empty or estimated effective date and a
+    missing job title list are filled, never a value that is there.
+    """
+    from warn_v2.db.session import session_scope
+    from warn_v2.letters.backfill import apply_facts, coverage
+
+    def show(when: str) -> None:
+        click.echo(f"{when}: " + " ".join(f"{k}={v}" for k, v in coverage(session).items()))
+
+    with session_scope() as session:
+        show("before")
+        stats = apply_facts(session, state=state, echo=click.echo)
+        show("after")
+        if dry_run:
+            session.rollback()
+    click.echo(" ".join(f"{k}={v}" for k, v in stats.items())
+               + (" (dry run, nothing written)" if dry_run else ""))
+
+
 @main.command("backfill-historical")
 @click.option(
     "--state", required=True,

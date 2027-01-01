@@ -254,7 +254,7 @@ def test_ocr_not_called_when_text_layer_present():
         "warn_v2.pdf_extract._ocr_text"
     ) as mock_ocr:
         page = MagicMock()
-        page.extract_text.return_value = "affecting 5 employees"
+        page.extract_text.return_value = "affecting 5 employees " * 20
         mock_pp.open.return_value.__enter__.return_value.pages = [page]
 
         extract_warn_fields(_make_fake_pdf_bytes(), "WV")
@@ -305,3 +305,18 @@ def test_capped_ocr_dpi_falls_back_on_open_error():
     with patch("warn_v2.pdf_extract.pdfplumber") as mock_pp:
         mock_pp.open.side_effect = Exception("corrupt PDF")
         assert _capped_ocr_dpi(b"not a pdf", 200, 3) == 200
+
+
+def test_a_stamp_on_a_scan_still_goes_to_ocr():
+    """An Ohio scan had 15 characters of text layer, which switched OCR off (w_homelab#2924)."""
+    import fitz
+
+    from warn_v2.pdf_extract import _extract_text
+
+    doc = fitz.open()
+    doc.new_page().insert_text((72, 72), "Received 1/5/26")
+    pdf = doc.tobytes()
+    with patch("warn_v2.pdf_extract._ocr_text", return_value="A whole letter. " * 30):
+        assert _extract_text(pdf).startswith("A whole letter.")
+    with patch("warn_v2.pdf_extract._ocr_text", return_value=""):
+        assert "Received" in _extract_text(pdf)
