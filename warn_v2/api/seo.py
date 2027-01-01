@@ -118,8 +118,8 @@ _CONTENT_PAGES: dict[str, tuple[str, str]] = {
     ),
     "/privacy": (
         "Privacy Policy — WARN Index",
-        "How WARN Index collects, uses, and protects your information. No "
-        "third-party tracking, no ads, no sale of personal data.",
+        "How WARN Index collects, uses, and protects your information. No ads "
+        "and no sale of personal data.",
     ),
 }
 

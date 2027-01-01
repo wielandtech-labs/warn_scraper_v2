@@ -42,15 +42,18 @@ export function PrivacyPage() {
           question or the answer. We keep a record of when a question was asked,
           how long it took and what it cost, without who asked it.
         </li>
+        <li>
+          <strong>Visit statistics.</strong> Google Analytics counts visits to
+          our pages and sets cookies to do so (see below).
+        </li>
       </ul>
 
       <h2>What we don&apos;t collect</h2>
       <ul>
-        <li>No third-party analytics or tracking scripts.</li>
         <li>No advertising cookies or pixels.</li>
         <li>
-          No sale of personal data, and no sharing of it with third parties, except
-          for anything personal you choose to type into a question.
+          No sale of personal data, and no sharing of it beyond the services
+          listed under &ldquo;Third-party services&rdquo; below.
         </li>
       </ul>
 
@@ -80,6 +83,17 @@ export function PrivacyPage() {
             doesn&apos;t use it to train its models
           </a>
           . Please don&apos;t include personal details in a question.
+        </li>
+        <li>
+          <strong>Google Analytics.</strong> Our pages load a Google script that
+          tells Google which page you open, with your IP address and details of
+          your browser and device. We use it to see how many people visit which
+          pages. Questions you ask are not part of it. Google explains{" "}
+          <a href="https://policies.google.com/technologies/partner-sites">
+            how it uses this data
+          </a>{" "}
+          and offers a{" "}
+          <a href="https://tools.google.com/dlpage/gaoptout">browser add-on to opt out</a>.
         </li>
         <li>
           <strong>LinkedIn.</strong> We use the LinkedIn API to post layoff
