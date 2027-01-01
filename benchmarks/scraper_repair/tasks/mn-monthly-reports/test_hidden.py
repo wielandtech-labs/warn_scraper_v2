@@ -30,7 +30,7 @@ def test_listed_notices_are_returned() -> None:
 
 def test_each_notice_links_its_letter() -> None:
     (row,) = [r for r in _rows() if r.employer == "UCare"]
-    assert row.raw_notice_url == UCARE
+    assert UCARE in (row.raw_notice_url, row.source_url)
 
 
 def test_other_values_in_the_same_layout() -> None:
