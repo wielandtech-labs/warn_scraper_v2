@@ -177,6 +177,25 @@ _GENERIC = frozenset(
     "rural saint samaritan school schools service services solutions st store stores system "
     "systems testing university vincent".split())
 
+# Somebody or something else with the name in it, as norm() writes it: the
+# arena a bank sponsors, or another company.
+_NAMESAKES = re.compile(
+    r"\b(?:one wells fargo"
+    r"|(?:wells fargo|citizens bank|bank of america|us bank|u s bank|tiaa bank|pnc|chase) "
+    r"(?:center|park|field|stadium|arena|tower|plaza|building|championship)"
+    r"|first citizens bank|citizens bank trust"
+    r"|block (?:energy|real estate|communications|around|of|closed|traffic|anchin)"
+    r"|(?:anchin|irwin|the) block"
+    r"|great dane (?:pub|brew\w*|airlines|hilldale)"
+    r"|st christopher (?:school|ce|hospital))\b")
+# Property brokers announce their clients' deals as their own news.
+_BROKER = re.compile(r"(?:jones lang lasalle|jll|cushman wakefield|cbre|marcus millichap)\b")
+_PROPERTY_DEAL = re.compile(
+    r"\b(?:sales?|sells?|sold|trades|(?:re)?financing|disposition|portfolio|notes offering|"
+    r"acquired by|clos(?:e|es|ed|ing) .*(?:leases?|square))\b"
+    r"|\bjones lang lasalle inc(?:orporated:|\. \(via public\))",
+    re.IGNORECASE)
+
 
 def search_names(name: str, parent: str | None = None) -> list[str]:
     """Normalized names to search a company by, or [] when none is safe.
@@ -217,6 +236,18 @@ def is_generic(name: str) -> bool:
     return all(word in _GENERIC for word in name.split())
 
 
+def _without_namesakes(text: str, name: str) -> str:
+    """Normalized text less the phrases that only contain the name, unless the
+    company itself is called that ("Aramark at Wells Fargo Center")."""
+    return text if _NAMESAKES.search(name) else _NAMESAKES.sub(" | ", text)
+
+
+def _is_client_deal(title: str, topic: str | None, name: str) -> bool:
+    """Whether a property broker only handled the sale or lease in the headline."""
+    return (topic in {"closure", "merger", "expansion"} and bool(_BROKER.match(name))
+            and bool(_PROPERTY_DEAL.search(title)))
+
+
 def mentions_place(text: str, places: Iterable[str]) -> bool:
     """Whether normalized text names one of the (normalized) cities or states."""
     return any(contains(text, p) for p in places)
@@ -232,11 +263,12 @@ def is_about(
     With a generic name, the headline itself must name the place.
     A name that is itself such a place ("Huntington Beach") never counts.
     """
-    text = norm(title)
+    whole = norm(title)
     places = set(places)
     for name in names:
-        if name in places:
+        if name in places or _is_client_deal(title, topic, name):
             continue
+        text = _without_namesakes(whole, name)
         words = name.count(" ") + 1
         if not contains(text, name) or (words <= 2 and not _capitalized(title, name)):
             continue
@@ -253,10 +285,11 @@ def is_about(
 def still_fits(title: str, names: Iterable[str], places: Iterable[str]) -> bool:
     """Whether a stored press story passes today's rules, as far as its headline
     can tell: rules get stricter after stories were stored."""
+    topic = classify(title)
     text = norm(title)
     places = set(places)
-    return classify(title) is not None and any(
-        contains(text, n) and (
+    return topic is not None and any(
+        contains(_without_namesakes(text, n), n) and not _is_client_deal(title, topic, n) and (
             not is_generic(n) or mentions_place(f" {text} ".replace(f" {n} ", " "), places))
         for n in names if n not in places)
 
