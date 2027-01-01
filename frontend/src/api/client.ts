@@ -300,6 +300,11 @@ export const api = {
     get<MergeSuggestionOut[]>("/api/admin/companies/merge-suggestions" + qs({ status })),
   adminAcceptSuggestion: (id: number) =>
     post<MergeResult>(`/api/admin/companies/merge-suggestions/${id}/accept`),
+  adminAcceptSuggestions: (ids: number[]) =>
+    post<MergeResult & { accepted: number; skipped: number }>(
+      "/api/admin/companies/merge-suggestions/accept",
+      { ids },
+    ),
   adminEventReview: (q: { state?: string; limit?: number } = {}) =>
     get<EventReviewItem[]>("/api/admin/events/review" + qs(q)),
   adminSetEventOverride: (

@@ -76,6 +76,7 @@ Weak labels exist only where *both* rows are enriched. Those are mostly large, c
      - It only proceeds while the company is still the root of its group. Otherwise the suggestion is stale (409) until the next run.
      - It withdraws the company's other open suggestions.
      - The row is locked, so two admins can't decide the same suggestion at once.
+   - **Accept all** does the same for every suggestion listed under one target, in one step. It sends the ids on screen, so a suggestion the admin hasn't seen is never accepted, and it skips stale ones.
    - **Reject** records the decision and writes no override. A keep-separate override would also undo that company's other merges.
 3. **Learn.** `ml-er-eval` turns every decided suggestion into extra gold pairs and reports them in their own section.
    - A decision covers two whole groups. A rejection labels the pairs across the two groups as different. An accept labels the accepted row against the rest of the joined group as the same company.
