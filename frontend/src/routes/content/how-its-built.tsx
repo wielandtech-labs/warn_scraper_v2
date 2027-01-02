@@ -265,34 +265,20 @@ export function HowItsBuiltPage() {
         <li>
           <strong>Scrapers that succeeded on old files.</strong> In October 2026 we found that
           California, Illinois and Oregon had been{" "}
-          <Src path=".claude/commands/heal-scraper.md">stuck for three to four months</Src>.
-          California had moved its report while the old address kept serving the old one. We{" "}
-          <Src path="pull/334">fixed those</Src>, and in December found six states, Illinois
-          again among them, stuck for three to eight weeks. The{" "}
-          <Src path="pull/539">silence and drift checks</Src> date from then.
+          <Src path=".claude/commands/heal-scraper.md">stuck for three to four months</Src>, and
+          in December six states for three to eight weeks. That led to the{" "}
+          <Src path="pull/539">silence and drift checks</Src>.
         </li>
         <li>
-          <strong>An alarm that cried wolf.</strong> The first silence check treated every notice
-          as a separate event. California files about 1,480 a year but posts them about twice a
-          week, so two quiet days set it off. That is why the check now{" "}
-          <Src path="warn_v2/observability/freshness.py">assumes at most two postings a week</Src>.
+          <strong>An alarm that cried wolf.</strong> At first, two quiet days in California set off
+          the silence check, because the state posts only about twice a week. The check now{" "}
+          <Src path="warn_v2/observability/freshness.py">allows for that</Src>.
         </li>
         <li>
-          <strong>The same layoff counted many times.</strong> Until December 2026 our totals added
-          up every filing, including letters that restated an earlier one. We now{" "}
-          <Src path="pull/552">count each layoff's workers once</Src>. On January 2, 2027, that
-          took the all-time total from 10.66 million workers to 10.47 million.
-        </li>
-        <li>
-          <strong>A small cleanup that took the site down.</strong> In October 2026, removing a
-          duplicate line from the deployment settings also removed the one that was needed, and the
-          site returned errors until <Src path="pull/358">the next fix</Src>. A new version must
-          now prove it is healthy before the old one stops.
-        </li>
-        <li>
-          <strong>A test that caught our own bug.</strong> The repeat-layoff backtest showed that
-          in a leap year, the model's probabilities were being adjusted on a single day of filings.
-          The <Src path="docs/ml/repeat-risk-model-card.md">fix</Src> has its own test.
+          <strong>The same layoff counted many times.</strong> Until December 2026 our totals
+          included letters that restated an earlier one.{" "}
+          <Src path="pull/552">Counting each layoff's workers once</Src> took the all-time total
+          from 10.66 million to 10.47 million (on January 2, 2027).
         </li>
       </ul>
 
