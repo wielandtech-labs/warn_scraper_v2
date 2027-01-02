@@ -1,23 +1,29 @@
-import { useId, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 
-import { ApiError, api } from "../api/client";
-import type { OutlookClaim, OutlookPooled, OutlookTrendRow } from "../api/types";
-import { ForestPlot, type ForestRow } from "../components/ForestPlot";
+import { api } from "../api/client";
+import type { Outlook, OutlookClaim } from "../api/types";
+import { ForestPlot } from "../components/ForestPlot";
 import { PageHeader } from "../components/PageHeader";
+import { PooledTile } from "../components/PooledTile";
 import { QueryError } from "../components/QueryError";
-import { SkeletonRows } from "../components/Skeleton";
-import { UsMap } from "../components/UsMap";
+import { ReportEditions } from "../components/ReportEditions";
+import { ReportMarkdown } from "../components/ReportMarkdown";
+import { GradeSummary, ScorecardGrid } from "../components/Scorecards";
+import { Section } from "../components/Section";
+import { SkeletonBlock, SkeletonRows } from "../components/Skeleton";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
-import { useTheme } from "../hooks/useTheme";
 import { fmtDate, fmtMonth } from "../lib/format";
-import { CHART_COLORS } from "../lib/themeColors";
+import { ciText, isMissing, Q_GATE, signed, useOutlook, Z_GATE } from "../lib/outlook";
 
-const Q_GATE = 0.05;
-const Z_GATE = 1.96;
+const LINK = "font-medium text-sky-700 hover:underline dark:text-sky-400";
 
-const signed = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(0)}%`;
-const ciText = (lo: number, hi: number) => `${signed(lo)} to ${signed(hi)}`;
+// Report sections folded away here: Trends shows the same ground in full.
+const TABLES = [
+  "Where layoffs are shifting — by state",
+  "Industry pressure — NAICS sectors",
+  "Monthly trend (last 12 months)",
+];
 
 const CONFIDENCE_STYLE: Record<OutlookClaim["confidence"], string> = {
   high: "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900",
@@ -29,50 +35,6 @@ const HORIZON_LABEL: Record<OutlookClaim["horizon"], string> = {
   mid: "Next 12 months",
   long: "Scenario input",
 };
-
-/* A collapsible card. The heading wraps a disclosure button (rather than a
-   <details>/<summary>, which flattens the heading for some screen readers),
-   so heading navigation still works. A closed body stays mounted but hidden,
-   keeping each chart's own state (e.g. an open "Show table"). */
-function Section({
-  title,
-  intro,
-  defaultOpen = true,
-  children,
-}: {
-  title: string;
-  intro?: ReactNode;
-  defaultOpen?: boolean;
-  children: ReactNode;
-}) {
-  const [open, setOpen] = useState(defaultOpen);
-  const bodyId = useId();
-  return (
-    <section className="card">
-      <h2 className="text-lg font-semibold">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen((v) => !v)}
-          className="flex w-full items-center justify-between gap-3 text-left"
-        >
-          {title}
-          <span
-            aria-hidden
-            className={`text-xl leading-none text-slate-400 transition-transform ${open ? "rotate-90" : ""}`}
-          >
-            ›
-          </span>
-        </button>
-      </h2>
-      <div id={bodyId} hidden={!open} className="mt-3 space-y-3">
-        {intro && <p className="text-sm text-slate-600 dark:text-slate-400">{intro}</p>}
-        {children}
-      </div>
-    </section>
-  );
-}
 
 function ClaimList({ claims }: { claims: OutlookClaim[] }) {
   return (
@@ -145,203 +107,38 @@ function ClaimInterval({ claim: c }: { claim: OutlookClaim }) {
   );
 }
 
-/* The state-trend test results on the map: the same colour meaning as the
-   bars below (red = significant rise, blue = significant easing), with a
-   lighter tint where a state passes its own test but not the correction for
-   testing every state. Untested and flat states keep the neutral fill. */
-function TrendMap({ rows, shrunk }: { rows: ForestRow[]; shrunk: boolean }) {
-  const { resolved } = useTheme();
-  const chart = CHART_COLORS[resolved];
-  const byCode = new Map(rows.map((r) => [r.code, r]));
-  const fills: Record<string, string> = {};
-  for (const r of rows) {
-    const color = r.est > 0 ? chart.layoffs : chart.notices;
-    if (r.significant) fills[r.code] = color;
-    else if (r.individually) fills[r.code] = `${color}80`; // ~50% alpha, as in the forest plot
-  }
-  return (
-    <UsMap
-      framed={false}
-      fills={fills}
-      srLabel={`Map of per-state trends in WARN filings${shrunk ? " (shrunk estimates)" : ""}. The chart beside it lists the same states and values.`}
-      tooltip={(code) => {
-        const r = byCode.get(code);
-        if (!r) return <div className="text-slate-500">Not tested</div>;
-        return (
-          <>
-            <div className="font-medium text-slate-900 dark:text-slate-100">{r.name}</div>
-            <div className="tabular-nums text-slate-600 dark:text-slate-400">
-              {signed(r.est)}/yr · 95% CI {ciText(r.lo, r.hi)}
-            </div>
-            <div className="text-slate-600 dark:text-slate-400">
-              {r.significant
-                ? r.est > 0
-                  ? "significant rise"
-                  : "significant easing"
-                : r.individually
-                  ? "significant for this state only"
-                  : "not significant"}
-            </div>
-          </>
-        );
-      }}
-      legend={
-        <>
-          <LegendSwatch color={chart.layoffs} label="Significant rise" />
-          <LegendSwatch color={`${chart.layoffs}80`} label="Rising (this state only)" />
-          <LegendSwatch color={`${chart.notices}80`} label="Easing (this state only)" />
-          <LegendSwatch color={chart.notices} label="Significant easing" />
-        </>
-      }
-    />
-  );
-}
-
-function LegendSwatch({ color, label }: { color: string; label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden className="h-3 w-3 rounded-sm" style={{ backgroundColor: color }} />
-      {label}
-    </span>
-  );
-}
-
-function PooledTile({ label, pooled, unit }: { label: string; pooled: OutlookPooled; unit: string }) {
-  return (
-    <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-800">
-      <div className="text-[0.65rem] font-semibold uppercase tracking-[0.12em] text-slate-500 dark:text-slate-400">
-        {label}
-      </div>
-      <div className="mt-1 font-display text-3xl font-semibold tabular-nums">
-        {signed(pooled.pct)}
-        <span className="ml-1 text-sm font-normal text-slate-500 dark:text-slate-400">{unit}</span>
-      </div>
-      <div className="text-xs text-slate-500 dark:text-slate-400">
-        95% CI {ciText(pooled.ci_lo_pct, pooled.ci_hi_pct)} · {pooled.n_states} states
-      </div>
-    </div>
-  );
-}
-
-function trendRows(rows: OutlookTrendRow[], shrunk: boolean): ForestRow[] {
-  return rows.map((r) => {
-    const base = { code: r.code, name: r.name, lo: r.ci_lo_pct, hi: r.ci_hi_pct };
-    return shrunk && r.shrunk_z !== undefined && r.shrunk_pct !== undefined
-      ? {
-          ...base,
-          est: r.shrunk_pct,
-          raw: r.pct_per_year,
-          stat: r.shrunk_z,
-          q: null,
-          significant: Math.abs(r.shrunk_z) > Z_GATE,
-          individually: Math.abs(r.shrunk_z) > Z_GATE,
-        }
-      : {
-          ...base,
-          est: r.pct_per_year,
-          stat: r.t,
-          q: r.q,
-          significant: r.q < Q_GATE,
-          individually: Math.abs(r.t) > Z_GATE,
-        };
-  });
-}
-
-function ShrinkToggle({ shrunk, onChange }: { shrunk: boolean; onChange: (v: boolean) => void }) {
-  const btn = (active: boolean) =>
-    "rounded-full px-3 py-1 text-xs font-medium transition-colors " +
-    (active
-      ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-      : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100");
-  return (
-    <div
-      role="group"
-      aria-label="Estimates"
-      className="inline-flex rounded-full border border-slate-200 bg-white p-0.5 dark:border-slate-800 dark:bg-slate-900"
-    >
-      <button type="button" aria-pressed={!shrunk} className={btn(!shrunk)} onClick={() => onChange(false)}>
-        Raw estimates
-      </button>
-      <button type="button" aria-pressed={shrunk} className={btn(shrunk)} onClick={() => onChange(true)}>
-        Shrunk (empirical Bayes)
-      </button>
-    </div>
-  );
-}
-
-export function OutlookPage() {
-  useDocumentTitle("Layoff outlook — WARN Index");
-  const [shrunk, setShrunk] = useState(false);
-  const outlook = useQuery({
-    queryKey: ["reports", "outlook"],
-    queryFn: api.getOutlook,
-    retry: (n, error) => !(error instanceof ApiError && error.status === 404) && n < 2,
-  });
-
-  if (outlook.isLoading) return <SkeletonRows rows={6} />;
-  if (outlook.isError) {
-    if (outlook.error instanceof ApiError && outlook.error.status === 404) {
-      return (
-        <div className="card text-sm text-slate-500 dark:text-slate-400">
-          The outlook is computed by a weekly job and will appear after its first run.
-        </div>
-      );
-    }
-    return <QueryError message="Error loading the outlook." onRetry={() => outlook.refetch()} />;
-  }
-  const o = outlook.data!;
+/* The statistically tested part of the page. */
+function TestedFindings({ o }: { o: Outlook }) {
   const established = o.claims.filter((c) => c.confidence !== "watch");
   const watch = o.claims.filter((c) => c.confidence === "watch");
   const link = o.unemployment_link;
-  const excluded = Object.entries(o.trends.excluded);
-  const stateRows = trendRows(o.trends.states, shrunk);
-  const windowText =
-    o.window.first_month && o.window.last_month
-      ? `${fmtMonth(o.window.first_month)} – ${fmtMonth(o.window.last_month)}`
-      : "—";
-
   return (
-    <div className="space-y-6">
-      <PageHeader
-        kicker={`Weekly · updated ${fmtDate(o.as_of)}`}
-        title="Layoff outlook"
-        lede={
+    <>
+      <Section
+        title="What the longer record shows"
+        intro={
           <>
-            Forward-looking findings from WARN notices, tested before they are published. A
-            finding appears only when it survives a significance test corrected for the number of
-            states and industries tested at once; weaker signals sit on a separate, labelled watch
-            list.
+            Patterns from the past three years or more that are unlikely to be chance. Weaker signals
+            sit on the watch list. The map of every state&apos;s trend is on{" "}
+            <Link to="/stats" className={LINK}>
+              Trends
+            </Link>
+            .
           </>
         }
-        aside={
-          <div className="flex gap-6 text-right">
-            <div>
-              <div className="font-display text-3xl font-semibold tabular-nums">{established.length}</div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">findings</div>
-            </div>
-            <div>
-              <div className="font-display text-3xl font-semibold tabular-nums text-slate-400">
-                {watch.length}
-              </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">on watch</div>
-            </div>
-          </div>
-        }
-      />
-
-      <Section title="Findings">
+      >
         {established.length > 0 ? (
           <ClaimList claims={established} />
         ) : (
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            Nothing clears the significance gate this week.
+            No pattern is clear enough this week.
           </p>
         )}
         {watch.length > 0 && (
           <div className="space-y-2 border-t border-slate-200 pt-3 dark:border-slate-800">
             <h3 className="text-sm font-semibold text-slate-700 dark:text-slate-300">Watch list</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Signals worth following that are not yet statistically established.
+              Worth following, but these could still be chance.
             </p>
             <ClaimList claims={watch} />
           </div>
@@ -351,6 +148,7 @@ export function OutlookPage() {
       {link && link.pooled && (
         <Section
           title="Unemployment and layoff filings"
+          defaultOpen={false}
           intro={
             <>
               How WARN filings in each state have moved with that state&apos;s unemployment
@@ -386,59 +184,6 @@ export function OutlookPage() {
         </Section>
       )}
 
-      <Section
-        title="Which states are trending"
-        intro={
-          <>
-            Yearly trend in monthly WARN filings over {windowText}, after removing seasonality,
-            with its 95% confidence interval. Solid red and blue mark the states that stay
-            significant after correcting for testing every state at once; tints are significant
-            on their own test only. The shrunk view pulls noisy small-state estimates toward the
-            national pattern (hollow rings show where each started).
-          </>
-        }
-      >
-        {o.trends.pooled && (
-          <div className="max-w-xs">
-            <PooledTile label="Typical state" pooled={o.trends.pooled} unit="per year" />
-          </div>
-        )}
-        <ShrinkToggle shrunk={shrunk} onChange={setShrunk} />
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* The map stays in view while the per-state list scrolls past. */}
-          <div className="lg:sticky lg:top-20 lg:self-start">
-            <TrendMap rows={stateRows} shrunk={shrunk} />
-          </div>
-          <ForestPlot
-            label="Per-state yearly trend in WARN filings, with 95% confidence intervals"
-            unit="/yr"
-            statLabel={shrunk ? "posterior z" : "t"}
-            rows={stateRows}
-          />
-        </div>
-        {excluded.length > 0 && (
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            Not tested (too little consistent data):{" "}
-            {excluded.map(([code, why]) => `${code} (${why})`).join(", ")}.
-          </p>
-        )}
-      </Section>
-
-      {o.sectors.length > 0 && (
-        <Section
-          title="Industry mix"
-          intro="Trend in each industry's share of WARN filings with a known NAICS code. Shares, not counts, because the fraction of notices matched to an industry changes over time."
-        >
-          <ForestPlot
-            label="Per-industry yearly trend in share of WARN filings, with 95% confidence intervals"
-            unit="/yr"
-            statLabel={shrunk ? "posterior z" : "t"}
-            nameWidth="13rem"
-            rows={trendRows(o.sectors, shrunk)}
-          />
-        </Section>
-      )}
-
       <Section title="Method" defaultOpen={false}>
         <ul className="list-disc space-y-1 pl-5 text-xs text-slate-600 dark:text-slate-400">
           {Object.entries(o.method).map(([k, v]) => (
@@ -448,6 +193,152 @@ export function OutlookPage() {
           ))}
         </ul>
       </Section>
+    </>
+  );
+}
+
+export function OutlookPage() {
+  useDocumentTitle("Layoff outlook — WARN Index");
+  const outlook = useOutlook();
+  // [] until the first weekly report job populates the volume.
+  const scorecards = useQuery({
+    queryKey: ["reports", "industries"],
+    queryFn: api.listIndustryScorecards,
+  });
+  const national = useQuery({
+    queryKey: ["report", "US"],
+    queryFn: () => api.getReport("US"),
+    retry: (n, error) => !isMissing(error) && n < 2,
+  });
+  const nationalMissing = national.isError && isMissing(national.error);
+  const updated = scorecards.data?.[0]?.generated_at ?? outlook.data?.as_of;
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        kicker={updated ? `Weekly · updated ${fmtDate(updated)}` : "Weekly"}
+        title="Layoff outlook"
+        lede={
+          <>
+            What is changing in US layoffs and what may come next, from WARN notices. For past
+            figures you can filter, see{" "}
+            <Link to="/stats" className={LINK}>
+              Trends
+            </Link>
+            .
+          </>
+        }
+      />
+
+      <section>
+        <h2 className="mb-2 text-lg font-semibold">This week and the next six months</h2>
+        {/* Set as an article: a readable measure, not a full-width card. */}
+        <div className="card px-6 py-6 sm:px-10">
+          <div className="mx-auto max-w-3xl">
+          {national.isLoading ? (
+            <div className="space-y-2">
+              <SkeletonBlock className="h-4 w-1/3" />
+              <SkeletonBlock className="h-24 w-full" />
+              <SkeletonBlock className="h-4 w-2/3" />
+            </div>
+          ) : nationalMissing ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              No national report yet — it is generated by a weekly job and will
+              appear after its first run.
+            </p>
+          ) : national.isError ? (
+            <QueryError
+              message="Error loading the national report."
+              onRetry={() => national.refetch()}
+            />
+          ) : national.data ? (
+            <ReportEditions path="US" latest={national.data}>
+              {(markdown) => (
+                <>
+                  <ReportMarkdown markdown={markdown} skipH1 leadWithHeadline skipSections={TABLES} />
+                  <details className="mt-6 border-t border-slate-200 pt-4 dark:border-slate-700">
+                    <summary className="cursor-pointer font-semibold">
+                      Figures by state, industry and month
+                    </summary>
+                    <div className="mt-3">
+                      <ReportMarkdown markdown={markdown} onlySections={TABLES} />
+                    </div>
+                  </details>
+                </>
+              )}
+            </ReportEditions>
+          ) : null}
+          </div>
+        </div>
+      </section>
+
+      <section id="industries" className="scroll-mt-20 space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="text-lg font-semibold">Industry scorecards</h2>
+          {scorecards.data && scorecards.data.length > 0 && <GradeSummary cards={scorecards.data} />}
+        </div>
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          The last 90 days against the 90 before. Scores run from 0 to 100, and higher means fewer
+          layoffs. Only notices matched to an industry count, so read them as a direction.
+        </p>
+        {scorecards.isLoading ? (
+          <SkeletonRows rows={4} />
+        ) : scorecards.isError ? (
+          <QueryError
+            message="Error loading industry scorecards."
+            onRetry={() => scorecards.refetch()}
+          />
+        ) : scorecards.data && scorecards.data.length > 0 ? (
+          <ScorecardGrid cards={scorecards.data} />
+        ) : (
+          <div className="card text-sm text-slate-500 dark:text-slate-400">
+            No scorecards yet — they are generated by a weekly job and will appear
+            after its first run.
+          </div>
+        )}
+      </section>
+
+      {outlook.isLoading ? (
+        <SkeletonRows rows={6} />
+      ) : outlook.data ? (
+        <TestedFindings o={outlook.data} />
+      ) : isMissing(outlook.error) ? null : (
+        <QueryError message="Error loading the findings." onRetry={() => outlook.refetch()} />
+      )}
+
+      <section className="card flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5">
+        <div className="space-y-1">
+          <h3 className="font-semibold text-slate-900 dark:text-slate-100">
+            Citing our reports in news or research?
+          </h3>
+          <p className="text-xs text-slate-600 dark:text-slate-400">
+            WARN Index data is open for journalistic and academic citation. Access citation formats,
+            fast facts, or request custom data cuts for your beat.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to="/cited-by"
+            className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+          >
+            Press Kit &amp; Citation Guide &rarr;
+          </Link>
+          <Link
+            to="/api-docs"
+            className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand/90"
+          >
+            Download Dataset
+          </Link>
+        </div>
+      </section>
+
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Looking for a specific state? Each{" "}
+        <Link to="/states" className="font-medium text-sky-700 hover:underline dark:text-sky-400">
+          state page
+        </Link>{" "}
+        carries its own economic outlook section.
+      </p>
     </div>
   );
 }

@@ -6,7 +6,7 @@ argument-hint: "[all | XX ... | US | industry <sector> ...]  (default: all 72)"
 
 # Write the layoff sentiment reports
 
-The site's report pages (state pages, `/reports`, `/reports/industry/<sector>`)
+The site's report pages (state pages, `/outlook`, `/reports/industry/<sector>`)
 serve markdown committed to `warn_v2/reports/published/`:
 
 - `{CODE}.md`: one per state (51 codes, `warn_v2/states.py` `STATE_NAMES`)

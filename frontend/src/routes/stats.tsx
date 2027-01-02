@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useNavigate, useSearch } from "@tanstack/react-router";
+import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   Bar,
   BarChart,
@@ -24,6 +24,7 @@ import { PageHeader } from "../components/PageHeader";
 import { ProjectionNote } from "../components/ProjectionNote";
 import { QueryError } from "../components/QueryError";
 import { SkeletonChart, SkeletonRows } from "../components/Skeleton";
+import { TestedTrends } from "../components/TestedTrends";
 import { WarnTimeChart } from "../components/WarnTimeChart";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
 import { useTheme } from "../hooks/useTheme";
@@ -112,7 +113,12 @@ export function StatsPage() {
           <>
             WARN notices and workers affected over time{" "}
             {search.after ? <>since {fmtDate(search.after)}</> : "across all years"}, set against
-            official BLS labour-market data. Narrow by state, industry or closure type below.
+            official BLS labour-market data. Narrow by state, industry or closure type below. For
+            the forecast and this week&apos;s summary, see{" "}
+            <Link to="/outlook" className="font-medium text-sky-700 hover:underline dark:text-sky-400">
+              Outlook
+            </Link>
+            .
           </>
         }
       />
@@ -258,6 +264,8 @@ export function StatsPage() {
           <EmployerRanking rows={top.data ?? []} />
         )}
       </ChartCard>
+
+      {!search.state && <TestedTrends />}
     </div>
   );
 }

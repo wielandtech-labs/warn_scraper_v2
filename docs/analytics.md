@@ -50,7 +50,7 @@ path. U-6 is the closest public-domain equivalent.
 Markdown reports — one per state, a national roll-up (`US.md`), and a scorecard
 per NAICS sector — committed to `warn_v2/reports/published/`, served at
 `/api/reports/*`, and rendered on the SPA's state pages (below the hardest-hit
-counties) and `/reports` page. Claude writes them on demand with the
+counties) and `/outlook` page. Claude writes them on demand with the
 `/layoff-sentiment` skill (`.claude/skills/layoff-sentiment/`) from figures the
 weekly CronJob computes; they ship in the image, so a report PR is a deploy.
 
@@ -72,7 +72,7 @@ weekly CronJob computes; they ship in the image, so a report PR is a deploy.
    which is *not* fail-open.
 3. **Export** (`generate.py`) — `payloads.json` (every report's figures:
    aggregates + forecast + BLS context, served at `/api/reports/payloads`),
-   `industries.json` (the `/reports` scorecard grid), and `forecasts.json`
+   `industries.json` (the `/outlook` scorecard grid), and `forecasts.json`
    (the forecast charts), atomically written to the reports PVC
    (`/var/reports`). No LLM runs in-cluster.
 4. **Write + publish** (`/layoff-sentiment` skill) — Claude reads the payloads,
@@ -110,7 +110,8 @@ uv run warn-v2 sentiment-report --dry-run   # offline smoke test of the export
 must pass a statistical test before they are published. The same weekly
 `sentiment-report` run writes `outlook.json` (fail-open, like
 `forecasts.json`). It is served raw at `/api/reports/outlook` and rendered on
-the SPA's `/outlook` page.
+the SPA's `/outlook` page (findings) and `/stats` page (state and industry
+trends).
 
 - **Trends** (`trends.py`): per-state monthly notice counts over the last 36
   settled months, fitted with a quasi-Poisson GLM using month-of-year dummies.

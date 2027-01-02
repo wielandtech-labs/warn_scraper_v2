@@ -36,8 +36,8 @@ const NAV = [
   { to: "/states", label: "States" },
   { to: "/map", label: "Map" },
   { to: "/stats", label: "Trends" },
-  { to: "/reports", label: "Reports" },
   { to: "/outlook", label: "Outlook" },
+  { to: "/ask", label: "Ask" },
 ];
 
 function AccountArea() {

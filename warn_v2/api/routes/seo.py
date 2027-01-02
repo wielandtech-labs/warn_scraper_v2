@@ -33,7 +33,6 @@ _APP_PAGES = [
     "/map",
     "/stats",
     "/states",
-    "/reports",
     "/outlook",
     "/status",
 ]
@@ -83,7 +82,7 @@ company's history, count layoffs by period, state or industry, and check data fr
 - [Companies]({base}/companies): filing history by employer
 - [States]({base}/states): one page per state
 - [Statistics]({base}/stats): trends by period, state and industry
-- [Reports]({base}/reports): weekly state and national reports
+- [Outlook]({base}/outlook): weekly national summary, six-month forecast and industry scorecards
 - [Data status]({base}/status): when each state was last collected
 
 ## Optional

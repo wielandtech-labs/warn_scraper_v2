@@ -170,7 +170,7 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
     from fastapi.staticfiles import StaticFiles
     from starlette.responses import HTMLResponse
 
-    from warn_v2.api.seo import page_from_query, page_meta_for_path, render_index
+    from warn_v2.api.seo import MOVED, page_from_query, page_meta_for_path, render_index
 
     if static_dir is None:
         static_dir = Path(__file__).parent / "static"
@@ -235,6 +235,11 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
                 req_path = scope.get("path", "/")
                 query = scope.get("query_string", b"").decode("latin-1")
                 cleaned = clean_query(req_path, query)
+                moved = MOVED.get(req_path.rstrip("/"))
+                if moved:
+                    return RedirectResponse(
+                        moved + (f"?{query}" if query else ""), status_code=301
+                    )
                 if cleaned != query:
                     # An old detail URL still carrying its list's params.
                     url = quote(req_path) + (f"?{cleaned}" if cleaned else "")
