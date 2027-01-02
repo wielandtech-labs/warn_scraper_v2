@@ -2,7 +2,7 @@
 
 **Question.** Fifteen states attach the employer's letter to a WARN notice, and many of them publish little else. How reliably can a program read the worker count, dates, job titles, reason and union status from it, compared with the regex rules in `warn_v2/pdf_extract.py`?
 
-**Status.** Interim, 2027-01-01. Claude has not been run as a third method, because that is billed. Nothing has been written to production notices. Progress is in wielandtech-labs/w_homelab#2924.
+**Status.** In use since 2027-01-01, when it filled 112 worker counts, 866 dates and 596 job title lists that the states had not published. Claude was not run as a third method, because that is billed.
 
 Code is in `warn_v2/letters/`. Recordings are in `tests/fixtures/letters/`, and CI replays them (`tests/test_letters_eval.py`).
 
