@@ -1,6 +1,6 @@
 # Sandbox for the scraper repair benchmark: the project's locked dependencies
 # and nothing else. No project source, no git history. Build context = repo root.
-FROM python:3.13-slim
+FROM python:3.15-slim
 
 # libfaketime pins each task's clock to the day of the break: some scrapers
 # pick "this year's" file, so the same task would change with the calendar.
