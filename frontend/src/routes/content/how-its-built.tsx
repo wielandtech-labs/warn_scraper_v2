@@ -115,7 +115,7 @@ export function HowItsBuiltPage() {
 
       <h2 id="repair">Repairing them</h2>
       <p>
-        Every day an AI coding agent (Claude Code) follows a{" "}
+        Every day an AI coding agent follows a{" "}
         <Src path=".claude/commands/heal-scraper.md">written procedure</Src>: reproduce the
         failure on the live site, fix the parser, and run the tests, including a saved sample of
         the state's older format. It then opens a pull request. It never merges one; a person
@@ -215,8 +215,7 @@ export function HowItsBuiltPage() {
       <h2 id="ai">Where AI is used, and what checks it</h2>
       <ul>
         <li>
-          <strong>Code.</strong> Much of the code, including scraper repairs, is written with
-          Claude. Automated tests run on every code change.
+          <strong>Code.</strong> Much of the code, including scraper repairs, is written with AI. Automated tests run on every code change.
         </li>
         <li>
           <strong>Reading employers' letters.</strong> Some states publish little besides the
@@ -224,8 +223,8 @@ export function HowItsBuiltPage() {
           and must quote the passage for each. Code drops any value whose quote is not in the
           letter, and what a state published is never overwritten. On{" "}
           <Src path="docs/ml/letter-facts.md">100 letters held back for testing</Src>, 53 of the 56
-          worker counts that passed our rules were right. The answer key was made by Claude and
-          has not been checked by a person.
+          worker counts that passed our rules were right. The answer key was made
+          by AI and has not been checked by a person.
         </li>
         <li>
           <strong>Matching company names.</strong> A model suggests which differently spelled
@@ -233,11 +232,11 @@ export function HowItsBuiltPage() {
           <Src path="docs/ml/entity-resolution-model-card.md">a test set</Src> of pairs our usual
           matching can't resolve, it found 39 of 57 true matches and made 4 wrong ones. So it only
           suggests: no merge happens until the suggestion is accepted in a review queue, and a
-          merge can be undone. This answer key was also labeled by Claude, not by a person.
+          merge can be undone. This answer key was also made by AI.
         </li>
         <li>
           <strong>Looking up employers.</strong> When other sources have no website for an
-          employer, Claude <Src path="warn_v2/enrichment/agent.py">searches the web</Src> for it
+          employer, a language model <Src path="warn_v2/enrichment/agent.py">searches the web</Src> for it
           and gives a confidence score. It also searches for missing logos. We have not measured how
           often these are right.
         </li>
@@ -248,15 +247,15 @@ export function HowItsBuiltPage() {
           good ones and caught 59 of 78 wrong ones, so some wrong ones still get through.
         </li>
         <li>
-          <strong>Answering questions.</strong> On the <a href="/ask">Ask page</a>, Claude looks
-          things up in our data. Code removes any link that our data didn't supply, and an answer
+          <strong>Answering questions.</strong> On the <a href="/ask">Ask page</a>, a language
+          model looks things up in our data. Code removes any link that our data didn't supply, and an answer
           left without a source is not shown. In{" "}
           <Src path="docs/evals/ask.md">our test of 100 questions</Src>, 96 answers were right. We
-          wrote the questions, and another Claude model did the final grading.
+          wrote the questions, and another AI model did the final grading.
         </li>
         <li>
-          <strong>Writing the weekly reports.</strong> Claude writes the text from figures we
-          computed. <Src path=".claude/skills/layoff-sentiment/validate.py">A script</Src> rejects
+          <strong>Writing the weekly reports.</strong> A language model writes the text from figures
+          we computed. <Src path=".claude/skills/layoff-sentiment/validate.py">A script</Src> rejects
           a report containing a number or date that isn't in those figures.
         </li>
       </ul>
