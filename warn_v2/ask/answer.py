@@ -257,6 +257,7 @@ def _finish(text: str, links: set[str], answer: Answer) -> None:
     declined = _CANNOT.match(text)
     if declined:
         text = text[declined.end():]
+        text = text[:1].upper() + text[1:]  # it was the middle of a sentence
     sources: dict[str, str] = {}
 
     def check(match: re.Match[str]) -> str:
