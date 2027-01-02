@@ -1,19 +1,14 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useLocation, useNavigate } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 
 import { api, ApiError } from "../api/client";
 import { AnswerText } from "../components/AnswerText";
+import { AskNote } from "../components/AskNote";
 import { PageHeader } from "../components/PageHeader";
 import { useDocumentTitle } from "../hooks/useDocumentTitle";
+import { EXAMPLES, LONGEST, SHORTEST } from "../lib/ask";
 import { fmtDate } from "../lib/format";
-
-const LONGEST = 500; // characters; the API refuses more
-const EXAMPLES = [
-  "How many workers were covered by layoff notices in Ohio in 2025?",
-  "Why did Medaille University shut down?",
-  "Which state had the most closures in 2024?",
-];
 
 /** What the API said went wrong, which is written for visitors. */
 function reason(error: Error): string {
@@ -34,12 +29,24 @@ export function AskPage() {
   const status = useQuery({ queryKey: ["ask-status"], queryFn: api.askStatus });
   const answer = useMutation({ mutationFn: api.ask });
   const closed = status.data?.available === false;
-  const ready = question.trim().length >= 5 && !closed && !answer.isPending;
+  const ready = question.trim().length >= SHORTEST && !closed && !answer.isPending;
 
   const submit = (text: string) => {
     setQuestion(text);
     answer.mutate(text.trim());
   };
+
+  // A question typed on another page. It comes in the history entry and not in
+  // the address, so that no link or crawler can spend money; taken out at once,
+  // so that a reload doesn't ask again.
+  const navigate = useNavigate();
+  const handedOver = useLocation({ select: (l) => l.state.question });
+  useEffect(() => {
+    if (!handedOver) return;
+    navigate({ to: "/ask", replace: true, state: {} });
+    submit(handedOver);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per question
+  }, [handedOver]);
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -80,13 +87,7 @@ export function AskPage() {
           className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
         />
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="max-w-md text-xs text-slate-500 dark:text-slate-400">
-            Your question goes to Anthropic, whose model writes the answer. We don&apos;t store it.
-            Please leave out personal details.{" "}
-            <Link to="/privacy" className="underline">
-              Privacy
-            </Link>
-          </p>
+          <AskNote />
           <button type="submit" disabled={!ready} className="btn-primary disabled:opacity-60">
             {answer.isPending ? "Looking it up…" : "Ask"}
           </button>

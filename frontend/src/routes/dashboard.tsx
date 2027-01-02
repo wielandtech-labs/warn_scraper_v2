@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 
 import { api, ApiError } from "../api/client";
 import { AlertSignup } from "../components/AlertSignup";
+import { AskBox } from "../components/AskBox";
 import { CompanyLogo } from "../components/CompanyLogo";
 import { ForecastNote } from "../components/ForecastNote";
 import { HeroMap } from "../components/HeroMap";
@@ -117,6 +118,8 @@ export function Dashboard() {
       {byState.isError && (
         <QueryError message="Error loading state totals." onRetry={() => byState.refetch()} />
       )}
+
+      <AskBox />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Above the charts because, unlike them, it doesn't follow the

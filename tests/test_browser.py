@@ -213,24 +213,32 @@ def test_footer_leads_to_the_mcp_instructions(ui: Ui) -> None:
     expect(ui.page.get_by_text("https://warnindex.com/mcp", exact=True)).to_be_visible()
 
 
-def test_a_question_gets_an_answer_with_links(ui: Ui, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Links and bold are shown as such, and HTML in an answer as text."""
-    url = "https://warnindex.com/notices?state=TX"
+_TEXAS = "https://warnindex.com/notices?state=TX"
+
+
+@pytest.fixture
+def asked(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """Opens questions, with one answer to all, and lists what was asked."""
     given = asking.Answer(
         asking.ANSWERED,
-        f"**[300 workers]({url})** in Texas <img src=x>.\n\n- One\n- [Two]({url})\n\n"
+        f"**[300 workers]({_TEXAS})** in Texas <img src=x>.\n\n- One\n- [Two]({_TEXAS})\n\n"
         f"| State | Workers |\n|---|---|\n| Texas | 300 |",
-        [{"url": url, "label": "300 workers"}], date(2027, 1, 1))
-    asked = []
+        [{"url": _TEXAS, "label": "300 workers"}], date(2027, 1, 1))
+    questions: list[str] = []
     monkeypatch.setattr(asking, "service", lambda: (None, None))
     monkeypatch.setattr(asking, "has_budget", lambda db, model: True)
-    monkeypatch.setattr(asking, "ask", lambda q, *rest: asked.append(q) or given)
+    monkeypatch.setattr(asking, "ask", lambda q, *rest: questions.append(q) or given)
+    return questions
+
+
+def test_a_question_gets_an_answer_with_links(ui: Ui, asked: list[str]) -> None:
+    """Links and bold are shown as such, and HTML in an answer as text."""
     ui.page.goto("/")
     ui.page.get_by_role("link", name="Ask a question").click()
     ui.page.get_by_label("Your question").fill("  How many in Texas? ")
     ui.page.get_by_role("button", name="Ask", exact=True).click()
     link = ui.page.get_by_role("link", name="300 workers")
-    expect(link).to_have_attribute("href", url)
+    expect(link).to_have_attribute("href", _TEXAS)
     expect(ui.page.get_by_text("in Texas <img src=x>.")).to_be_visible()
     expect(ui.page.get_by_role("link", name="Two")).to_be_visible()
     expect(ui.page.get_by_role("cell", name="300")).to_be_visible()
@@ -239,11 +247,49 @@ def test_a_question_gets_an_answer_with_links(ui: Ui, monkeypatch: pytest.Monkey
     assert ui.errors == []
 
 
+def test_a_question_from_the_homepage_is_asked_once(ui: Ui, asked: list[str]) -> None:
+    """Each costs money, so neither a reload nor the back button asks again."""
+    ui.page.goto("/")
+    ui.page.get_by_label("Ask about US layoffs").fill("How many in Texas?")
+    ui.page.keyboard.press("Enter")
+    expect(ui.page.get_by_role("link", name="300 workers")).to_be_visible()
+    expect(ui.page).to_have_url(re.compile(r"/ask$"))
+    ui.page.reload()
+    expect(ui.page.get_by_label("Your question")).to_have_value("")
+    ui.page.go_back()
+    expect(ui.page.get_by_label("Ask about US layoffs")).to_be_visible()
+    ui.page.go_forward()
+    expect(ui.page.get_by_label("Your question")).to_be_visible()
+    ui.page.wait_for_load_state("networkidle")
+    assert asked == ["How many in Texas?"]
+    assert ui.errors == []
+
+
+def test_header_search_offers_to_ask(ui: Ui, asked: list[str]) -> None:
+    """Only when there is more than one word, and only asked when picked."""
+    search = ui.page.get_by_role("combobox", name="Search companies or notices")
+    offer = ui.page.get_by_role("option", name="Ask:")
+    ui.page.goto("/radar")
+    search.fill("Kmart")
+    expect(ui.page.get_by_role("option", name="Kmart Corporation").first).to_be_visible()
+    expect(offer).to_have_count(0)
+    search.fill("why did Kmart close")
+    expect(offer).to_be_visible()
+    assert asked == []
+    offer.click()
+    expect(ui.page.get_by_role("link", name="300 workers")).to_be_visible()
+    assert asked == ["why did Kmart close"]
+    assert ui.errors == []
+
+
 def test_questions_say_when_they_are_closed(ui: Ui) -> None:
     ui.page.goto("/ask")
     expect(ui.page.get_by_text("Questions are not available right now")).to_be_visible()
     ui.page.get_by_label("Your question").fill("How many in Texas?")
     expect(ui.page.get_by_role("button", name="Ask", exact=True)).to_be_disabled()
+    ui.page.goto("/")
+    ui.page.wait_for_load_state("networkidle")
+    expect(ui.page.get_by_label("Ask about US layoffs")).to_have_count(0)
 
 
 def test_radar_calendar_opens_a_day(

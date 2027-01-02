@@ -3,12 +3,15 @@ import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
 import { api } from "../api/client";
+import { useAskOpen } from "../hooks/useAskOpen";
+import { LONGEST, SHORTEST } from "../lib/ask";
 import { fmtDate } from "../lib/format";
 
 /**
  * Global search / autocomplete in the header. Debounced; queries /api/search
  * once the term is ≥2 chars and shows matching companies and notices. Selecting
- * a result navigates to its detail page.
+ * a result navigates to its detail page. More than one word can also be asked as
+ * a question, which costs money, so only when picked.
  */
 export function SearchBox() {
   const navigate = useNavigate();
@@ -35,6 +38,9 @@ export function SearchBox() {
 
   const data = results.data;
   const hasResults = !!data && (data.companies.length > 0 || data.notices.length > 0);
+  const words = value.trim();
+  const isQuestion = open && words.length >= SHORTEST && words.length <= LONGEST && /\s/.test(words);
+  const canAsk = useAskOpen(isQuestion) && isQuestion;
   const showPanel = open && debounced.length >= 2;
 
   return (
@@ -131,6 +137,23 @@ export function SearchBox() {
                 </button>
               ))}
             </div>
+          )}
+          {canAsk && (
+            <button
+              type="button"
+              role="option"
+              aria-selected={false}
+              className="block w-full border-t border-slate-200 px-3 py-2 text-left text-sm hover:bg-sky-50 dark:border-slate-800 dark:hover:bg-sky-950"
+              onClick={() => {
+                close();
+                navigate({ to: "/ask", state: { question: words } });
+              }}
+            >
+              Ask: <span className="font-medium">{words}</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400">
+                Sends this to Anthropic&apos;s AI, which writes an answer
+              </span>
+            </button>
           )}
         </div>
       )}

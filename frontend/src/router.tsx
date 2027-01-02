@@ -506,3 +506,10 @@ export const router = createRouter({
   scrollRestoration: true,
   defaultNotFoundComponent: NotFound,
 });
+
+declare module "@tanstack/react-router" {
+  interface HistoryState {
+    /** For /ask to ask on arrival. */
+    question?: string;
+  }
+}
