@@ -211,6 +211,25 @@ class ArticleOut(BaseModel):
     published_on: date
 
 
+class TimelineStepOut(BaseModel):
+    """One dated thing on a timeline (warn_v2.evidence.timeline)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    kind: str  # 'news' | 'company' | 'sec' | 'letter' | 'notice'
+    date: date
+    title: str
+    url: str  # a path on this site for a notice, otherwise a full address
+    text: str | None  # what the SEC report or the letter says; never a news story's text
+    source_name: str | None
+    topic: str | None
+    article_id: int | None
+    workers: int | None  # of a filing, as reported
+    elsewhere: str | None  # another place that the headline names
+    top: bool  # shown before "show more"
+    current: bool  # the notice that the timeline is about
+
+
 class EventNoticeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

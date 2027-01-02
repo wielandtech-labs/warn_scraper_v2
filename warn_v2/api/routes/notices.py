@@ -13,9 +13,16 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 
 from warn_v2.api.deps import PaginationParams, ViewerSchemas, get_db
 from warn_v2.api.filters import apply_notice_filters
-from warn_v2.api.schemas import ArticleOut, EventNoticeOut, NoticeEventOut, Page
+from warn_v2.api.schemas import (
+    ArticleOut,
+    EventNoticeOut,
+    NoticeEventOut,
+    Page,
+    TimelineStepOut,
+)
 from warn_v2.api.security_headers import PDF_CSP
 from warn_v2.db.models import CompanyArticle, Notice
+from warn_v2.evidence.timeline import Step, notice_timeline
 from warn_v2.news.notice import articles_for_notice
 
 router = APIRouter(prefix="/notices", tags=["notices"])
@@ -193,6 +200,16 @@ def get_notice_news(notice_id: str, db: Session = Depends(get_db)) -> list[Compa
     if notice is None:
         raise HTTPException(status_code=404, detail="Notice not found")
     return articles_for_notice(db, notice)
+
+
+@router.get("/{notice_id}/timeline", response_model=list[TimelineStepOut])
+def get_notice_timeline(notice_id: str, db: Session = Depends(get_db)) -> list[Step]:
+    """What was reported and filed about the company up to shortly after this
+    notice, oldest first. Not a statement of what caused the layoff."""
+    notice = db.get(Notice, notice_id)
+    if notice is None:
+        raise HTTPException(status_code=404, detail="Notice not found")
+    return notice_timeline(db, notice)
 
 
 @router.get("/{notice_id}/pdf")

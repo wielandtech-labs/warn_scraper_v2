@@ -558,7 +558,7 @@ export interface CompanySummaryOut {
   by_state: { state: string; notice_count: number; layoff_total: number }[];
 }
 
-/** A story that may explain a notice (GET /api/notices/{id}/news). */
+/** A story as the admin routes return it. */
 export interface ArticleOut {
   id: number;
   url: string;
@@ -567,6 +567,23 @@ export interface ArticleOut {
   source: "company" | "news" | "sec";
   source_name: string;
   published_on: string;
+}
+
+/** One dated thing on a timeline (GET /api/notices/{id}/timeline and
+ *  /api/companies/{id}/timeline), oldest first. */
+export interface TimelineStepOut {
+  kind: "news" | "company" | "sec" | "letter" | "notice";
+  date: string;
+  title: string;
+  url: string; // a path on this site for a notice or a letter
+  text: string | null; // from the SEC report or the letter
+  source_name: string | null;
+  topic: string | null;
+  article_id: number | null;
+  workers: number | null;
+  elsewhere: string | null; // another place that the headline names
+  top: boolean; // shown before "Show more"
+  current: boolean; // the notice itself
 }
 
 /** One filing in a notice's event (GET /api/notices/{id}/event). */

@@ -1,7 +1,7 @@
 """The stored articles a notice page shows (read side; see run.py for the search)."""
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import date, timedelta
 
 from sqlalchemy import or_, select
@@ -46,40 +46,56 @@ def articles_for_notice(
     anchor = notice.notice_date or notice.effective_date
     if notice.company is None or anchor is None:
         return []
+    places = places_of([notice])
+
+    def rank(a: CompanyArticle) -> tuple:
+        return (
+            abs(a.published_on - anchor) > timedelta(days=365),
+            not mentions_place(norm(a.title), places),
+            abs((a.published_on - anchor).days),
+            a.id,
+        )
+
     root = notice.company.canonical_company_id or notice.company.id
+    stories = _stories(session, root, places, anchor + AFTER, rank, rejected=rejected)
+    rest = sorted(stories[TOP:], key=_by_date, reverse=True)
+    return sorted(stories[:TOP], key=_by_date, reverse=True) + rest[: MOST - TOP]
+
+
+def articles_for_company(
+    session: Session, root: int, places: set[str], last_notice: date
+) -> list[CompanyArticle]:
+    """The stories that one of the company's notices can show, newest first."""
+    return _stories(session, root, places, last_notice + AFTER,
+                    lambda a: (-a.published_on.toordinal(), -a.id))[:MOST]
+
+
+def _stories(
+    session: Session, root: int, places: set[str], until: date,
+    rank: Callable[[CompanyArticle], tuple], *, rejected: bool = False,
+) -> list[CompanyArticle]:
+    """One copy of each story that may be shown, best rank first."""
     rows = session.scalars(
         select(CompanyArticle)
         .join(Company, CompanyArticle.company_id == Company.id)
-        .where(
-            in_group(root),
-            CompanyArticle.published_on <= anchor + AFTER,
-        )
+        .where(in_group(root), CompanyArticle.published_on <= until)
     )
     articles = list(rows)
     hidden = {_key(a) for a in articles if a.hidden_at is not None}
     if rejected:  # not those that another copy still shows
         hidden |= {_key(a) for a in articles if a.fits is not False}
-    places = places_of([notice])
     names = {n for name, parent in session.execute(
         select(Company.name, Company.parent_company_name).where(in_group(root))
     ) for n in search_names(name, parent)}
-    ranked = sorted(articles, key=lambda a: (
-        abs(a.published_on - anchor) > timedelta(days=365),
-        not mentions_place(norm(a.title), places),
-        abs((a.published_on - anchor).days),
-        a.id,
-    ))
     picked: dict[str, CompanyArticle] = {}
-    for a in ranked:
+    for a in sorted(articles, key=rank):
         if a.source == "news" and not still_fits(a.title, names, places):
             continue
         if (a.fits is False) != rejected:
             continue
         if _key(a) not in hidden:
             picked.setdefault(_key(a), a)
-    stories = list(picked.values())
-    rest = sorted(stories[TOP:], key=_by_date, reverse=True)
-    return sorted(stories[:TOP], key=_by_date, reverse=True) + rest[: MOST - TOP]
+    return list(picked.values())
 
 
 def _by_date(a: CompanyArticle) -> tuple[date, int]:

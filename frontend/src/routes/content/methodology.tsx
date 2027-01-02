@@ -95,7 +95,7 @@ export function MethodologyPage() {
         notices are measured against 2024 jobs.
       </p>
 
-      <h2 id="news">Related news</h2>
+      <h2 id="news">What led to this?</h2>
       <p>
         State notices rarely say why jobs are being cut. For companies with
         notices since 2020 we look for headlines about layoffs, closures, relocations, new or
@@ -104,11 +104,14 @@ export function MethodologyPage() {
         (public companies only, recent notices) and in the news lists of the{" "}
         <a href="https://www.gdeltproject.org/" target="_blank" rel="noreferrer">GDELT Project</a>.
         A cause can come years before a notice, so a notice shows stories from any time
-        before it was filed (the news lists start in 2020) and up to three months after, the
-        likeliest first. Matching is automatic, by company name, place and date, and a language
+        before it was filed (the news lists start in 2020) and up to three months after, in
+        date order. The timeline also has the company's earlier notices, and what its own
+        letter to the state or its report to the SEC says. A headline that names another
+        place than the notice's is marked with that place. Matching is automatic, by company name, place and date, and a language
         model then takes out news stories that seem to be about something else. A story can still
         be about another site or a different decision, and it is{" "}
-        <strong>not a stated reason for the layoff</strong>. News links often stop working, so
+        <strong>not a stated reason for the layoff</strong>. Only the employer's own words,
+        shown as a quote, can be one. News links often stop working, so
         each news story also links to the Internet Archive, which has a copy of most of them.
       </p>
 

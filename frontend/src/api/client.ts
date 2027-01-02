@@ -44,6 +44,7 @@ import type {
   StateStat,
   StateStatusOut,
   SubscriptionOut,
+  TimelineStepOut,
   UsageOut,
 } from "./types";
 
@@ -220,8 +221,10 @@ export const api = {
     get<NoticeOut>(`/api/notices/${encodeURIComponent(id)}`),
   getNoticeEvent: (id: string) =>
     get<NoticeEventOut>(`/api/notices/${encodeURIComponent(id)}/event`),
-  getNoticeNews: (id: string) =>
-    get<ArticleOut[]>(`/api/notices/${encodeURIComponent(id)}/news`),
+  getNoticeTimeline: (id: string) =>
+    get<TimelineStepOut[]>(`/api/notices/${encodeURIComponent(id)}/timeline`),
+  getCompanyTimeline: (id: number) =>
+    get<TimelineStepOut[]>(`/api/companies/${id}/timeline`),
 
   // ---------- Questions ----------
   askStatus: () => get<AskStatus>("/api/ask"),

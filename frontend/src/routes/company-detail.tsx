@@ -11,6 +11,7 @@ import { QueryError } from "../components/QueryError";
 import { RepeatRisk } from "../components/RepeatRisk";
 import { SkeletonBlock, SkeletonRows } from "../components/Skeleton";
 import { StateSilhouette } from "../components/StateSilhouette";
+import { CompanyTimeline } from "../components/Timeline";
 import { YearBars } from "../components/YearBars";
 import type { RelatedCompanyOut } from "../api/types";
 import { useAuth } from "../hooks/useAuth";
@@ -204,6 +205,8 @@ export function CompanyDetail() {
               <YearBars rows={s.by_year} />
             </section>
           )}
+
+          <CompanyTimeline key={id} companyId={id} />
 
           <section className="card p-0">
             <h2 className="px-5 pb-1 pt-5 text-lg font-semibold">
