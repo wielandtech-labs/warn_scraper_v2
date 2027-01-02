@@ -68,6 +68,7 @@ def _fresh_timeline_cache(monkeypatch: pytest.MonkeyPatch):
     # Not "from warn_v2.api import seo": the package rebinds that name to
     # routes.seo when it registers the routers.
     from warn_v2.api.seo import clear_ranking_cache
+    from warn_v2.observability import reliability
 
     monkeypatch.setenv("TIMELINE_WARMUP", "0")
     map_places.clear_timeline_cache()
@@ -76,6 +77,7 @@ def _fresh_timeline_cache(monkeypatch: pytest.MonkeyPatch):
     clear_ranking_cache()
     companies.clear_related_cache()
     query_tools.clear_cache()
+    reliability.clear_cache()
 
 
 @pytest.fixture(autouse=True)

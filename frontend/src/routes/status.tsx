@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { api } from "../api/client";
-import type { StateStatusOut } from "../api/types";
+import type { ReliabilityOut, StateStatusOut } from "../api/types";
 import { Figure, Figures } from "../components/Figures";
 import { PageHeader } from "../components/PageHeader";
 import { UsMap } from "../components/UsMap";
@@ -58,6 +58,45 @@ function coverage(run: StateStatusOut | undefined): string | null {
   return from === to ? from : `${from}–${to}`;
 }
 
+const TARGET_LABELS: Record<ReliabilityOut["targets"][number]["name"], string> = {
+  availability: "Requests answered without a server error",
+  latency: "Requests answered within 1 second",
+  freshness: "Time each state was checked within 26 hours",
+};
+
+/** Cut, not rounded: 99.96% must not read as 100%, nor a miss as a hit. */
+function percent(share: number): string {
+  return `${(Math.floor(share * 1e4 + 1e-6) / 100).toLocaleString("en-US")}%`;
+}
+
+function Reliability({ data }: { data: ReliabilityOut }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="font-display text-xl font-semibold text-slate-900 dark:text-slate-50">
+        Reliability targets
+      </h2>
+      <Figures cols={3}>
+        {data.targets.map((t) => {
+          const missed = t.value != null && t.value < t.target;
+          return (
+            <Figure
+              key={t.name}
+              label={TARGET_LABELS[t.name]}
+              value={t.value == null ? "Not available" : percent(t.value)}
+              note={`Target ${percent(t.target)}${t.value == null ? "" : missed ? " · missed" : " · met"}`}
+              accent={missed}
+            />
+          );
+        })}
+      </Figures>
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Over the last {data.window_days} days. A new notice appears here with our next successful
+        check of its state. How long a state takes to publish it is not in our hands.
+      </p>
+    </section>
+  );
+}
+
 export function StatusPage() {
   useDocumentTitle("Scraper status — WARN Index");
   const { resolved } = useTheme();
@@ -66,6 +105,11 @@ export function StatusPage() {
   const statusQuery = useQuery({
     queryKey: ["scraper-status"],
     queryFn: () => api.listScraperStatus(),
+  });
+
+  const reliabilityQuery = useQuery({
+    queryKey: ["reliability"],
+    queryFn: () => api.getReliability(),
   });
 
   const byState = new Map((statusQuery.data ?? []).map((s) => [s.state, s]));
@@ -112,6 +156,8 @@ export function StatusPage() {
         />
         <Figure label="No public source / never run" value={statusQuery.data ? fmtNum(counts.other) : null} />
       </Figures>
+
+      {reliabilityQuery.data && <Reliability data={reliabilityQuery.data} />}
 
       {statusQuery.isLoading && (
         <div className="card text-center text-sm text-slate-500 dark:text-slate-400">Loading…</div>
