@@ -1435,3 +1435,16 @@ def test_fallback_ladder_miss_is_recorded_once(db) -> None:
     assert provider.calls == ["Aramark at General Mills", "Aramark"]
     assert stats["provider_miss"] == 1
     assert stats["provider_alt"] == 0
+
+
+def test_plain_united_is_the_airline() -> None:
+    # Filed as "United" from airports and the airline's head office; a name
+    # search answered with United Parcel Service.
+    from types import SimpleNamespace
+
+    from warn_v2.enrichment.worker import _find_donor
+
+    airline = SimpleNamespace(name="United Airlines, Inc.", unique_id="1")
+    donors = {"united airlines": airline}
+    assert _find_donor(donors, "United - PDX", {("OR", "Portland", None)}) is airline
+    assert _find_donor(donors, "United Natural Foods", {("OR", "Portland", None)}) is None

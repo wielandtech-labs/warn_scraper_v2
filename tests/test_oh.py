@@ -59,3 +59,19 @@ def test_oh_raises_without_header() -> None:
     scraper = get_scraper("OH")
     with pytest.raises(ParseFailed):
         scraper.parse(b"<html><body><p>no table here</p></body></html>")
+
+
+def test_oh_marks_updates_as_amendments() -> None:
+    base = "https://dam.assets.ohio.gov/image/upload/jfs.ohio.gov/warn/WARN%202026/"
+    raw = (
+        "Company,Date Received,URL,City/County,Layoff/Closure,Potential Number Affected\n"
+        f"UPDATE 2 Acme Inc,9/11/2026,{base}Acme.pdf,Mason/Warren,Closure,56\n"
+        f"Marc Glassman,9/11/2026,{base}Update_Marc_Glassman_Inc..pdf,Parma/Cuyahoga,Closure,55\n"
+        f"Updater Services,9/11/2026,{base}Updater%20Services.pdf,Mason/Warren,Closure,40\n"
+        f"Acme Inc,6/2/2026,{base}Acme_Inc.pdf,Mason/Warren,Closure,56\n"
+    ).encode()
+    flags = {r.employer: r.is_amendment for r in get_scraper("OH").parse(raw)}
+    assert flags == {
+        "UPDATE 2 Acme Inc": True, "Marc Glassman": True,
+        "Updater Services": False, "Acme Inc": False,
+    }

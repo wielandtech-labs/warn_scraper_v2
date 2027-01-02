@@ -53,7 +53,7 @@ class NoticeRow:
     # A supplemental filing adding workers to an earlier notice (IL).
     is_supplemental: bool = False
     # The source marks this filing as an update, extension or supplement of an
-    # earlier notice for the same layoff (WV); see warn_v2.pipeline.events.
+    # earlier notice for the same layoff (OH, WV); see warn_v2.pipeline.events.
     is_amendment: bool = False
     extra: dict[str, str] = field(default_factory=dict)
 

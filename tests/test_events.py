@@ -6,18 +6,24 @@ from datetime import date, timedelta
 from sqlalchemy import func, select
 
 from warn_v2.db.models import Company, Location, Notice
-from warn_v2.pipeline.events import MAX_GAP_DAYS, EventInput, assign_events, group_events
+from warn_v2.pipeline.events import (
+    MAX_GAP_DAYS,
+    EventInput,
+    assign_events,
+    group_events,
+    street_key,
+)
 from warn_v2.pipeline.storage import upsert_notices
 from warn_v2.scrapers.base import NoticeRow
 
 D0 = date(2022, 1, 10)
 
 
-def _n(nid, days, count, *, company="acme", facility=1, amend=False, supp=False):
+def _n(nid, days, count, *, company="acme", facility=1, amend=False, supp=False, **site):
     return EventInput(
         notice_id=nid, company_key=company, facility_key=facility,
         notice_date=D0 + timedelta(days=days) if days is not None else None,
-        layoff_count=count, is_amendment=amend, is_supplemental=supp,
+        layoff_count=count, is_amendment=amend, is_supplemental=supp, **site,
     )
 
 
@@ -103,6 +109,70 @@ def test_unknown_counts():
 def test_result_does_not_depend_on_input_order():
     rows = [_n("a", 0, 500), _n("b", 90, 500), _n("c", 120, 480), _n("d", 10, 30)]
     assert _shape(group_events(rows)) == _shape(group_events(list(reversed(rows))))
+
+
+# ----- one site under two locations (a location is one city + ZIP) -----
+
+def _joined(first: dict, second: dict, counts=(100, 100)) -> bool:
+    got = group_events([
+        _n("a", 0, counts[0], city="mason", facility=1, **first),
+        _n("b", 30, counts[1], city="mason", facility=2, **second),
+    ])
+    return got["b"].event_id == "a"
+
+
+def test_same_street_address_joins_across_zips():
+    # Kaiser Pleasanton: one address, the second ZIP mistyped.
+    a, b = {"zip": "94588", "street": "5810 owen"}, {"zip": "91101", "street": "5810 owen"}
+    assert _joined(a, b, (49, 51))
+    assert not _joined(a, b, (49, 90))  # still needs a similar count
+
+
+def test_other_sites_in_the_city_stay_apart():
+    # Two Marriotts in Manhattan, 1,265 workers each.
+    a, b = {"zip": "10036", "street": "1535 broa"}, {"zip": "10006", "street": "85 west"}
+    assert not _joined(a, b)
+    assert not _joined(a, b | {"amend": True})
+    assert not _joined({"zip": "10036"}, {"zip": "10006"})  # no address: no proof
+
+
+def test_missing_zip_joins_only_on_the_same_count():
+    assert _joined({"zip": "45040"}, {})
+    assert not _joined({"zip": "45040"}, {}, (100, 105))
+    assert not _joined({"zip": "45040", "street": "1 main"}, {"street": "2 main"})
+
+
+def test_amendment_finds_its_notice_under_another_zip():
+    # Republic National, Cincinnati: the original and two updates, three counts of 56.
+    got = _shape(group_events([
+        _n("a", 0, 56, city="cincinnati", facility=1, zip="43215"),
+        _n("b", 62, 56, city="cincinnati", facility=2, zip="45215", amend=True),
+        _n("c", 101, 56, city="cincinnati", facility=1, zip="43215", amend=True),
+    ]))
+    assert got == {"a": ("a", 56), "b": ("a", 0), "c": ("a", 0)}
+
+
+def test_own_location_comes_before_the_rest_of_the_city():
+    got = group_events([
+        _n("here", 0, 100, city="mason", facility=1, zip="45040"),
+        _n("there", 20, 100, city="mason", facility=2, zip="45036"),
+        _n("upd", 40, 80, city="mason", facility=1, zip="45040", amend=True),
+    ])
+    assert got["upd"].event_id == "here"
+
+
+def test_street_key():
+    for a, b in [
+        ("5301 W. Idlewild Avenue, Tampa", "5301 Idlewild Avenue, Tampa"),
+        ("1643 N.W. 136th Ave., Building H", "1643 NW 136th Ave"),
+        ("7 RIVERPARK PLACE EAST", "7 RIVER PARK PLACE EAST"),
+        ("1100 East 7th", "1100 East 7th Street"),
+    ]:
+        assert street_key(a) == street_key(b) is not None
+    assert street_key("800 S Jordan Creek Pkwy") != street_key("801 S Jordan Creek Pkwy")
+    assert street_key("85 Broad St.") != street_key("85 West Street")
+    for none in (None, "", "Several NYC sites", "9th and Oak St", "100 West"):
+        assert street_key(none) is None
 
 
 # ----- database pass -----
@@ -204,3 +274,15 @@ def test_upsert_regroups_and_syncs_amendment_flag(db):
     assert _live_total(db) == 140
     later = db.scalars(select(Notice).where(Notice.layoff_count == 9)).one()
     assert later.is_amendment and later.counted_layoffs == 0
+
+
+def test_same_building_under_two_zips_counts_once(db):
+    co = Company(name="Gottschalks")
+    locs = [Location(state="CA", city="Fresno", zip=z) for z in ("93720", "93729")]
+    db.add_all([co, *locs])
+    db.flush()
+    _notice(db, "a", 0, 339, company=co, location=locs[0]).address = "7 RIVERPARK PLACE EAST"
+    _notice(db, "b", 83, 300, company=co, location=locs[1]).address = "7 RIVER PARK PLACE EAST"
+    db.flush()
+    assign_events(db)
+    assert _live_total(db) == 339
