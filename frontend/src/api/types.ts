@@ -182,7 +182,7 @@ export interface ScraperRunOut {
   error: string | null;
 }
 
-// /scraper-runs/status — per-state scraper health for the status page.
+// /reliability — targets and their current values for the status page.
 export interface ReliabilityOut {
   window_days: number;
   /** Shares from 0 to 1; value is null when it can't be measured right now. */
@@ -193,6 +193,7 @@ export interface ReliabilityOut {
   }[];
 }
 
+// /scraper-runs/status — per-state scraper health for the status page.
 export interface StateStatusOut {
   state: string;
   last_run_at: string;

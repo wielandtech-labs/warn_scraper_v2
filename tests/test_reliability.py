@@ -77,6 +77,15 @@ def test_values_come_from_prometheus_once(db: Session, prometheus: Any) -> None:
     assert 'le="1.0"' in asked and 'service="warn@kubernetes"' in asked
 
 
+def test_a_refresh_does_not_hold_up_the_others(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    last = {"availability": 0.5, "latency": 0.5, "freshness": 0.5}
+    monkeypatch.setattr(reliability, "_cache", (0.0, last))  # long expired
+    with reliability._lock:  # another request is asking Prometheus
+        assert reliability.measure(db) == last
+
+
 @pytest.mark.parametrize("answer", [
     httpx.Response(503), _answer("NaN"), httpx.Response(200, json={"data": {"result": []}}),
     httpx.Response(200, text="<html>"),

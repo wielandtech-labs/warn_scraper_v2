@@ -45,13 +45,21 @@ _lock = threading.Lock()
 def measure(session: Session) -> dict[str, float | None]:
     """Each target's current value, from 0 to 1. Kept for some minutes."""
     global _cache
-    with _lock:
+    # While one request refreshes, the others get the last values: a Prometheus
+    # that hangs must not hold up a server thread for each of them.
+    last = _cache
+    if not _lock.acquire(blocking=last is None):
+        assert last is not None
+        return last[1]
+    try:
         if _cache is None or time.monotonic() > _cache[0]:
             requests = _requests()
             keep = _RETRY_SECONDS if None in requests.values() else _CACHE_SECONDS
             values = {**requests, "freshness": _freshness(session, datetime.now(UTC))}
             _cache = (time.monotonic() + keep, values)
         return _cache[1]
+    finally:
+        _lock.release()
 
 
 def clear_cache() -> None:
