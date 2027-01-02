@@ -41,6 +41,7 @@ _provider: Any = None
 # are only counted on that span, so that a trace stays small enough to store.
 MAX_STATEMENTS = 100
 _MAX_SQL = 2000
+_PAGES = frozenset({"assets", "companies", "notices", "states"})
 _UNTRACED = frozenset({"/healthz", "/metrics"})  # probes, every few seconds
 
 
@@ -98,8 +99,13 @@ def job(command: str) -> Iterator[None]:
     """One CLI command. Flushes at the end."""
     setup("warn-v2-job")
     try:
-        with span(f"job {command}"):
-            yield
+        with span(f"job {command}") as current:
+            try:
+                yield
+            except SystemExit as e:  # how commands report that something failed
+                if e.code not in (None, 0):
+                    failed(current, "exit")
+                raise
     finally:
         shutdown()
 
@@ -144,7 +150,11 @@ def _route(scope: Any) -> str:
     # For a router included with a prefix, FastAPI 0.170 has the whole template
     # only here; ``route.path`` lacks the prefix.
     included = scope.get("fastapi", {}).get("effective_route_context")
-    return getattr(included or scope.get("route"), "path", None) or "(page or file)"
+    if template := getattr(included or scope.get("route"), "path", None):
+        return str(template)
+    # The website itself has no routes. Only these names: a path can hold anything.
+    section = scope["path"].split("/")[1]
+    return f"/{section}/(page)" if section in _PAGES else "(page or file)"
 
 
 class TracingMiddleware:

@@ -70,8 +70,10 @@ def test_a_path_is_recorded_as_its_template(
 ) -> None:
     client.get(f"/api/notices/{SECRET}")
     client.get(f"/{SECRET}")
+    client.get(f"/companies/{SECRET}")
     assert SECRET not in _everything(spans)
     _named(spans, "GET /api/notices/{notice_id}")
+    _named(spans, "GET /companies/(page)")
 
 
 def test_probes_leave_no_trace(client: TestClient, spans: InMemorySpanExporter) -> None:
@@ -200,7 +202,9 @@ def test_no_endpoint_means_no_exporter(monkeypatch: pytest.MonkeyPatch) -> None:
     assert tracing._provider is None
 
 
-def test_a_job_is_flushed_when_it_exits_early(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_job_that_exits_with_1_is_marked_and_flushed(
+    monkeypatch: pytest.MonkeyPatch, spans: InMemorySpanExporter
+) -> None:
     """Commands end with sys.exit(1) when a state failed."""
     from click.testing import CliRunner
 
@@ -218,3 +222,4 @@ def test_a_job_is_flushed_when_it_exits_early(monkeypatch: pytest.MonkeyPatch) -
     finally:
         del main.commands["exits"]
     assert ended == [True]
+    assert _named(spans, "job exits").status.status_code is StatusCode.ERROR
