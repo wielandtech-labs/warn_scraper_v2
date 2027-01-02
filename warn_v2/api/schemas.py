@@ -280,6 +280,17 @@ class StateFreshnessOut(BaseModel):
     drift: bool
 
 
+class ReliabilityTarget(BaseModel):
+    name: str  # availability | latency | freshness
+    target: float
+    value: float | None  # null: not measurable right now
+
+
+class ReliabilityOut(BaseModel):
+    window_days: int
+    targets: list[ReliabilityTarget]
+
+
 class StateStatusOut(BaseModel):
     """Per-state scraper health: the latest run plus the latest *successful* run.
 

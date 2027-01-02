@@ -42,6 +42,7 @@ import type {
   ScraperRunOut,
   SearchResults,
   StateStat,
+  ReliabilityOut,
   StateStatusOut,
   SubscriptionOut,
   UsageOut,
@@ -331,6 +332,9 @@ export const api = {
 
   /** Per-state scraper health (latest run + last success) for the status page. */
   listScraperStatus: () => get<StateStatusOut[]>("/api/scraper-runs/status"),
+
+  /** Reliability targets and their current values, for the status page. */
+  getReliability: () => get<ReliabilityOut>("/api/reliability"),
 
   // ---------- Stats ----------
   statsByState: (
