@@ -208,6 +208,17 @@ def test_donate_page_has_meta_and_is_in_sitemap(api_client):
     assert f"{site_base_url()}/donate" in locs
 
 
+def test_how_its_built_page_is_served_linked_and_in_sitemap(api_client):
+    """Issue #624. An unknown path gets a 404 from the SPA fallback."""
+    meta = page_meta_for_path("/how-its-built")
+    assert meta.status == 200 and not meta.noindex
+    assert "How WARN Index Is Built" in meta.title
+    assert f"{site_base_url()}/how-its-built" in api_client.get("/sitemaps/pages.xml").text
+    root = Path(__file__).resolve().parents[1]
+    assert 'to="/how-its-built"' in (root / "frontend/src/components/Layout.tsx").read_text()
+    assert "https://warnindex.com/how-its-built" in (root / "README.md").read_text()
+
+
 def test_social_page_has_meta_and_is_in_sitemap(api_client):
     assert "/social" in content_page_paths()
     meta = page_meta_for_path("/social")
