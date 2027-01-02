@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import select
 
 from warn_v2 import api_keys, auth
 from warn_v2.api import mcp_server, query_tools, ratelimit
@@ -402,3 +403,27 @@ def test_llms_txt(client):
     assert resp.text.startswith("# WARN Index\n\n> ")
     assert "https://warnindex.com/mcp)" in resp.text
     assert "\\" not in resp.text
+
+
+def test_employer_finds_notices_filed_under_a_site_name(db):
+    # Oregon files Intel's layoffs as "Aloha Facility" (#642).
+    from warn_v2.api.filters import apply_notice_filters
+
+    intel, other = Company(name="Intel Corporation"), Company(name="Aloha Foods")
+    db.add_all([intel, other])
+    db.flush()
+    site = Company(name="Century Blvd., Hillsboro", canonical_company_id=intel.id)
+    # Merged away: its own name no longer says whose notice it is.
+    gone = Company(name="Intel Cafe", canonical_company_id=other.id)
+    db.add_all([site, gone])
+    db.flush()
+    _notice(db, "filed", "INTEL CORP", workers=1)
+    _notice(db, "linked", "Aloha Facility", intel, workers=10)
+    _notice(db, "merged", "Century Blvd., Hillsboro", site, workers=100)
+    _notice(db, "cafe", "Canteen 7", gone, workers=1000)
+    _notice(db, "foods", "Aloha Foods", other, workers=10000)
+    db.commit()
+
+    assert query_tools.layoff_totals(db, employer="intel").workers == 111
+    ids = set(db.scalars(apply_notice_filters(select(Notice.notice_id), employer="intel")))
+    assert ids == {"filed", "linked", "merged"}
