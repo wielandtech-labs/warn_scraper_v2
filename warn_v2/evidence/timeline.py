@@ -111,13 +111,15 @@ def other_place(title: str, notice: Notice, cities: Iterable[str]) -> str | None
                 and not contains(name, norm(city))):
             return city
     text = _NOT_A_STATE.sub("|", text)
-    if contains(text, norm(state_name(notice.state) or notice.state)):
-        return None
+    named = []
     # The longest first: West Virginia is not Virginia.
     for state in sorted(STATE_NAMES.values(), key=len, reverse=True):
-        if contains(text, norm(state)) and not contains(name, norm(state)):
-            return state
-    return None
+        if contains(text, norm(state)):
+            named.append(state)
+            text = f" {text} ".replace(f" {norm(state)} ", " | ")
+    if state_name(notice.state) in named:
+        return None
+    return next((s for s in named if not contains(name, norm(s))), None)
 
 
 def _cities(notices: Iterable[Notice]) -> set[str]:

@@ -172,3 +172,10 @@ def test_api(db, add):
         assert client.get("/api/companies/99/timeline").status_code == 404
     finally:
         app.dependency_overrides.clear()
+
+
+def test_west_virginia_is_not_virginia(db, add):
+    notice = add.notice("now", DAY, city=None, state="VA")
+    title = "Genera Energy closing West Virginia plant"
+    assert other_place(title, notice, set()) == "West Virginia"
+    assert other_place(f"{title} and one in Virginia", notice, set()) is None
