@@ -18,10 +18,10 @@ import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 import uvicorn
@@ -369,6 +369,48 @@ def test_map_place_opens_its_notices(ui: Ui) -> None:
 
     _retry(select)
     expect(panel.get_by_role("link", name="Kmart Corporation")).to_be_visible()
+
+
+def test_map_range_applies_to_the_whole_range_view(ui: Ui) -> None:
+    """Regression (PR "fix(map): make Range filter the combined map"): "All
+    time" ignored the Range, so its buttons did nothing. Checked with bubbles,
+    which must keep their mode across it."""
+    ui.page.goto("/map?mode=bubbles")
+    card = ui.page.get_by_role("region", name="Timeline")
+    expect(card.get_by_role("slider", name="Period")).to_be_visible()
+
+    def places(after: str | None):
+        return ui.page.expect_response(
+            lambda r: urlsplit(r.url).path == "/api/map-places"
+            and parse_qs(urlsplit(r.url).query).get("after") == (after and [after])
+        )
+
+    with places("2015-01-01"):
+        card.get_by_role("button", name="Whole range").click()
+    # The controls that only move the time-lapse go with it.
+    expect(card.get_by_role("slider", name="Period")).to_have_count(0)
+    expect(card.get_by_role("group", name="Speed")).to_have_count(0)
+    with places("2010-01-01"):
+        card.get_by_role("button", name="Since 2010").click()
+    with places(None):
+        card.get_by_role("button", name="All time").click()
+    with places((datetime.now(UTC).date() - timedelta(days=30)).isoformat()):  # as the page counts
+        card.get_by_role("button", name=re.compile("^Date range")).click()
+        card.get_by_role("button", name="30d").click()
+    expect(ui.page.get_by_role("button", name="Bubbles")).to_have_attribute("aria-pressed", "true")
+    expect(ui.page).to_have_url(re.compile("mode=bubbles"))
+
+
+def test_old_filtered_map_link_still_shows_all_time(ui: Ui) -> None:
+    """State pages link to /map?state=XX, which has always meant every date."""
+    ui.page.goto("/map?state=TX")
+    card = ui.page.get_by_role("region", name="Timeline")
+    for name in ("Whole range", "All time"):
+        expect(card.get_by_role("button", name=name)).to_have_attribute("aria-pressed", "true")
+    # Choosing the default range must not read as an old link again.
+    card.get_by_role("button", name="Since 2015").click()
+    expect(ui.page).to_have_url(re.compile("since=2015"))
+    expect(card.get_by_role("button", name="Since 2015")).to_have_attribute("aria-pressed", "true")
 
 
 def _retry(action, attempts: int = 15) -> None:
