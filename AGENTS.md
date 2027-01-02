@@ -244,3 +244,12 @@ Never roll back by re-running an old main run: the prod stamp is the run
 time, so it would deploy old code as the newest tag. `docker.yml` now fails
 such a run before it publishes when main has since changed files the image is
 built from (w_homelab#2198).
+
+---
+
+## Tracing: never set a global OpenTelemetry provider
+
+`warn_v2/observability/tracing.py` keeps its `TracerProvider` to itself. FastAPI, the Anthropic
+client and the MCP client have tracing built in that starts as soon as a global provider exists,
+and FastAPI's records the whole query string, so visitors' searches would end up in the trace store
+(seen in a local trace, FastAPI 0.170). `test_only_our_spans_are_sent` guards this.

@@ -154,6 +154,22 @@ spending limit on its workspace in the Claude Console is a second stop outside o
 3. Run the evaluation on it: a cheaper model can be wrong more often.
 4. Set `ask.provider: deepseek` in the HelmRelease. Switching back is the same change.
 
+## Traces
+
+With `tracing.endpoint` set (chart), the API and every job send OpenTelemetry traces there; empty,
+nothing is recorded. The code is `warn_v2/observability/tracing.py`. Services: `warn-v2-api`, which
+keeps one request in ten (`tracing.apiSampleRatio`), and `warn-v2-job`, which keeps every run.
+
+| To follow | Look for |
+|---|---|
+| A request | its route, e.g. `GET /api/notices/{notice_id}`, with its SQL below |
+| A scrape | `scrape CA`, below `job scrape-all`: fetch, parse, validate, store |
+| A model call | the spans with `gen_ai.request.model`: tokens, cost in USD, outcome |
+
+**No letter text, question or search text is ever in a trace**: SQL without its parameters, the
+route instead of the address, the class of an error instead of its message. Keep it that way when
+adding a span: pass names and numbers.
+
 ## Coverage
 
 48 jurisdictions implemented (47 states + DC):
