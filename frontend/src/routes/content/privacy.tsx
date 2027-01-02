@@ -8,7 +8,7 @@ export function PrivacyPage() {
       intro="How WARN Index collects, uses, and protects your information."
     >
       <p>
-        <strong>Effective date:</strong> November 29, 2026
+        <strong>Effective date:</strong> January 1, 2027
       </p>
 
       <h2>What we collect</h2>
@@ -35,13 +35,26 @@ export function PrivacyPage() {
           user agent, timestamp, requested URL) are retained for up to 14 days
           for debugging and abuse prevention, then deleted.
         </li>
+        <li>
+          <strong>Questions.</strong> If you use <a href="/ask">Ask a question</a>,
+          we send what you type to an AI provider to answer it (see
+          &ldquo;Third-party services&rdquo; below). We don&apos;t store the
+          question or the answer. We keep a record of when a question was asked,
+          how long it took and what it cost, without who asked it.
+        </li>
+        <li>
+          <strong>Visit statistics.</strong> Google Analytics counts visits to
+          our pages and sets cookies to do so (see below).
+        </li>
       </ul>
 
       <h2>What we don&apos;t collect</h2>
       <ul>
-        <li>No third-party analytics or tracking scripts.</li>
         <li>No advertising cookies or pixels.</li>
-        <li>No sale or sharing of personal data with third parties.</li>
+        <li>
+          No sale of personal data, and no sharing of it beyond the services
+          listed under &ldquo;Third-party services&rdquo; below.
+        </li>
       </ul>
 
       <h2>How we use your data</h2>
@@ -56,6 +69,32 @@ export function PrivacyPage() {
         WARN Index uses the following external services:
       </p>
       <ul>
+        <li>
+          <strong>Anthropic.</strong> Questions you ask on the{" "}
+          <a href="/ask">Ask a question</a> page are answered by Claude, an AI
+          model run by Anthropic. Anthropic receives the text of your question
+          and the public records we look up for it, but not your IP address,
+          email or account. It says that by default it{" "}
+          <a href="https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data">
+            deletes this text within 30 days
+          </a>
+          , keeps it longer if it is flagged for misuse or the law requires it, and{" "}
+          <a href="https://privacy.claude.com/en/articles/7996868-is-my-data-used-for-model-training">
+            doesn&apos;t use it to train its models
+          </a>
+          . Please don&apos;t include personal details in a question.
+        </li>
+        <li>
+          <strong>Google Analytics.</strong> Our pages load a Google script that
+          tells Google which page you open, with your IP address and details of
+          your browser and device. We use it to see how many people visit which
+          pages. Questions you ask are not part of it. Google explains{" "}
+          <a href="https://policies.google.com/technologies/partner-sites">
+            how it uses this data
+          </a>{" "}
+          and offers a{" "}
+          <a href="https://tools.google.com/dlpage/gaoptout">browser add-on to opt out</a>.
+        </li>
         <li>
           <strong>LinkedIn.</strong> We use the LinkedIn API to post layoff
           trend summaries to our organization page. No user data is shared with

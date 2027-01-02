@@ -217,6 +217,12 @@ def test_social_page_has_meta_and_is_in_sitemap(api_client):
     assert f"{site_base_url()}/social" in locs
 
 
+def test_ask_page_has_meta_and_is_in_sitemap(api_client):
+    meta = page_meta_for_path("/ask")
+    assert meta.status == 200 and not meta.noindex
+    assert f"{site_base_url()}/ask" in api_client.get("/sitemaps/pages.xml").text
+
+
 # --- RSS feeds --------------------------------------------------------------
 
 def test_feed_rss_returns_recent_notices(api_client, db):

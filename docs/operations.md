@@ -145,7 +145,8 @@ spending limit on its workspace in the Claude Console is a second stop outside o
 
 **Switching to DeepSeek.**
 
-1. Name DeepSeek in the privacy policy. Visitors' questions go to it, its privacy policy
+1. Name DeepSeek in the privacy policy (`privacy.tsx`) and on the page (`ask.tsx`), which
+   both say Anthropic. Visitors' questions go to it, its privacy policy
    stores data in China, and its API terms (29 April 2026) say nothing on training or how long
    it keeps questions, but do oblige us to tell visitors.
 2. Put its key into `warn-v2-ask` as `deepseek-api-key` (w_homelab,

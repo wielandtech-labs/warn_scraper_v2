@@ -5,7 +5,9 @@
 // In dev, vite.config.ts proxies these paths to the local FastAPI server.
 
 import type {
+  AnswerOut,
   ArticleOut,
+  AskStatus,
   AlertFilters,
   ApiKeyCreatedOut,
   ApiKeyOut,
@@ -220,6 +222,10 @@ export const api = {
     get<NoticeEventOut>(`/api/notices/${encodeURIComponent(id)}/event`),
   getNoticeNews: (id: string) =>
     get<ArticleOut[]>(`/api/notices/${encodeURIComponent(id)}/news`),
+
+  // ---------- Questions ----------
+  askStatus: () => get<AskStatus>("/api/ask"),
+  ask: (question: string) => post<AnswerOut>("/api/ask", { question }),
 
   // ---------- Radar (upcoming layoffs by effective date) ----------
   radarCalendar: (q: RadarCalendarQuery = {}) =>
