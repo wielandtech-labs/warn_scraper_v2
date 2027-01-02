@@ -143,7 +143,7 @@ def test_a_source_address_may_contain_parentheses():
 @pytest.mark.parametrize("marker", ["CANNOT ANSWER:", "**CANNOT ANSWER:**", "Cannot answer -"])
 def test_it_can_say_that_the_data_has_no_answer(marker):
     got = _ask(Provider(_say(f"{marker} we have no data on pay.")))
-    assert (got.outcome, got.text) == ("declined", "we have no data on pay.")
+    assert (got.outcome, got.text) == ("declined", "We have no data on pay.")
 
 
 def test_the_reply_goes_back_whole_with_the_result():

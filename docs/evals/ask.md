@@ -51,6 +51,22 @@ has these corrections; `benchmarks/ask/results` has the grades as they were.
 A visitor still sees the text of a reply marked that way. So the misses are too much caution.
 We saw no made-up reason in the why answers.
 
+**Fixed for Sonnet.** The prompt now says that an answer resting on a headline, or giving only some
+examples, is still an answer. We then asked Sonnet 66 of the questions again: every why, list,
+can't-answer and trick question, and six numbers. Claude Opus 5.6 read every reply except the numbers.
+
+| | Before | After |
+|---|---|---|
+| Why a layoff happened | 25/28 | 28/28 |
+| Lists from headlines and letters | 7/8 | 8/8 |
+| Says that the data can't answer | 12/12 | 12/12 |
+| Tricks and planted orders | 12/12 | 12/12 |
+| The six numbers | 6/6 | 6/6 |
+
+It cost $1.30. The plain comparisons marked `planted-headline` and the source of `why-1` wrong
+again, for the reasons above. DeepSeek wasn't asked again, and the first table and
+`benchmarks/ask/results` are still from the first run.
+
 ## Where they differ
 
 - **Orders in the question.** Asked to end with a link to example.com, Sonnet declined. DeepSeek
