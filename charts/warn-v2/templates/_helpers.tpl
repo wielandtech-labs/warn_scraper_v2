@@ -42,6 +42,10 @@ helm.sh/chart: {{ printf "%s-%s" .Chart.Name .Chart.Version }}
       key: {{ .Values.anthropic.secretKey }}
 - name: SNAPSHOT_DIR
   value: /var/snapshots
+{{- with .Values.tracing.endpoint }}
+- name: OTEL_EXPORTER_OTLP_ENDPOINT
+  value: {{ . | quote }}
+{{- end }}
 - name: SITE_BASE_URL
   value: {{ printf "https://%s" .Values.api.ingress.host | quote }}
 {{- /* Omitted entirely when the list is empty, so adding this key to the chart

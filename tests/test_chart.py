@@ -28,6 +28,7 @@ _VALUES = {
     "enricher": {"providerImage": "example.test/provider:test"},
     "bqExport": {"enabled": True, "project": "test"},
     "ask": {"provider": "deepseek"},
+    "tracing": {"endpoint": "http://tempo.test:4318"},
 } | {
     key: {"enabled": True}
     for key in (
@@ -209,3 +210,11 @@ def test_questions_use_the_chosen_providers_own_key(manifests: list[dict]) -> No
     (group,) = _one(manifests, "PrometheusRule")["spec"]["groups"]
     assert {"WarnAskBudgetHigh", "WarnAskBudgetReached", "WarnAskProviderStopped",
             "WarnAskFailing"} <= {r["alert"] for r in group["rules"]}
+
+
+def test_every_job_and_the_api_send_traces(manifests: list[dict]) -> None:
+    """Only the API samples: a scrape must be there whole (w_homelab#2930)."""
+    for name, c in _containers(manifests):
+        env = {e["name"]: e.get("value") for e in c.get("env", [])}
+        assert env.get("OTEL_EXPORTER_OTLP_ENDPOINT") == "http://tempo.test:4318", name
+        assert ("OTEL_TRACES_SAMPLER_ARG" in env) == name.endswith("/api"), name

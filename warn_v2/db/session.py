@@ -9,6 +9,8 @@ from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
+from warn_v2.observability import tracing
+
 
 def _database_url() -> str:
     url = os.environ.get("DATABASE_URL")
@@ -30,6 +32,7 @@ def get_engine() -> Engine:
     global _engine
     if _engine is None:
         _engine = create_engine(_database_url(), future=True, pool_pre_ping=True)
+        tracing.trace_engine(_engine)
     return _engine
 
 

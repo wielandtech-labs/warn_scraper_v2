@@ -29,6 +29,7 @@ from warn_v2.companies.normalize import search_name
 from warn_v2.db.models import Company, CompanyArticle, Notice
 from warn_v2.news.notice import AFTER, in_group
 from warn_v2.news.relevance import search_names
+from warn_v2.observability import tracing
 
 BATCH = 25  # stories per commit
 MAX_NOTICES = 4  # whose states the model is told
@@ -93,23 +94,29 @@ class Ollama:
         not available."""
         sites = (f"It is a US employer with sites in {', '.join(states)} and maybe elsewhere."
                  if states else "It is a US employer, maybe with sites in many places.")
-        resp = self._client.post(self._url, json={
-            "model": self._model,
-            "stream": False,
-            "think": False,
-            "format": ANSWER,
-            "options": {"temperature": 0, "num_ctx": 2048, "num_predict": 400},
-            "messages": [
-                {"role": "system", "content": QUESTION},
-                {"role": "user", "content": (
-                    f"Employer: {employer}\n{sites}\nHeadline ({day}): {title}\n\n"
-                    'In "about", say in at most 12 words who and what the headline is about. '
-                    'Then decide "keep".')},
-            ],
-        })
-        resp.raise_for_status()
+        with tracing.model_call("ollama", self._model) as span:
+            resp = self._client.post(self._url, json={
+                "model": self._model,
+                "stream": False,
+                "think": False,
+                "format": ANSWER,
+                "options": {"temperature": 0, "num_ctx": 2048, "num_predict": 400},
+                "messages": [
+                    {"role": "system", "content": QUESTION},
+                    {"role": "user", "content": (
+                        f"Employer: {employer}\n{sites}\nHeadline ({day}): {title}\n\n"
+                        'In "about", say in at most 12 words who and what the headline is about. '
+                        'Then decide "keep".')},
+                ],
+            })
+            resp.raise_for_status()
+            body = resp.json()
+            tracing.model_result(
+                span, usd=0, outcome=str(body.get("done_reason")),  # our own GPU
+                input_tokens=body.get("prompt_eval_count", 0),
+                output_tokens=body.get("eval_count", 0))
         try:
-            keep = json.loads(resp.json()["message"]["content"])["keep"]
+            keep = json.loads(body["message"]["content"])["keep"]
         except (ValueError, KeyError, TypeError):
             return None
         return keep if isinstance(keep, bool) else None

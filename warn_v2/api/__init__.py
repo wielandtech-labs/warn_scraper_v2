@@ -45,6 +45,7 @@ from warn_v2.api.routes import (
 from warn_v2.api.security_headers import SecurityHeadersMiddleware
 from warn_v2.api.seo import site_base_url
 from warn_v2.ask import answer
+from warn_v2.observability import tracing
 from warn_v2.observability.collector import WarnCollector
 
 log = logging.getLogger(__name__)
@@ -52,6 +53,7 @@ log = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
+    tracing.setup("warn-v2-api")
     try:
         REGISTRY.register(WarnCollector())
         log.info("WarnCollector registered with Prometheus REGISTRY")
@@ -63,6 +65,7 @@ async def _lifespan(app: FastAPI) -> AsyncIterator[None]:
         yield
     if stop_warmer is not None:
         stop_warmer.set()
+    tracing.shutdown()
 
 
 def create_app(static_dir: Path | None = None) -> FastAPI:
@@ -102,6 +105,9 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
     # framing policy. Outermost, so the canonical-host redirects get them too.
     # See warn_v2.api.security_headers.
     app.add_middleware(SecurityHeadersMiddleware)
+
+    # Around all of the above, so a span covers the whole request.
+    app.add_middleware(tracing.TracingMiddleware)
 
     # --- health probe (readiness + liveness) ---
     @app.get("/healthz", tags=["health"], include_in_schema=False)

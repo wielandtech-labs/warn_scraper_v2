@@ -44,6 +44,12 @@ spec:
               containerPort: 8000
           env:
             {{- include "warn-v2.envSecrets" . | nindent 12 }}
+            {{- if .Values.tracing.endpoint }}
+            - name: OTEL_TRACES_SAMPLER
+              value: parentbased_traceidratio
+            - name: OTEL_TRACES_SAMPLER_ARG
+              value: {{ .Values.tracing.apiSampleRatio | quote }}
+            {{- end }}
             {{- if .Values.pdfStorage.enabled }}
             - name: PDF_DIR
               value: /var/pdfs
