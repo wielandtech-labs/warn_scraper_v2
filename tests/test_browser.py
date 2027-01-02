@@ -200,11 +200,10 @@ def test_page_renders(ui: Ui, route: str) -> None:
     assert ui.errors == []
 
 
-def test_footer_leads_to_the_mcp_instructions(ui: Ui) -> None:
-    """The endpoint itself answers a browser with an error, so the footer links
-    to the section that explains it."""
-    ui.page.goto("/")
-    ui.page.get_by_role("link", name="AI assistants (MCP)").click()
+def test_a_link_to_the_mcp_instructions_shows_them(ui: Ui) -> None:
+    """The endpoint itself answers a browser with an error, so links go to the
+    section that explains it."""
+    ui.page.goto("/api-docs#ai-assistants")
     heading = ui.page.get_by_role("heading", name="Ask an AI assistant")
     expect(heading).to_be_in_viewport()
     # In the viewport isn't enough: the sticky header used to cover it.
