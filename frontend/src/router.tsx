@@ -23,6 +23,7 @@ import { AboutPage } from "./routes/content/about";
 import { WarnActPage } from "./routes/content/warn-act";
 import { MiniWarnLawsPage } from "./routes/content/mini-warn-laws";
 import { MethodologyPage } from "./routes/content/methodology";
+import { HowItsBuiltPage } from "./routes/content/how-its-built";
 import { FaqPage } from "./routes/content/faq";
 import { CitedByPage } from "./routes/content/cited-by";
 import { DonatePage } from "./routes/content/donate";
@@ -398,6 +399,11 @@ const methodologyRoute = createRoute({
   path: "/methodology",
   component: MethodologyPage,
 });
+const howItsBuiltRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/how-its-built",
+  component: HowItsBuiltPage,
+});
 const askRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/ask",
@@ -508,6 +514,7 @@ const routeTree = rootRoute.addChildren([
   warnActRoute,
   miniWarnLawsRoute,
   methodologyRoute,
+  howItsBuiltRoute,
   askRoute,
   faqRoute,
   citedByRoute,

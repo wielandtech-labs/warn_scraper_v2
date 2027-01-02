@@ -246,6 +246,7 @@ export function Layout({ children }: { children: ReactNode }) {
               <Link className="hover:underline" to="/warn-act">What is the WARN Act?</Link>
               <Link className="hover:underline" to="/mini-warn-laws">State Mini-WARN Laws</Link>
               <Link className="hover:underline" to="/methodology">Methodology</Link>
+              <Link className="hover:underline" to="/how-its-built">How it's built</Link>
               <Link className="hover:underline" to="/faq">FAQ</Link>
             </FooterColumn>
             <FooterColumn title="Data">

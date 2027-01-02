@@ -89,6 +89,11 @@ _CONTENT_PAGES: dict[str, tuple[str, str]] = {
         "How the WARN Index layoff database scrapes 50+ state labor agencies, "
         "standardizes employer records, and geocodes WARN layoffs.",
     ),
+    "/how-its-built": (
+        "How WARN Index Is Built: Scrapers, Models and Checks — WARN Index",
+        "How WARN Index turns 48 state and DC layoff lists into one dataset: finding and "
+        "repairing broken scrapers, testing the repeat-layoff model, and checking AI output.",
+    ),
     "/faq": (
         "FAQ — WARN Layoff Database & Tracker — WARN Index",
         "Frequently asked questions about Worker Adjustment and Retraining "
