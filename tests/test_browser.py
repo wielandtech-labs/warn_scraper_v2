@@ -200,11 +200,10 @@ def test_page_renders(ui: Ui, route: str) -> None:
     assert ui.errors == []
 
 
-def test_footer_leads_to_the_mcp_instructions(ui: Ui) -> None:
-    """The endpoint itself answers a browser with an error, so the footer links
-    to the section that explains it."""
-    ui.page.goto("/")
-    ui.page.get_by_role("link", name="AI assistants (MCP)").click()
+def test_a_link_to_the_mcp_instructions_shows_them(ui: Ui) -> None:
+    """The endpoint itself answers a browser with an error, so links go to the
+    section that explains it."""
+    ui.page.goto("/api-docs#ai-assistants")
     heading = ui.page.get_by_role("heading", name="Ask an AI assistant")
     expect(heading).to_be_in_viewport()
     # In the viewport isn't enough: the sticky header used to cover it.
@@ -250,14 +249,14 @@ def test_a_question_gets_an_answer_with_links(ui: Ui, asked: list[str]) -> None:
 def test_a_question_from_the_homepage_is_asked_once(ui: Ui, asked: list[str]) -> None:
     """Each costs money, so neither a reload nor the back button asks again."""
     ui.page.goto("/")
-    ui.page.get_by_label("Ask about US layoffs").fill("How many in Texas?")
+    ui.page.get_by_label("Ask AI about US layoffs").fill("How many in Texas?")
     ui.page.keyboard.press("Enter")
     expect(ui.page.get_by_role("link", name="300 workers")).to_be_visible()
     expect(ui.page).to_have_url(re.compile(r"/ask$"))
     ui.page.reload()
     expect(ui.page.get_by_label("Your question")).to_have_value("")
     ui.page.go_back()
-    expect(ui.page.get_by_label("Ask about US layoffs")).to_be_visible()
+    expect(ui.page.get_by_label("Ask AI about US layoffs")).to_be_visible()
     ui.page.go_forward()
     expect(ui.page.get_by_label("Your question")).to_be_visible()
     ui.page.wait_for_load_state("networkidle")
@@ -289,7 +288,7 @@ def test_questions_say_when_they_are_closed(ui: Ui) -> None:
     expect(ui.page.get_by_role("button", name="Ask", exact=True)).to_be_disabled()
     ui.page.goto("/")
     ui.page.wait_for_load_state("networkidle")
-    expect(ui.page.get_by_label("Ask about US layoffs")).to_have_count(0)
+    expect(ui.page.get_by_label("Ask AI about US layoffs")).to_have_count(0)
 
 
 def test_radar_calendar_opens_a_day(
@@ -648,7 +647,7 @@ def test_outlook_looks_ahead_and_trends_looks_back(ui: Ui) -> None:
     ui.page.goto("/stats?state=TX")
     expect(ui.page.get_by_role("heading", name="Layoff trends in Texas")).to_be_visible()
     expect(ui.page.get_by_role("button", name="Which states are trending")).to_have_count(0)
-    nav.get_by_role("link", name="Ask").click()
+    nav.get_by_role("link", name="Ask AI").click()
     expect(ui.page).to_have_url(re.compile(r"/ask$"))
     assert ui.errors == []
 

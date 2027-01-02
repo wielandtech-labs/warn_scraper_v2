@@ -119,8 +119,6 @@ export function Dashboard() {
         <QueryError message="Error loading state totals." onRetry={() => byState.refetch()} />
       )}
 
-      <AskBox />
-
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Above the charts because, unlike them, it doesn't follow the
             time-range toggle — it's always the newest notices. */}
@@ -204,7 +202,11 @@ export function Dashboard() {
         </section>
       </div>
 
-      <AlertSignup />
+      {/* The signup takes the whole row while questions are closed. */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 [&>:only-child]:col-span-full">
+        <AskBox />
+        <AlertSignup />
+      </div>
 
       <div className="card">
         <h2 className="mb-3 text-lg font-semibold">Layoffs over time</h2>

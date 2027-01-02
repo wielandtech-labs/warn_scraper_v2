@@ -37,7 +37,7 @@ const NAV = [
   { to: "/map", label: "Map" },
   { to: "/stats", label: "Trends" },
   { to: "/outlook", label: "Outlook" },
-  { to: "/ask", label: "Ask" },
+  { to: "/ask", label: "Ask AI" },
 ];
 
 function AccountArea() {
@@ -252,7 +252,6 @@ export function Layout({ children }: { children: ReactNode }) {
               <Link className="hover:underline" to="/ask">Ask a question</Link>
               <Link className="hover:underline" to="/states">Browse states</Link>
               <Link className="hover:underline" to="/api-docs">Data &amp; API</Link>
-              <Link className="hover:underline" to="/api-docs" hash="ai-assistants">AI assistants (MCP)</Link>
               <a className="hover:underline" href="/feed.rss">RSS</a>
               <a className="hover:underline" href="https://huggingface.co/datasets/warn-index/us-warn-layoffs">Hugging Face</a>
               <a className="hover:underline" href="https://www.kaggle.com/datasets/warnindex/us-warn-act-layoff-notices-1989-2026">Kaggle</a>
