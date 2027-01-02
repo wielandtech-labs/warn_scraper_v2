@@ -4,9 +4,9 @@ import { ContentPage } from "./ContentPage";
 
 const REPO = "https://github.com/wielandtech-labs/warn_scraper_v2";
 
-/** A file (or commit, or pull request) in the repository: where a figure comes from. */
+/** A file (or pull request) in the repository: where a figure comes from. */
 function Src({ path, children }: { path: string; children: ReactNode }) {
-  const kind = /^(commit|pull)\//.test(path) ? "" : "blob/main/";
+  const kind = path.startsWith("pull/") ? "" : "blob/main/";
   return (
     <a href={`${REPO}/${kind}${path}`} target="_blank" rel="noreferrer">
       {children}
@@ -119,7 +119,7 @@ export function HowItsBuiltPage() {
         <Src path=".claude/commands/heal-scraper.md">written procedure</Src>: reproduce the
         failure on the live site, fix the parser, and run the tests, including a saved sample of
         the state's older format. It then opens a pull request. It never merges one; a person
-        decides. If a site is blocking us, the agent reports it instead of working around it.
+        decides. If a site blocks us, the agent stops and leaves what to do to a person.
       </p>
       <p>
         To see how far to trust this, we turned 26 real breaks from our own history into a{" "}
@@ -236,9 +236,15 @@ export function HowItsBuiltPage() {
           merge can be undone. This answer key was also labeled by Claude, not by a person.
         </li>
         <li>
+          <strong>Looking up employers.</strong> When other sources have no website for an
+          employer, Claude <Src path="warn_v2/enrichment/agent.py">searches the web</Src> for it
+          and gives a confidence score. It also searches for missing logos. We have not measured how
+          often these are right.
+        </li>
+        <li>
           <strong>Filtering news.</strong> A language model removes headlines that are about
           something else. On{" "}
-          <Src path="warn_v2/news/vet.py">331 headlines judged by hand</Src>, it kept 249 of 253
+          <Src path="warn_v2/news/vet.py">331 labeled headlines</Src>, it kept 249 of 253
           good ones and caught 59 of 78 wrong ones, so some wrong ones still get through.
         </li>
         <li>
@@ -260,8 +266,8 @@ export function HowItsBuiltPage() {
         <li>
           <strong>Scrapers that succeeded on old files.</strong> In October 2026 we found that
           California, Illinois and Oregon had been{" "}
-          <Src path=".claude/commands/heal-scraper.md">stuck for three to four months</Src>. California had moved its
-          report while the old address kept serving the old one. We{" "}
+          <Src path=".claude/commands/heal-scraper.md">stuck for three to four months</Src>.
+          California had moved its report while the old address kept serving the old one. We{" "}
           <Src path="pull/334">fixed those</Src>, and in December found six states, Illinois
           again among them, stuck for three to eight weeks. The{" "}
           <Src path="pull/539">silence and drift checks</Src> date from then.
