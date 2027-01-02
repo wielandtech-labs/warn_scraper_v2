@@ -11,7 +11,7 @@ from sqlalchemy import func, insert, select
 
 from tests.ml_synthetic import population
 from warn_v2.db.models import MlModelRun, Notice, RepeatRiskScore
-from warn_v2.ml import backtest, train
+from warn_v2.ml import backtest, report, train
 from warn_v2.ml.events import build_events, load_notices
 from warn_v2.ml.train import FoldScore, decide, psi, realized, train_and_score
 
@@ -83,12 +83,16 @@ def test_champion_lifecycle(seeded, tmp_path, monkeypatch):
     db = seeded
     first, m1 = _run(db, tmp_path)
     assert first.promoted and first.decision == "no champion yet"
+    # The survival model scores, not the classifier it replaced.
+    assert first.algorithm == "hazard_gbm" and first.version.endswith("-hazard_gbm")
     assert (Path(first.artifact_path) / "model.joblib").exists()
     assert (tmp_path / "repeat_risk_backtest.md").exists()
     assert m1["open_events"] > 0 and m1["scores_written"] == m1["open_events"]
     assert _scores(db, first.version) == m1["open_events"]
     assert m1["champion_stuck"] is False
-    assert m1["score_psi"] < 0.25  # same data the reference came from
+    # Recorded, but not held to 0.25: these synthetic scores bunch at 0 and 1,
+    # where PSI's decile bins are too narrow to mean anything.
+    assert m1["score_psi"] >= 0
     # The model's own history feature rides along, so the API can tell
     # first-time filers apart without re-deriving it.
     priors = db.scalars(select(RepeatRiskScore.prior_events)).all()
@@ -162,6 +166,26 @@ def test_worse_challenger_does_not_replace_an_unusable_champion(
     assert m2["champion_stuck"] and m2["scorer_version"] == first.version
     assert m2["scores_written"] == 0 and m2["score_psi"] is None
     assert _scores(db, first.version) == m1["open_events"]
+
+
+def test_survival_model_takes_over_from_a_classifier(seeded, tmp_path, monkeypatch):
+    """The live champion is a classifier; its saved model must still load and
+    score if the survival model is ever held back."""
+    db = seeded
+    real = report.choose
+    with monkeypatch.context() as m:
+        m.setattr(report, "choose", lambda result: {**real(result), "model": "gbm"})
+        old, _ = _run(db, tmp_path)
+    assert old.promoted and old.algorithm == "gbm"
+
+    with monkeypatch.context() as m:
+        m.setattr(train, "MAX_ECE", -1.0)
+        held, m2 = _run(db, tmp_path, now=NOW + timedelta(days=7))
+    assert not held.promoted and m2["scorer_version"] == old.version
+
+    new, m3 = _run(db, tmp_path, now=NOW + timedelta(days=14))
+    assert new.promoted and new.algorithm == "hazard_gbm"
+    assert m3["scorer_version"] == new.version and _scores(db, new.version) > 0
 
 
 def test_realized_grades_the_first_score_of_matured_events(seeded):

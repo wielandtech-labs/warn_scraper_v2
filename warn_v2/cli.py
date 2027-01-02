@@ -2621,7 +2621,7 @@ def ml_er_suggest_cmd(min_score: float, limit: int, dry_run: bool) -> None:
     help="Reports PVC: model artifacts go under models/repeat_risk/<version>/",
 )
 def ml_train_cmd(reports_dir: Path) -> None:
-    """Weekly repeat-layoff train -> gate -> score (shadow mode; see docs/ml/)."""
+    """Weekly repeat-layoff train -> gate -> score (see docs/ml/)."""
     import json
     from datetime import UTC, datetime
 
