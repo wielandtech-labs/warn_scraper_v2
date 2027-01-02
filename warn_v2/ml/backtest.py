@@ -14,8 +14,11 @@ Candidates, weakest first:
              we ship has to beat it
 - logreg:    L2 logistic regression, one-hot state
 - gbm:       HistGradientBoosting, native categorical state
+- hazard_gbm: the same gradient boosting as a discrete-time survival model
+             (survival.py), which also learns from events whose year isn't
+             over yet. This is the one that scores, see report.choose
 
-Models are fitted with fixed, untuned hyperparameters. Calibration is Platt
+The classifiers are fitted with fixed, untuned hyperparameters. Calibration is Platt
 scaling (a 1-D logistic fit on the raw score's logit), fitted on the most
 recent training year using a model trained on the years before it; then the
 model is refitted on all training years. Platt rather than isotonic because
@@ -27,7 +30,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
@@ -40,7 +43,10 @@ from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
 
 from warn_v2.ml.events import CATEGORICAL_FEATURES, FEATURES, HORIZON_DAYS, NUMERIC_FEATURES
 
-MODELS = ["base_rate", "history", "prior_events", "logreg", "gbm"]
+if TYPE_CHECKING:
+    from warn_v2.ml.survival import HazardModel
+
+MODELS = ["base_rate", "history", "prior_events", "logreg", "gbm", "hazard_gbm"]
 # Rank-only baselines: scores, not probabilities, so no Brier/ECE.
 RULES = {"history", "prior_events"}
 RANDOM_STATE = 0
@@ -207,6 +213,8 @@ def fold_split(events: pd.DataFrame, year: int) -> tuple[pd.DataFrame, pd.DataFr
 
 
 def run_backtest(events: pd.DataFrame, years: list[int]) -> BacktestResult:
+    from warn_v2.ml.survival import HAZARD_GBM, fit_hazard, fold_events  # it imports this module
+
     result = BacktestResult()
     frames = []
     for year in years:
@@ -220,13 +228,20 @@ def run_backtest(events: pd.DataFrame, years: list[int]) -> BacktestResult:
         }
         out = test[["t0", "company_key", "state", "label", *NUMERIC_FEATURES]].copy()
         for name in MODELS:
-            model = fit(name, train)
+            model: FittedModel | HazardModel
+            if name == HAZARD_GBM:
+                # Every event open before the year, censored at its Jan 1.
+                model = fit_hazard(name, fold_events(events, year)[0],
+                                   pd.Timestamp(year=year, month=1, day=1))
+            else:
+                model = fit(name, train)
             p = model.predict(test)
             out[name] = p
             fold["models"][name] = metrics(y, p, probabilistic=name not in RULES)
             if model.pipeline is not None:
                 # Uncalibrated scores for every learned model (equal to `p`
-                # when the fold had too little data to fit a calibrator).
+                # when the fold had too little data to fit a calibrator, and
+                # for the hazard model, which has none).
                 raw = model.predict_raw(test)
                 out[f"{name}_raw"] = raw
                 fold["models"][name]["ece_uncalibrated"] = ece(y, raw)
