@@ -468,3 +468,10 @@ migrations:
   resources:
     requests: { cpu: 100m, memory: 256Mi }
     limits:   { cpu: 500m, memory: 512Mi }
+
+# OpenTelemetry traces over OTLP/HTTP, from the API and every CronJob
+# (warn_v2/observability/tracing.py: what they hold, and what they never do).
+tracing:
+  endpoint: ""        # e.g. http://tempo.monitoring.svc.cluster.local:4318; "" = off
+  # Share of API requests that are recorded. Jobs are always recorded whole.
+  apiSampleRatio: "0.1"

@@ -25,6 +25,7 @@ from warn_v2.ask import budget
 from warn_v2.ask.provider import Model, Usage, from_env
 from warn_v2.ask.tools import Toolbox
 from warn_v2.db.models import AskQuestion
+from warn_v2.observability import tracing
 
 log = logging.getLogger(__name__)
 
@@ -171,7 +172,9 @@ def _run(question: str, model: Model, tools: Toolbox, sessions: Callable[[], Ses
         for call in (b for b in response.content if b.type == "tool_use"):
             if time.monotonic() > deadline:
                 raise _Stop(OUT_OF_ROOM)
-            with sessions() as db:
+            # The model can name a tool that doesn't exist, in words of the question.
+            known = any(tool["name"] == call.name for tool in tools.definitions)
+            with tracing.span(f"lookup {call.name if known else 'unknown'}"), sessions() as db:
                 text, worked = tools.run(db, call.name, call.input)
             answer.lookups.append({"tool": call.name, "args": call.input, "worked": worked})
             if worked:

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 
 import click
 
+from warn_v2.observability import tracing
 from warn_v2.pipeline.runner import run_state
 from warn_v2.scrapers.registry import all_states, get_scraper
 
@@ -24,11 +25,14 @@ if TYPE_CHECKING:
 
 @click.group()
 @click.option("--log-level", default="INFO")
-def main(log_level: str) -> None:
+@click.pass_context
+def main(ctx: click.Context, log_level: str) -> None:
     logging.basicConfig(
         level=log_level.upper(),
         format="%(asctime)s %(levelname)-5s %(name)s: %(message)s",
     )
+    if ctx.invoked_subcommand not in (None, "serve"):  # the API sets up its own
+        ctx.with_resource(tracing.job(str(ctx.invoked_subcommand)))
 
 
 @main.command()

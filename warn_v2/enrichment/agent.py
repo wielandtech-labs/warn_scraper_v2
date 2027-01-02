@@ -17,10 +17,15 @@ from typing import Any, Protocol
 
 from warn_v2.enrichment import tools
 from warn_v2.enrichment.tools import FinalizeArgs
+from warn_v2.observability import tracing
 
 log = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "claude-haiku-4-5-20251001"
+# Dollars per million tokens: input, 5-minute cache write, cache read, output.
+# https://platform.claude.com/docs/en/about-claude/pricing, checked 2027-01-02.
+PRICES = {DEFAULT_MODEL: (1.0, 1.25, 0.1, 5.0)}
+USD_PER_WEB_SEARCH = 0.01
 DEFAULT_MAX_TURNS = 4
 DEFAULT_MAX_TOKENS = 2048
 
@@ -223,4 +228,19 @@ class _AnthropicAdapter:
                 "cache_control": {"type": "ephemeral"},
             }
         ]
-        return self._client.messages.create(system=system_with_cache, **kwargs)
+        model = kwargs["model"]
+        with tracing.model_call("anthropic", model) as span:
+            resp = self._client.messages.create(system=system_with_cache, **kwargs)
+            used = resp.usage
+            written = used.cache_creation_input_tokens or 0
+            read = used.cache_read_input_tokens or 0
+            searches = used.server_tool_use.web_search_requests if used.server_tool_use else 0
+            usd = None
+            if price := PRICES.get(model):
+                usd = (used.input_tokens * price[0] + written * price[1] + read * price[2]
+                       + used.output_tokens * price[3]) / 1e6 + searches * USD_PER_WEB_SEARCH
+            tracing.model_result(
+                span, usd=usd, outcome=resp.stop_reason,
+                input_tokens=used.input_tokens + written + read,
+                output_tokens=used.output_tokens)
+        return resp

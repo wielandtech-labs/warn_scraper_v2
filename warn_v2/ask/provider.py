@@ -11,6 +11,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from warn_v2.observability import tracing
+
 
 @dataclass(frozen=True)
 class Price:
@@ -98,9 +100,18 @@ class Model:
         """Raises the ``anthropic`` client's errors."""
         client = self._client.with_options(timeout=timeout)
         request = {"model": self.name, "output_config": {"effort": "medium"}, **request}
-        if self.provider.extras:
-            return client.beta.messages.create(**request, **self.provider.extras)
-        return client.messages.create(**request)
+        with tracing.model_call(self.provider.name, self.name) as span:
+            if self.provider.extras:
+                response = client.beta.messages.create(**request, **self.provider.extras)
+            else:
+                response = client.messages.create(**request)
+            used = self.usage(response)
+            tracing.model_result(
+                span, usd=used.microusd / 1e6, outcome=response.stop_reason,
+                input_tokens=(
+                    used.input_tokens + used.cache_write_tokens + used.cache_read_tokens),
+                output_tokens=used.output_tokens)
+        return response
 
     def most(self, characters: int, max_tokens: int) -> int:
         """The most that a request can cost, in millionths of a dollar. Text takes

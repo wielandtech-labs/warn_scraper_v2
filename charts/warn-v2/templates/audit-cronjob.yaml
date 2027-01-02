@@ -47,6 +47,10 @@ spec:
               imagePullPolicy: {{ .Values.image.pullPolicy }}
               args: ["audit", "--markdown"]
               env:
+                {{- with .Values.tracing.endpoint }}
+                - name: OTEL_EXPORTER_OTLP_ENDPOINT
+                  value: {{ . | quote }}
+                {{- end }}
                 - name: DATABASE_URL
                   valueFrom:
                     secretKeyRef:

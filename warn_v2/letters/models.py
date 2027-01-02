@@ -8,6 +8,7 @@ import httpx
 from pydantic import ValidationError
 
 from warn_v2.letters.facts import SYSTEM, Answer, user_prompt
+from warn_v2.observability import tracing
 
 
 @dataclass
@@ -45,19 +46,24 @@ class Ollama:
 
     def read(self, text: str, state: str) -> Reading:
         """Raises httpx.HTTPError when Ollama is not available."""
-        resp = self._client.post(self._url, json={
-            "model": self.name,
-            "stream": False,
-            "think": False,
-            "format": Answer.model_json_schema(),
-            "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 3000},
-            "messages": [
-                {"role": "system", "content": SYSTEM},
-                {"role": "user", "content": user_prompt(text, state)},
-            ],
-        })
-        resp.raise_for_status()
-        body = resp.json()
+        with tracing.model_call("ollama", self.name) as span:
+            resp = self._client.post(self._url, json={
+                "model": self.name,
+                "stream": False,
+                "think": False,
+                "format": Answer.model_json_schema(),
+                "options": {"temperature": 0, "num_ctx": 16384, "num_predict": 3000},
+                "messages": [
+                    {"role": "system", "content": SYSTEM},
+                    {"role": "user", "content": user_prompt(text, state)},
+                ],
+            })
+            resp.raise_for_status()
+            body = resp.json()
+            tracing.model_result(
+                span, usd=0, outcome=str(body.get("done_reason")),  # our own GPU
+                input_tokens=body.get("prompt_eval_count", 0),
+                output_tokens=body.get("eval_count", 0))
         answer = _parse(body.get("message", {}).get("content", ""))
         return Reading(answer, body.get("prompt_eval_count", 0), body.get("eval_count", 0),
                        "" if answer else f"no usable answer ({body.get('done_reason')})")
@@ -73,17 +79,27 @@ class Claude:
         self._client: Any = client or anthropic.Anthropic()
 
     def read(self, text: str, state: str) -> Reading:
-        # No fallback model on a refusal: the evaluation is of this one.
-        resp = self._client.messages.create(
-            model=self.name,
-            max_tokens=16000,
-            system=SYSTEM,
-            messages=[{"role": "user", "content": user_prompt(text, state)}],
-            output_config={
-                "effort": "low",
-                "format": {"type": "json_schema", "schema": Answer.model_json_schema()},
-            },
-        )
+        # Not at the top: evaluate imports this module.
+        from warn_v2.letters.evaluate import PRICES
+
+        with tracing.model_call("anthropic", self.name) as span:
+            # No fallback model on a refusal: the evaluation is of this one.
+            resp = self._client.messages.create(
+                model=self.name,
+                max_tokens=16000,
+                system=SYSTEM,
+                messages=[{"role": "user", "content": user_prompt(text, state)}],
+                output_config={
+                    "effort": "low",
+                    "format": {"type": "json_schema", "schema": Answer.model_json_schema()},
+                },
+            )
+            used, price = resp.usage, PRICES.get(self.name)
+            tracing.model_result(
+                span, outcome=resp.stop_reason,
+                input_tokens=used.input_tokens, output_tokens=used.output_tokens,
+                usd=(used.input_tokens * price[0] + used.output_tokens * price[1]) / 1e6
+                if price else None)
         answer = None
         if resp.stop_reason == "end_turn":
             texts = [b.text for b in resp.content if b.type == "text"]

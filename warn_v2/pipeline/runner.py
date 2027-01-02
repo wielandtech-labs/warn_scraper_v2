@@ -9,8 +9,9 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from warn_v2.db.models import Notice, ScraperRun
+from warn_v2.db.models import SCRAPER_SUCCESS_STATUSES, Notice, ScraperRun
 from warn_v2.db.session import session_scope
+from warn_v2.observability import tracing
 from warn_v2.pipeline.dedup import notice_id
 from warn_v2.pipeline.respelled import supersede_respelled
 from warn_v2.pipeline.storage import upsert_notices
@@ -33,6 +34,20 @@ _DETAIL_REFETCH_WINDOW_DAYS = 30
 
 def run_state(scraper: StateScraper) -> ScraperRun:
     """Run one state end-to-end and persist a ScraperRun row."""
+    with tracing.span(f"scrape {scraper.state.upper()}") as span:
+        run = _run_state(scraper)
+        span.set_attributes({
+            "warn.state": run.state,
+            "warn.outcome": run.status,
+            "warn.rows_scraped": run.rows_scraped or 0,
+            "warn.rows_new": run.rows_new or 0,
+        })
+        if run.status not in SCRAPER_SUCCESS_STATUSES:
+            tracing.failed(span, run.status)
+        return run
+
+
+def _run_state(scraper: StateScraper) -> ScraperRun:
     started = datetime.now(UTC)
     run = ScraperRun(state=scraper.state.upper(), started_at=started, status="ok")
 
@@ -47,7 +62,8 @@ def run_state(scraper: StateScraper) -> ScraperRun:
 
     raw: bytes | None = None
     try:
-        raw = scraper.fetch()
+        with tracing.span("fetch", expected=NotModified):
+            raw = scraper.fetch()
     except NotModified:
         # Success: source reachable but unchanged — skip parse/validate/store.
         # rows_scraped stays None (not 0) so the audit row-drift check is silent.
@@ -57,7 +73,8 @@ def run_state(scraper: StateScraper) -> ScraperRun:
         return _finish(run, status="fetch_failed", error=str(e))
 
     try:
-        rows = scraper.parse(raw)
+        with tracing.span("parse"):
+            rows = scraper.parse(raw)
     except ParseFailed as e:
         run.snapshot_path = _save_snapshot(scraper.state, raw)
         return _finish(run, status="parse_failed", error=str(e))
@@ -65,14 +82,15 @@ def run_state(scraper: StateScraper) -> ScraperRun:
         run.snapshot_path = _save_snapshot(scraper.state, raw)
         return _finish(run, status="parse_failed", error=f"{type(e).__name__}: {e}")
 
-    result = validate(scraper, rows)
+    with tracing.span("validate"):
+        result = validate(scraper, rows)
     if not result.ok:
         run.snapshot_path = _save_snapshot(scraper.state, raw)
         run.rows_scraped = result.row_count
         return _finish(run, status="validation_failed", error=result.reason)
 
     try:
-        with session_scope() as session:
+        with tracing.span("store"), session_scope() as session:
             listed = {notice_id(r) for r in rows}
             known = set(
                 session.scalars(
