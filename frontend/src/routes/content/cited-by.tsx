@@ -189,7 +189,7 @@ export function CitedByPage() {
         </li>
         <li>
           <strong>Industry Sentiment Scorecards:</strong> Directional A-through-F layoff health grades across
-          all major NAICS industry sectors on our <Link to="/reports">Reports page</Link>.
+          all major NAICS industry sectors on our <Link to="/outlook" hash="industries">Outlook page</Link>.
         </li>
         <li>
           <strong>State Mini-WARN Law Guide:</strong> In-depth statutory comparison of California Cal-WARN,

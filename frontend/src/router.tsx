@@ -18,7 +18,6 @@ import { AskPage } from "./routes/ask";
 import { CompaniesPage } from "./routes/companies";
 import { CompanyDetail } from "./routes/company-detail";
 import { StatesIndexPage } from "./routes/states-index";
-import { ReportsPage } from "./routes/reports";
 import { StatusPage } from "./routes/status";
 import { AboutPage } from "./routes/content/about";
 import { WarnActPage } from "./routes/content/warn-act";
@@ -327,10 +326,13 @@ const stateDetailRoute = createRoute({
   component: lazyRouteComponent(() => import("./routes/state-detail"), "StateDetailPage"),
 });
 
+// Part of /outlook now. The server redirects too (warn_v2/api/seo.py MOVED).
 const reportsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/reports",
-  component: ReportsPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/outlook", replace: true });
+  },
 });
 
 const outlookRoute = createRoute({

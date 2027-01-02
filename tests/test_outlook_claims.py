@@ -46,7 +46,7 @@ class TestTrendClaims:
         assert claims["BB"].confidence == "medium"
         assert claims["CC"].confidence == "watch"
         assert claims["CC"].statement.startswith("Watch:")
-        assert "not yet statistically established" in claims["CC"].statement
+        assert "could still be chance" in claims["CC"].statement
         assert "eased" in claims["BB"].statement and "rose" in claims["AA"].statement
 
     def test_ordered_by_strength(self):

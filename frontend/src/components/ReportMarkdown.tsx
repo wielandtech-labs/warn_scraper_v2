@@ -347,12 +347,13 @@ function TableBlock({ b }: { b: Extract<Block, { kind: "table" }> }) {
   return <DataTable b={b} />;
 }
 
-/** Drop each `## <title>` section in `titles`, up to the next H1/H2. */
-function withoutSections(blocks: Block[], titles: string[]): Block[] {
-  let skipping = false;
+/** Only the blocks inside (or outside) the `## <title>` sections in `titles`.
+ *  A section runs up to the next H1/H2. */
+function bySection(blocks: Block[], titles: string[], inside: boolean): Block[] {
+  let listed = false;
   return blocks.filter((b) => {
-    if (b.kind === "heading" && b.level <= 2) skipping = titles.includes(b.text.trim());
-    return !skipping;
+    if (b.kind === "heading" && b.level <= 2) listed = titles.includes(b.text.trim());
+    return listed === inside;
   });
 }
 
@@ -374,6 +375,7 @@ export function ReportMarkdown({
   skipH1 = false,
   leadWithHeadline = false,
   skipSections = [],
+  onlySections,
 }: {
   markdown: string;
   /** Drop the report's H1 when the surrounding card already provides context. */
@@ -382,9 +384,12 @@ export function ReportMarkdown({
   leadWithHeadline?: boolean;
   /** `##` section titles to leave out, when the page already shows them. */
   skipSections?: string[];
+  /** `##` section titles to show, leaving out everything else. */
+  onlySections?: string[];
 }) {
   let blocks = parseBlocks(markdown);
-  if (skipSections.length) blocks = withoutSections(blocks, skipSections);
+  if (skipSections.length) blocks = bySection(blocks, skipSections, false);
+  if (onlySections) blocks = bySection(blocks, onlySections, true);
   if (leadWithHeadline) blocks = headlineFirst(blocks);
   let sawMeta = false;
   let sawSection = false;

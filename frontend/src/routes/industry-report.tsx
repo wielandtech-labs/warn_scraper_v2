@@ -14,6 +14,7 @@ import { ProjectionNote } from "../components/ProjectionNote";
 import { QueryError } from "../components/QueryError";
 import { ReportEditions } from "../components/ReportEditions";
 import { ReportMarkdown } from "../components/ReportMarkdown";
+import { GradeTile } from "../components/Scorecards";
 import { SkeletonBlock, SkeletonChart, SkeletonRows } from "../components/Skeleton";
 import { WarnTimeChart } from "../components/WarnTimeChart";
 import {
@@ -26,7 +27,6 @@ import { BLS_PAYROLLS } from "../lib/blsSeries";
 import { fmtDate, fmtNum, fmtPeriod } from "../lib/format";
 import { withProjectionSeries } from "../lib/projection";
 import { deltaCell } from "../lib/scorecard";
-import { GradeTile } from "./reports";
 
 export function IndustryReportPage() {
   const { sector } = useParams({ from: "/reports/industry/$sector" });
@@ -34,7 +34,7 @@ export function IndustryReportPage() {
   const [range, setRange] = useState<TimeRange>("1y");
   const { after, bucket } = toRangeQuery(range);
 
-  // Usually already cached from the /reports grid; gives us the display name
+  // Usually already cached from the /outlook grid; gives us the display name
   // and grade for the header without parsing the markdown.
   const scorecards = useQuery({
     queryKey: ["reports", "industries"],
@@ -94,7 +94,8 @@ export function IndustryReportPage() {
       <div className="card text-center">
         <p className="text-slate-700 dark:text-slate-300">No scorecard for “{sector}”.</p>
         <Link
-          to="/reports"
+          to="/outlook"
+          hash="industries"
           className="mt-2 inline-block text-sm font-medium text-sky-700 hover:underline dark:text-sky-400"
         >
           ← All industry scorecards
@@ -105,7 +106,7 @@ export function IndustryReportPage() {
 
   return (
     <div className="space-y-6">
-      <Link to="/reports" className="text-sm font-medium text-sky-700 hover:underline dark:text-sky-400">
+      <Link to="/outlook" hash="industries" className="text-sm font-medium text-sky-700 hover:underline dark:text-sky-400">
         ← All industry scorecards
       </Link>
       <PageHeader

@@ -454,6 +454,23 @@ def test_spa_redirects_detail_urls_carrying_list_params(tmp_path, db):
     assert client.get("/notices?state=CA&page=1").status_code == 200
 
 
+def test_reports_page_redirects_to_outlook(tmp_path, db):
+    """The Reports page became part of Outlook; links to it must keep working,
+    and the industry scorecards stay where they were."""
+    from warn_v2.api import create_app
+
+    (tmp_path / "index.html").write_text(_BASE_HTML, encoding="utf-8")
+    client = TestClient(create_app(static_dir=tmp_path), follow_redirects=False)
+    for path, to in (
+        ("/reports", "/outlook"),
+        ("/reports/", "/outlook"),
+        ("/reports?utm_source=x", "/outlook?utm_source=x"),
+    ):
+        resp = client.get(path)
+        assert (resp.status_code, resp.headers["location"]) == (301, to)
+    assert client.get("/reports/industry/23").status_code == 200
+
+
 def _locs(resp) -> list[str]:
     assert resp.status_code == 200
     ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}

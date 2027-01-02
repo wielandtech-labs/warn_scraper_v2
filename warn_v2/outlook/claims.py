@@ -87,8 +87,8 @@ def trend_claims(rows: list[dict[str, Any]], *, kind: str, window_months: int) -
         if q >= Q_GATE:
             text = (
                 f"Watch: {subject} {verb} about {abs(pct):.0f}% a year over the past {years} "
-                f"years ({_ci(lo, hi)}), but across this many tests that is not yet "
-                f"statistically established (q = {q:.2f})."
+                f"years ({_ci(lo, hi)}), but with this many tests it could "
+                f"still be chance (q = {q:.2f})."
             )
         elif kind == "state_trend":
             text = (

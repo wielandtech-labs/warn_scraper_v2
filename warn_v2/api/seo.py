@@ -159,15 +159,10 @@ _APP_PAGES_META: dict[str, tuple[str, str]] = {
         "Historical trends and charts of US WARN layoffs by state, industry "
         "sector, and employer from our nationwide layoff database.",
     ),
-    "/reports": (
-        "Economic Sentiment & Industry Reports — WARN Index",
-        "Weekly layoff-trend scorecards for every NAICS industry sector plus "
-        "a national economic outlook, computed from the WARN dataset.",
-    ),
     "/outlook": (
-        "Layoff Outlook & Macro Trends — WARN Index",
-        "Statistically tested findings on where US layoffs are heading: state "
-        "and industry trends and the link to unemployment, derived from the WARN database.",
+        "US Layoff Outlook — Forecast & Industry Scorecards — WARN Index",
+        "What is changing in US layoffs and what may come next: a weekly national "
+        "summary, a six-month forecast and a scorecard for every industry, from WARN notices.",
     ),
 }
 
@@ -176,8 +171,10 @@ _APP_PAGES_META: dict[str, tuple[str, str]] = {
 # outside these and the parametrised routes get the SPA with a 404 status, so
 # crawlers don't index an unlimited space of soft-404s.
 _OTHER_SPA_ROUTES = frozenset({
-    "/", "/states", "/status", "/timelapse", "/terms",
+    "/", "/states", "/status", "/timelapse", "/terms", "/reports",
 })
+# Pages that moved for good, answered with a 301.
+MOVED = {"/reports": "/outlook"}
 # Account/admin views: real pages, but nothing a search engine should index.
 _PRIVATE_ROUTES = frozenset({"/login", "/signup", "/alerts", "/account"})
 
@@ -615,7 +612,7 @@ def page_meta_for_path(path: str, db: Session | None = None, page: int = 1) -> P
             path,
             json_ld=_breadcrumb_json_ld([
                 ("Home", "/"),
-                ("Reports", "/reports"),
+                ("Outlook", "/outlook"),
                 (SECTOR_NAME[sector], path),
             ]),
         )

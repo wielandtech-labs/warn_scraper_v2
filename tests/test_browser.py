@@ -566,21 +566,44 @@ def test_hardest_hit_counties_show_their_sort(ui: Ui, seeded: Session) -> None:
     expect(ui.page.locator("select", has_text="% of employment")).to_have_value("impact_pct")
 
 
-@pytest.mark.parametrize("path", ["/reports", "/states/TX", "/reports/industry/44-45"])
+@pytest.mark.parametrize("path", ["/outlook", "/states/TX", "/reports/industry/44-45"])
 def test_report_steps_back_to_a_past_edition(ui: Ui, path: str) -> None:
     """The picker works without expanding the report, which stays expanded."""
     ui.page.goto(path)
     picker = ui.page.get_by_label("Report edition")
     latest = picker.input_value()
-    if path != "/reports":
+    if path != "/outlook":
         ui.page.get_by_role("button", name="Read the full").click()
     ui.page.get_by_role("button", name="Older").click()
     expect(ui.page.get_by_text(re.compile("Generated 20"))).not_to_contain_text(latest)
     expect(ui.page.get_by_text(re.compile("Generated 20"))).to_contain_text(picker.input_value())
-    if path != "/reports":
+    if path != "/outlook":
         expect(ui.page.get_by_role("button", name="Show less")).to_be_visible()
     ui.page.get_by_role("button", name="Newer").click()
     expect(ui.page.get_by_text(re.compile("Generated 20"))).to_contain_text(latest)
+    assert ui.errors == []
+
+
+def test_outlook_looks_ahead_and_trends_looks_back(ui: Ui) -> None:
+    """Reports became part of Outlook; the state trends moved to Trends."""
+    ui.page.goto("/outlook")
+    expect(ui.page.get_by_role("heading", name="Outlook — next 6 months")).to_be_visible()
+    by_state = ui.page.locator("h4", has_text="Where layoffs are shifting")
+    expect(by_state).to_have_count(1)
+    expect(by_state).not_to_be_visible()
+    ui.page.get_by_text("Figures by state, industry and month").click()
+    expect(by_state).to_be_visible()
+    expect(ui.page.get_by_role("button", name="Which states are trending")).to_have_count(0)
+
+    nav = ui.page.locator("header nav")
+    nav.get_by_role("link", name="Trends").click()
+    expect(ui.page.get_by_role("button", name="Which states are trending")).to_be_visible()
+    # They cover the whole country, so they go when one state is picked.
+    ui.page.goto("/stats?state=TX")
+    expect(ui.page.get_by_role("heading", name="Layoff trends in Texas")).to_be_visible()
+    expect(ui.page.get_by_role("button", name="Which states are trending")).to_have_count(0)
+    nav.get_by_role("link", name="Ask").click()
+    expect(ui.page).to_have_url(re.compile(r"/ask$"))
     assert ui.errors == []
 
 
