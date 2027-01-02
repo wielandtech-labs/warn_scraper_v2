@@ -17,12 +17,15 @@ export function AskBox() {
     if (words.length >= SHORTEST) navigate({ to: "/ask", state: { question: words } });
   };
   return (
-    <section className="card space-y-3">
+    <section className="card">
       <h2 className="text-lg font-semibold">
-        <label htmlFor="home-question">Ask about US layoffs</label>
+        <label htmlFor="home-question">Ask AI about US layoffs</label>
       </h2>
+      <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        Get an answer from WARN notices, company reports and headlines, with links.
+      </p>
       <form
-        className="flex flex-col gap-2 sm:flex-row"
+        className="mt-3 flex flex-col gap-2 sm:flex-row"
         onSubmit={(e) => {
           e.preventDefault();
           ask(question);
@@ -35,15 +38,15 @@ export function AskBox() {
           maxLength={LONGEST}
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
-          placeholder="Ask in plain words"
+          placeholder="Why did a plant close?"
           autoComplete="off"
-          className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+          className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400 dark:border-slate-700 dark:bg-slate-900 dark:focus:border-sky-500 dark:focus:ring-sky-500"
         />
         <button type="submit" className="btn-primary">
           Ask
         </button>
       </form>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      <ul className="mb-3 mt-3 space-y-1 text-sm">
         {EXAMPLES.map((example) => (
           <li key={example}>
             <button

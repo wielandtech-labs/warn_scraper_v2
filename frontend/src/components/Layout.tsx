@@ -37,7 +37,7 @@ const NAV = [
   { to: "/map", label: "Map" },
   { to: "/stats", label: "Trends" },
   { to: "/outlook", label: "Outlook" },
-  { to: "/ask", label: "Ask" },
+  { to: "/ask", label: "Ask AI" },
 ];
 
 function AccountArea() {
