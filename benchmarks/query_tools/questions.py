@@ -43,7 +43,10 @@ def sel(df: pd.DataFrame, state=None, employer=None, naics=None, kind=None, leas
     if state:
         df = df[df.state == state]
     if employer:
-        df = df[df.employer.str.contains(employer, case=False, regex=False)]
+        # As filed, or as the linked company is called (a state may file the site's name).
+        names = (df.employer, df.company_name.fillna(""))
+        filed, known = (n.str.contains(employer, case=False, regex=False) for n in names)
+        df = df[filed | known]
     if naics:
         df = df[df.naics_code.fillna("").str.startswith(tuple(naics))]
     if least:

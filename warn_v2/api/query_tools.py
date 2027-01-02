@@ -74,8 +74,9 @@ Employer = Annotated[
     str | None,
     Field(
         max_length=100,
-        description="Part of the employer's name as filed, any case. Use the short common "
-        "form ('Boeing', not 'The Boeing Company'): filings spell names differently.",
+        description="Part of the employer's name, as filed or as the company is known, any "
+        "case. Use the short common form ('Boeing', not 'The Boeing Company'): "
+        "filings spell names differently.",
     ),
 ]
 Industry = Annotated[
@@ -444,7 +445,8 @@ def _caveats(db: Session, f: Filters) -> list[str]:
             )
     if f.employer:
         out.append(
-            f"employer matches every name that contains {f.employer!r}. That can include other "
+            f"employer matches every filed or company name that contains {f.employer!r}. That "
+            "can include other "
             "companies (layoff_totals with group_by=company shows which) and misses other "
             "spellings, such as one with a hyphen or a space."
         )

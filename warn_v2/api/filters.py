@@ -14,7 +14,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from sqlalchemy import Select
+from sqlalchemy import ColumnElement, Select, select, union, union_all
+from sqlalchemy.orm import aliased
 
 from warn_v2.companies.naics import naics_filter
 from warn_v2.db.models import Company, Location, Notice
@@ -28,6 +29,30 @@ def apply_stats_closure_filter(stmt: Select, closure_category: str | None) -> Se
     if closure_category:
         return stmt.where(Notice.closure_category == closure_category)
     return stmt.where(Notice.closure_category.is_distinct_from("Non-WARN"))
+
+
+def employer_matches(text: str) -> ColumnElement[bool]:
+    """Notices filed under a name containing ``text``, or linked to such a company.
+
+    Some states file a site instead of the employer (Intel's Oregon notices say
+    "Aloha Facility"), so the name we show for the company counts too. Separate
+    sub-selects instead of an OR, so each one can use its trigram index.
+    """
+    pattern = f"%{text}%"
+    filed, linked = aliased(Notice), aliased(Notice)
+    known, duplicate, canonical = aliased(Company), aliased(Company), aliased(Company)
+    companies = union_all(
+        select(known.id).where(
+            known.canonical_company_id.is_(None), known.name.ilike(pattern)
+        ),
+        select(duplicate.id)
+        .join(canonical, canonical.id == duplicate.canonical_company_id)
+        .where(canonical.name.ilike(pattern)),
+    )
+    return Notice.notice_id.in_(union(
+        select(filed.notice_id).where(filed.employer.ilike(pattern)),
+        select(linked.notice_id).where(linked.company_id.in_(companies)),
+    ))
 
 
 def apply_notice_filters(
@@ -60,6 +85,9 @@ def apply_notice_filters(
     the notices endpoint. (With a caller-supplied OUTER join the predicate
     still excludes company-less notices: NULL fails the NAICS match.)
 
+    ``employer`` matches the name as filed or the linked company's name; see
+    ``employer_matches``.
+
     ``min_layoffs`` likewise excludes notices with **no reported headcount** —
     ``layoff_count IS NULL`` fails ``>=``, and many states file notices without
     a number. Callers that surface this filter should say so.
@@ -82,7 +110,7 @@ def apply_notice_filters(
     if state:
         stmt = stmt.where(Notice.state == state.upper())
     if employer:
-        stmt = stmt.where(Notice.employer.ilike(f"%{employer}%"))
+        stmt = stmt.where(employer_matches(employer))
     if closure_category:
         stmt = stmt.where(Notice.closure_category == closure_category)
     if supplemental == "only":
