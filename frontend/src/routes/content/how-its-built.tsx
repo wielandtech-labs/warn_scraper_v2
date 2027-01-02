@@ -14,23 +14,6 @@ function Src({ path, children }: { path: string; children: ReactNode }) {
   );
 }
 
-// docs/ml/repeat-risk-backtest-2026-10-12.md, "Calibration": mean predicted and
-// observed share per tenth of the test events, lowest scores first.
-const CALIBRATION: [number, number][] = [
-  [0.042, 0.062],
-  [0.059, 0.058],
-  [0.071, 0.063],
-  [0.084, 0.069],
-  [0.104, 0.093],
-  [0.133, 0.111],
-  [0.169, 0.162],
-  [0.235, 0.217],
-  [0.385, 0.369],
-  [0.732, 0.711],
-];
-
-const pct = (p: number) => `${(p * 100).toFixed(1)}%`;
-
 const TH = "py-1 pr-4 text-left font-semibold";
 const TD = "py-1 pr-4 tabular-nums";
 
@@ -133,21 +116,21 @@ export function HowItsBuiltPage() {
       <h2 id="repeat-layoffs">Predicting repeat layoffs</h2>
       <p>
         On some company pages we estimate the chance that an employer who just filed will start
-        another round of filings 1 to 12 months later. About 20% do. The model is gradient
-        boosting on filing history, and it is retrained weekly. The figures below are from the{" "}
-        <Src path="docs/ml/repeat-risk-backtest-2026-10-12.md">October 12, 2026 backtest</Src>;
-        the <Src path="docs/ml/repeat-risk-model-card.md">model card</Src> has the design, and{" "}
-        <a href="/api/reports/repeat-risk">the latest weekly results</a> are public.
+        another round of filings 1 to 12 months later. About one in five does. Since January 2027
+        this comes from a survival model, which also learns from filings whose year isn't over yet.
+        It is retrained weekly. Unless noted, the figures are from the January 2, 2027 backtest in
+        the <Src path="docs/ml/repeat-risk-model-card.md">model card</Src>.{" "}
+        <a href="/api/reports/repeat-risk">The latest weekly results</a> are public.
       </p>
       <p>
-        <strong>How it is tested.</strong> For each year from 2010 to 2024, the model learns only
-        from outcomes already known on January 1, then predicts that year. The bar is the best
-        simple rule we found: rank employers by how many times they have filed before.
+        <strong>How it is tested.</strong> For each year from 2010 to 2025, the model learns only
+        from what was known on January 1, then predicts that year. The bar is the best simple rule
+        we found: rank employers by how many times they have filed before.
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <caption className="pb-2 text-left">
-            Ranking quality over 15 test years. PR-AUC is higher when employers that did file
+            Ranking quality over 16 test years. PR-AUC is higher when employers that did file
             again are ranked first; 1 is perfect.
           </caption>
           <thead>
@@ -155,61 +138,41 @@ export function HowItsBuiltPage() {
               <th scope="col" className={TH}>Method</th>
               <th scope="col" className={TH}>PR-AUC</th>
               <th scope="col" className={TH}>95% interval</th>
+              <th scope="col" className={TH}>Filed again, top 10%</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td className={TD}>Same chance for everyone</td>
-              <td className={TD}>0.173</td>
-              <td className={TD}>–</td>
-            </tr>
-            <tr>
               <td className={TD}>Count of earlier filings (simple rule)</td>
-              <td className={TD}>0.568</td>
-              <td className={TD}>0.523 to 0.607</td>
+              <td className={TD}>0.588</td>
+              <td className={TD}>0.549 to 0.625</td>
+              <td className={TD}>75%</td>
             </tr>
             <tr>
               <td className={TD}>Our model</td>
-              <td className={TD}>0.594</td>
-              <td className={TD}>0.550 to 0.632</td>
+              <td className={TD}>0.630</td>
+              <td className={TD}>0.590 to 0.665</td>
+              <td className={TD}>77%</td>
             </tr>
           </tbody>
         </table>
       </div>
       <p>
-        The gain over the simple rule is small but consistent: 0.027, with a 95% interval of 0.021
-        to 0.034. Among the 10% of filings ranked highest, the two do equally well: about 71% were
-        followed by another. What the model adds is a probability, and that can be checked too:
+        The simple rule is hard to beat: most of the signal is in how often an employer has filed
+        before. What the model adds is a probability, and that can be checked too.
       </p>
-      <div className="overflow-x-auto">
-        <table className="text-sm">
-          <caption className="pb-2 text-left">
-            Predicted and actual repeat rates, in ten equal groups from lowest to highest score.
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col" className={TH}>Group</th>
-              <th scope="col" className={TH}>Predicted</th>
-              <th scope="col" className={TH}>Actual</th>
-            </tr>
-          </thead>
-          <tbody>
-            {CALIBRATION.map(([predicted, observed], i) => (
-              <tr key={i}>
-                <td className={TD}>{i + 1}</td>
-                <td className={TD}>{pct(predicted)}</td>
-                <td className={TD}>{pct(observed)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
       <p>
-        <strong>Where it fails: first-time filers.</strong> They are about two thirds of the test
-        cases, and with no history to go on the model barely beats guessing (PR-AUC 0.111, where
-        guessing gets 0.079). Their pages say there is not enough history and show no number. It
-        was also weaker in 2020, when a flood of filings had few repeats (0.370, where guessing
-        gets 0.116).
+        <strong>Calibration.</strong> We sort the predictions into ten equal groups and compare
+        each with what happened. On average they are 1.4 percentage points apart. The highest
+        scores run a little too high: where the model said 81%, 77% filed again.
+      </p>
+      <p>
+        <strong>Where it fails: first-time filers.</strong> With no history to go on, a model has
+        little to work with. In the{" "}
+        <Src path="docs/ml/repeat-risk-backtest-2026-10-12.md">October 2026 backtest</Src> of the
+        previous model, they were about two thirds of the cases, and it barely beat guessing
+        (PR-AUC 0.111, where guessing gets 0.079). Their pages say there is not enough history and
+        show no number.
       </p>
 
       <h2 id="ai">Where AI is used, and what checks it</h2>
