@@ -15,6 +15,7 @@ from warn_v2.api.schemas import (
     MergedMemberOut,
     Page,
     RelatedCompanyOut,
+    TimelineStepOut,
 )
 from warn_v2.api.timeline import TTLCache
 from warn_v2.companies.naics import (
@@ -27,6 +28,7 @@ from warn_v2.companies.naics import (
     subsector_name,
 )
 from warn_v2.db.models import Company, Location, Notice
+from warn_v2.evidence.timeline import Step, company_timeline
 from warn_v2.ml.serve import RepeatRiskOut, company_risk, public_enabled
 
 router = APIRouter(prefix="/companies", tags=["companies"])
@@ -216,6 +218,15 @@ def get_company_summary(
             key=lambda x: (-x.layoff_total, -x.notice_count, x.state),
         ),
     )
+
+
+@router.get("/{company_id}/timeline", response_model=list[TimelineStepOut])
+def get_company_timeline(company_id: int, db: Session = Depends(get_db)) -> list[Step]:
+    """Filings and stories of the company, oldest first."""
+    company = db.get(Company, company_id)
+    if company is None:
+        raise HTTPException(status_code=404, detail="Company not found")
+    return company_timeline(db, company)
 
 
 @router.get("/{company_id}/notices", response_model=None)

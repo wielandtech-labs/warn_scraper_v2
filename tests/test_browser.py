@@ -37,6 +37,7 @@ from warn_v2.db.models import (
     Company,
     CompanyArticle,
     CompanyMergeSuggestion,
+    EvidencePassage,
     Location,
     Notice,
     User,
@@ -579,7 +580,7 @@ def test_notices_filter_by_share_of_county_jobs(ui: Ui) -> None:
     expect(ui.page).not_to_have_url(re.compile("min_county_pct"))
 
 
-def test_notice_links_related_news(ui: Ui, seeded: Session) -> None:
+def test_notice_timeline(ui: Ui, seeded: Session) -> None:
     ui.page.goto("/notices/ca-1")
     expect(ui.page.get_by_text("We have no stories linked to this notice.")).to_be_visible()
     seeded.add(CompanyArticle(
@@ -603,14 +604,37 @@ def test_notice_links_related_news(ui: Ui, seeded: Session) -> None:
     seeded.commit()
     ui.page.reload()
     expect(ui.page.get_by_role("link", name="Archived copy")).to_have_count(6)
-    ui.page.get_by_role("button", name="Show 2 more stories").click()
+    ui.page.get_by_role("button", name="Show 2 more").click()
     expect(ui.page.get_by_role("link", name="Archived copy")).to_have_count(8)
-    # One list, newest first.
-    expect(ui.page.get_by_role("link", name="Archived copy").first).to_have_accessible_name(
+    # One list, oldest first.
+    expect(ui.page.get_by_role("link", name="Archived copy").last).to_have_accessible_name(
         "Archived copy: Kmart to close Dallas warehouse")
     expect(ui.page.get_by_role("link", name="Search Google News")).to_have_attribute(
         "href", re.compile(r"^https://news\.google\.com/search\?q=%22Kmart\+Corporation%22\+Dallas"))
     expect(ui.page.get_by_role("button", name="Hide")).to_have_count(0)
+
+
+def test_timeline_quotes_the_letter_and_marks_other_places(ui: Ui, seeded: Session) -> None:
+    notice = seeded.get_one(Notice, "tx-1")
+    notice.pdf_path = "tx-1.pdf"
+    reason = "We lost our largest contract. " * 20
+    seeded.add_all([
+        EvidencePassage(notice_id="tx-1", position=0, text=reason.strip()),
+        CompanyArticle(
+            company_id=1, url="https://news.test/ohio", title="Kmart to close Ohio warehouse",
+            topic="closure", source="news", source_name="news.test", published_on=_LAST_MONTH),
+    ])
+    seeded.commit()
+    ui.page.goto("/notices/tx-1")
+    expect(ui.page.get_by_text("Other location: Ohio")).to_be_visible()
+    expect(ui.page.get_by_text("This notice", exact=True)).to_be_visible()
+    quote = ui.page.locator("blockquote")
+    quote.get_by_role("button", name="Read more").click()
+    expect(quote).to_have_text(reason.strip())
+    ui.page.goto("/companies/1")
+    expect(ui.page.get_by_role("heading", name="Timeline")).to_be_visible()
+    expect(ui.page.get_by_role(
+        "link", name="Kmart to close Ohio warehouse", exact=True)).to_be_visible()
 
 
 def test_admin_hides_a_wrong_story(ui: Ui, seeded: Session) -> None:

@@ -271,7 +271,7 @@ def is_about(
             continue
         text = _without_namesakes(whole, name)
         words = name.count(" ") + 1
-        if not contains(text, name) or (words <= 2 and not _capitalized(title, name)):
+        if not contains(text, name) or (words <= 2 and not capitalized(title, name)):
             continue
         generic = is_generic(name)
         if not generic and (words >= 3 or (words == 2 and topic in _TELLING)):
@@ -295,7 +295,7 @@ def still_fits(title: str, names: Iterable[str], places: Iterable[str]) -> bool:
         for n in names if n not in places)
 
 
-def _capitalized(title: str, name: str) -> bool:
+def capitalized(title: str, name: str) -> bool:
     """"Block lays off 900", not "resolution to block plan"; "At Home closes
     stores", not "chemicals spilt at home"."""
     capitalized = " ".join(
