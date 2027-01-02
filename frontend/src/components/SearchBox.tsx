@@ -48,13 +48,13 @@ export function SearchBox() {
       <input
         type="search"
         value={value}
-        placeholder="Search companies or notices…"
+        placeholder="Search…"
         aria-label="Search companies or notices"
         role="combobox"
         aria-expanded={showPanel}
         aria-controls="global-search-results"
         aria-autocomplete="list"
-        className="w-44 max-w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400 sm:w-56 lg:w-36 xl:w-56 dark:border-slate-700 dark:bg-slate-900 dark:focus:border-sky-500 dark:focus:ring-sky-500"
+        className="w-full max-w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm focus:border-sky-400 focus:outline-none focus:ring-1 focus:ring-sky-400 lg:w-36 xl:w-56 dark:border-slate-700 dark:bg-slate-900 dark:focus:border-sky-500 dark:focus:ring-sky-500"
         onChange={(e) => {
           setValue(e.target.value);
           setOpen(true);
@@ -73,7 +73,7 @@ export function SearchBox() {
           id="global-search-results"
           role="listbox"
           aria-label="Search results"
-          className="absolute right-0 z-20 mt-1 max-h-96 w-80 overflow-auto rounded-md border border-slate-200 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900"
+          className="absolute right-0 z-20 mt-1 max-h-96 w-full overflow-auto rounded-md lg:w-80 border border-slate-200 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900"
           onMouseDown={() => {
             // Keep focus/panel alive through the click on an item.
             if (blurTimer.current) clearTimeout(blurTimer.current);
