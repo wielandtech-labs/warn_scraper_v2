@@ -5,8 +5,10 @@ One run:
 2. fits the backtest's chosen algorithm on every labelled event (the
    challenger) and saves it under <reports>/models/repeat_risk/<version>/;
 3. promotes it only if it passes the gates in ``decide`` — otherwise the
-   previous champion keeps scoring;
-4. scores every event whose horizon is still open with the champion;
+   previous champion keeps scoring. The champion's numbers come from its run
+   row, so they count even when its artifact can't be loaded any more;
+4. scores every event whose horizon is still open with the champion (if its
+   artifact can't be loaded, its stored scores stay and the run is unhealthy);
 5. records monitoring numbers on the run row: backtest PR-AUC/ECE, the PSI of
    today's scores against the champion's own backtest scores, and the
    realized PR-AUC of scores whose horizon has since closed.
@@ -48,7 +50,10 @@ log = logging.getLogger(__name__)
 
 MAX_ECE = 0.05
 # A challenger may trail the champion by this much on the same test year
-# (bootstrap noise on one fold is about this size) and still replace it.
+# (bootstrap noise on one fold is about this size) and still replace it. Also
+# across a FEATURE_VERSION or FEATURES change: the question and the labels stay
+# the same, so the numbers compare. If such a change is meant to lower PR-AUC
+# (it removes a leak, say), raise this in a PR until the new model is promoted.
 CHAMPION_TOLERANCE = 0.02
 MIN_REALIZED = 200
 PSI_BINS = 10
@@ -266,7 +271,7 @@ def train_and_score(
     champ_bundle = _load(champ_run) if champ_run is not None else None
     champ_fold = (
         FoldScore(**json.loads(champ_run.metrics)["latest_fold"])
-        if champ_run is not None and champ_bundle is not None else None
+        if champ_run is not None else None
     )
     promote, why = decide(challenger_fold, champ_fold)
     if champ_run is not None and champ_bundle is None:
@@ -275,10 +280,13 @@ def train_and_score(
     scorer_version, scorer_reference = "", np.array([])
     if promote:
         scorer, scorer_version, scorer_reference = challenger, version, reference
-    elif champ_bundle is not None and champ_run is not None:
-        scorer = champ_bundle["model"]
+    elif champ_run is not None:
+        # Named even when it can't be loaded: readers look scores up by this
+        # version, so its stored ones stay served.
         scorer_version = champ_run.version
-        scorer_reference = champ_bundle["reference_scores"]
+        if champ_bundle is not None:
+            scorer = champ_bundle["model"]
+            scorer_reference = champ_bundle["reference_scores"]
 
     # Score open events (features are fixed at t0, so a version scores each
     # event once; re-runs of the same champion only add new events).
@@ -312,6 +320,8 @@ def train_and_score(
         "pooled": report["pooled"][algorithm],
         "pooled_ex_2020": report["pooled_ex_2020"][algorithm],
         "scorer_version": scorer_version,
+        # The champion can't score and wasn't replaced: new events get no score.
+        "champion_stuck": champ_run is not None and scorer is None,
         "open_events": len(todo),
         "scores_written": n_new,
         "scores_pruned": n_pruned,

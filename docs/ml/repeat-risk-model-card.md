@@ -95,7 +95,15 @@ The weekly run (`warn_v2/ml/train.py`, chart value `mlTrain`, Sundays 05:41, aft
    - PR-AUC at or above the prior-events rule's;
    - when the champion was graded on the same year, PR-AUC no more than 0.02 below the champion's.
 
-   Otherwise the previous champion keeps scoring. A champion whose artifact can't be read is replaced.
+   When a new test year has opened, the third gate compares the pooled PR-AUC without 2020 instead.
+
+   Otherwise the previous champion keeps scoring.
+
+   **When the champion's artifact can't be used** (missing file, another scikit-learn version, other features), the gates are the same. The champion's metrics come from its `ml_model_runs` row, not from the artifact.
+   - The challenger passes: it is promoted, and the decision notes "artifact unusable".
+   - The challenger fails: nothing is promoted. The site keeps the champion's stored scores, and new events get no score. The run is recorded with `champion_stuck: true` and `ml-train` exits with an error, so the `JobFailed` alert fires. This repeats every week until a challenger passes or the old artifact loads again (for example, after the scikit-learn upgrade is reverted).
+
+   **A `FEATURE_VERSION` or feature-list change** makes the old artifact unusable, so it follows the same rule. The question and the labels don't change, so the two PR-AUCs can be compared. If a change is meant to lower PR-AUC, such as removing a leak, raise `CHAMPION_TOLERANCE` in a reviewed PR until the new model is promoted.
 4. **Scores** every event whose horizon is still open with the champion, into `repeat_risk_scores`. Features are fixed at t0, so a version scores each event only once.
 5. **Records monitoring** on the `ml_model_runs` row, exported as `warn_ml_*` gauges by the DB-backed collector:
    - the challenger's backtest PR-AUC and ECE;

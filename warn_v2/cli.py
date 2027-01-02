@@ -2647,6 +2647,13 @@ def ml_train_cmd(reports_dir: Path) -> None:
             f"written={m['scores_written']} pruned={m['scores_pruned']} psi={m['score_psi']} "
             f"realized_n={m['realized']['n']}"
         )
+    # After the commit, so the run is recorded. The failed Job raises JobFailed.
+    if m["champion_stuck"]:
+        raise click.ClickException(
+            f"champion {m['scorer_version']} can't be loaded and the challenger failed "
+            "its gates: stored scores stay, new events are not scored "
+            "(see docs/ml/repeat-risk-model-card.md)"
+        )
 
 if __name__ == "__main__":
     main()
