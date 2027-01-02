@@ -10,7 +10,7 @@ import {
 import { Layout } from "./components/Layout";
 import { NotFound } from "./components/NotFound";
 import type { TimeRange } from "./components/TimeRangeToggle";
-import { DEFAULT_SINCE, windowFor } from "./lib/timelapse";
+import { ALL_YEARS, DEFAULT_SINCE, windowFor } from "./lib/timelapse";
 import { NoticesPage } from "./routes/notices";
 import { NoticeDetail } from "./routes/notice-detail";
 import { RadarPage } from "./routes/radar";
@@ -209,9 +209,19 @@ export type MapSearch = {
   bucket?: "year" | "month";
   since?: number;
   /** The period on the map ("2020", "2020-Q2", "2020-04"), or "all" for
-   *  every date. Absent: see MapPage. */
+   *  the whole range. Absent: see MapPage. */
   at?: string;
 };
+
+const MAP_FILTERS = [
+  "state",
+  "closure_category",
+  "industry",
+  "subsector",
+  "min_layoffs",
+  "after",
+  "before",
+] as const;
 
 const mapRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -236,10 +246,21 @@ const mapRoute = createRoute({
     at: strParam(search.at),
   }),
   // Links from before the timeline used a one-year date filter for the old
-  // year slider; that view is now the year's frame.
+  // year slider; that view is now the year's frame. Those with other filters,
+  // and "all" from before the Range applied to it, showed all time and still
+  // do (the page always writes "all" with its range).
   beforeLoad: ({ search }) => {
     const y = search.after?.match(/^(\d{4})-01-01$/)?.[1];
-    if (search.at || !y || search.before !== `${y}-12-31`) return;
+    if (search.at || !y || search.before !== `${y}-12-31`) {
+      const filtered =
+        !search.at && search.bucket == null && MAP_FILTERS.some((k) => search[k] != null);
+      if (search.since != null || !(search.at === "all" || filtered)) return;
+      throw redirect({
+        to: "/map",
+        search: { ...search, at: "all", since: ALL_YEARS },
+        replace: true,
+      });
+    }
     const since = windowFor(Number(y));
     throw redirect({
       to: "/map",

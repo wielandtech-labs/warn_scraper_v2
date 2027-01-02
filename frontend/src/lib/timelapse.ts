@@ -9,15 +9,17 @@ import type { PlacesGeoJSON } from "../components/PlacesMap";
 
 export const DEFAULT_SINCE = 2015;
 // Window starts offered. 1999 is the earliest any state's backfill reaches (IL).
-export const WINDOWS = [
-  [2015, "Since 2015"],
-  [2010, "Since 2010"],
-  [1999, "Since 1999"],
-] as const;
+export const WINDOWS = [2015, 2010, 1999];
+export const ALL_YEARS = WINDOWS[WINDOWS.length - 1];
+
+/** A window's name. Combined on one map, the widest has no start date. */
+export function windowLabel(since: number, combined: boolean): string {
+  return combined && since === ALL_YEARS ? "All time" : `Since ${since}`;
+}
 
 /** The narrowest offered window that still reaches back to `year`. */
 export function windowFor(year: number): number {
-  return WINDOWS.find(([y]) => y <= year)?.[0] ?? WINDOWS[WINDOWS.length - 1][0];
+  return WINDOWS.find((y) => y <= year) ?? ALL_YEARS;
 }
 
 /** Roll a "YYYY-MM" month up to its bucket key (mirrors warn_v2/api/timeline.py). */
@@ -101,7 +103,7 @@ export function rollupIndustries(t: IndustryTimeline, bucket: TimelineBucket): I
 }
 
 /** The whole timeline as a single frame (every period summed), for the
- *  industry ranking while the map shows all time. */
+ *  industry ranking while the map shows the whole range. */
 export function wholeWindow(t: IndustryTimeline): IndustryTimeline {
   const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
   return {

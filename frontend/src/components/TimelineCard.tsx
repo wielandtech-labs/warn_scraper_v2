@@ -4,14 +4,15 @@ import type { TimelineBucket } from "../api/client";
 import { DateMenu, type FilterValues } from "./FilterBar";
 import type { ResolvedTheme } from "../hooks/useTheme";
 import { fmtDate, fmtNum } from "../lib/format";
-import { periodLabel, WINDOWS } from "../lib/timelapse";
+import { periodLabel, windowLabel, WINDOWS } from "../lib/timelapse";
 import { CHART_COLORS, US_MAP } from "../lib/themeColors";
 import { US_MAP_VIEWBOX, US_STATE_PATHS } from "../lib/usStatePaths";
 
 /* /map's one time control: play/pause, a scrubber over the periods with
    each period's workers drawn above it, and the step/range/speed choices.
-   "Show" switches between one period at a time and all time combined (the
-   aggregate map); scrubbing or playing also picks a period. The page hides
+   "Show" switches between the time-lapse and the whole range on one map;
+   the Range applies to both, and the controls that only move the time-lapse
+   are hidden with it. The page hides
    the filter bar's date picker, so time is only ever set here.
 
    Coverage is the trap: states' archives start in different years, so an
@@ -37,7 +38,8 @@ export function TimelineCard({
   playing,
   onTogglePlay,
   onScrub,
-  onShowAllTime,
+  combinedTotal,
+  onShowCombined,
   dates,
   onDates,
   bucket,
@@ -48,7 +50,7 @@ export function TimelineCard({
   onSpeed,
 }: {
   frames: string[];
-  /** Index into frames; -1 while the map shows all time. */
+  /** Index into frames; -1 while the map shows the whole range. */
   idx: number;
   /** The last frame is the period today falls in. */
   partial: boolean;
@@ -60,8 +62,10 @@ export function TimelineCard({
   playing: boolean;
   onTogglePlay: () => void;
   onScrub: (i: number) => void;
-  onShowAllTime: (allTime: boolean) => void;
-  /** A custom date range ("Custom" in Range), if one is set: its after/before
+  /** The whole range's notices/workers on the map; undefined while loading. */
+  combinedTotal: { notices: number; workers: number } | undefined;
+  onShowCombined: (combined: boolean) => void;
+  /** A custom date range (the date menu in Range), if one is set: its after/before
    *  and how it reads ("Mar 1, 2021 – Jun 30, 2022"). */
   dates: { after?: string; before?: string; text: string } | null;
   onDates: (patch: Partial<FilterValues>) => void;
@@ -72,18 +76,17 @@ export function TimelineCard({
   speed: Speed;
   onSpeed: (s: Speed) => void;
 }) {
-  const allTime = idx < 0;
+  const combined = idx < 0;
   const last = frames.length - 1;
-  const period = allTime ? undefined : frames[idx];
-  const total = allTime ? undefined : totals[idx];
+  const period = combined ? undefined : frames[idx];
+  const total = combined ? combinedTotal : totals[idx];
   const label = period ? periodLabel(period) : "";
   const isPartial = partial && idx === last;
-  // With a custom range, "all" is that range, not all time.
-  const allLabel = dates ? "Whole range" : "All time";
-  const valueText = allTime
-    ? dates
-      ? `${dates.text}, combined`
-      : "All time"
+  const rangeLabel = dates ? dates.text : windowLabel(since, true);
+  const valueText = combined
+    ? total
+      ? `${rangeLabel}, combined: ${fmtNum(total.notices)} notices, ${fmtNum(total.workers)} workers on the map`
+      : ""
     : period && total
       ? `${label}${isPartial ? " (partial)" : ""}: ${fmtNum(total.notices)} notices, ${fmtNum(
           total.workers,
@@ -116,7 +119,7 @@ export function TimelineCard({
         </button>
         <div className="min-w-0">
           <p className="text-xl font-semibold tabular-nums leading-tight text-slate-900 dark:text-slate-50">
-            {allTime ? (dates ? dates.text : "All time") : label || "…"}
+            {combined ? rangeLabel : label || "…"}
             {isPartial && (
               <span className="ml-2 align-middle text-xs font-medium text-slate-500 dark:text-slate-400">
                 partial, through {fmtDate(new Date().toISOString().slice(0, 10))}
@@ -124,14 +127,12 @@ export function TimelineCard({
             )}
           </p>
           <p className="text-sm tabular-nums text-slate-600 dark:text-slate-400">
-            {allTime
-              ? `Every notice ${dates ? "in this range" : "on record"}, combined. Press play or drag the timeline to see one period at a time.`
-              : total
-                ? `${fmtNum(total.workers)} workers · ${fmtNum(total.notices)} notices`
-                : "Loading…"}
+            {total
+              ? `${fmtNum(total.workers)} workers · ${fmtNum(total.notices)} notices${combined ? " on the map" : ""}`
+              : "Loading…"}
           </p>
         </div>
-        {!allTime && reporting && (
+        {!combined && reporting && (
           <div className="ml-auto flex items-center gap-2">
             <CoverageInset reporting={reporting} theme={theme} />
             <p className="text-sm leading-tight text-slate-700 dark:text-slate-300">
@@ -147,19 +148,23 @@ export function TimelineCard({
       </div>
 
       <div>
-        <FrameBars totals={totals} idx={idx} partial={partial} theme={theme} />
-        <input
-          type="range"
-          min={0}
-          max={Math.max(0, last)}
-          step={1}
-          value={allTime ? Math.max(0, last) : idx}
-          disabled={frames.length === 0}
-          onChange={(e) => onScrub(Number(e.target.value))}
-          aria-label="Period"
-          aria-valuetext={valueText}
-          className={`block w-full accent-brand ${allTime ? "opacity-50" : ""}`}
-        />
+        {frames.length > 1 && (
+          <FrameBars totals={totals} idx={idx} partial={partial} theme={theme} />
+        )}
+        {!combined && (
+          <input
+            type="range"
+            min={0}
+            max={Math.max(0, last)}
+            step={1}
+            value={idx}
+            disabled={frames.length === 0}
+            onChange={(e) => onScrub(Number(e.target.value))}
+            aria-label="Period"
+            aria-valuetext={valueText}
+            className="block w-full accent-brand"
+          />
+        )}
         <div className="flex justify-between text-xs tabular-nums text-slate-500 dark:text-slate-400">
           <span>{frames[0] ? periodLabel(frames[0]) : ""}</span>
           <span>{frames[last] ? periodLabel(frames[last]) : ""}</span>
@@ -170,17 +175,16 @@ export function TimelineCard({
         <Segmented
           label="Show"
           options={[
-            [false, "One period"],
-            [true, allLabel],
+            [false, "Time-lapse"],
+            [true, "Whole range"],
           ]}
-          value={allTime}
-          onChange={onShowAllTime}
+          value={combined}
+          onChange={onShowCombined}
         />
-        <Segmented label="Step" options={BUCKETS} value={bucket} onChange={onBucket} />
         <Segmented
           label="Range"
-          options={WINDOWS.map(([y, l]) => [y, l] as [number, string])}
-          // A custom range presses "Custom" instead of a window.
+          options={WINDOWS.map((y) => [y, windowLabel(y, combined)] as [number, string])}
+          // A custom range presses the date menu instead of a window.
           value={dates ? -1 : since}
           onChange={onSince}
           extra={
@@ -188,17 +192,22 @@ export function TimelineCard({
               values={{ after: dates?.after, before: dates?.before }}
               update={onDates}
               showAllPreset={false}
-              idleLabel="Custom"
+              idleLabel="Recent or custom"
               triggerClassName={`${PILL} inline-flex items-center gap-1 ${dates ? PILL_ON : PILL_OFF}`}
             />
           }
         />
-        <Segmented
-          label="Speed"
-          options={SPEEDS.map((s) => [s, `${s}×`] as [Speed, string])}
-          value={speed}
-          onChange={onSpeed}
-        />
+        {!combined && (
+          <>
+            <Segmented label="Step" options={BUCKETS} value={bucket} onChange={onBucket} />
+            <Segmented
+              label="Speed"
+              options={SPEEDS.map((s) => [s, `${s}×`] as [Speed, string])}
+              value={speed}
+              onChange={onSpeed}
+            />
+          </>
+        )}
       </div>
       {/* Spoken once the frame settles; silent while playing. */}
       <p className="sr-only" aria-live={playing ? "off" : "polite"}>
@@ -253,7 +262,7 @@ function Segmented<T extends string | number | boolean>({
 }
 
 /** Workers per frame as thin columns above the scrubber, the current frame
- *  in red: where this frame sits in the whole curve. Decorative — the
+ *  in red (every frame, when they're combined): where this frame sits in the whole curve. Decorative — the
  *  scrubber's value text and the header state the numbers. */
 function FrameBars({
   totals,
@@ -275,6 +284,7 @@ function FrameBars({
       {totals.map((t, i) => {
         const h = Math.max(0.5, (t.workers / max) * H);
         const isPartial = partial && i === n - 1;
+        const on = idx < 0 || i === idx;
         return (
           <rect
             key={i}
@@ -282,8 +292,8 @@ function FrameBars({
             width={0.8}
             y={H - h}
             height={h}
-            fill={i === idx ? colors.layoffs : colors.axis}
-            opacity={i === idx ? 1 : isPartial ? 0.2 : 0.35}
+            fill={on ? colors.layoffs : colors.axis}
+            opacity={on ? 1 : isPartial ? 0.2 : 0.35}
           />
         );
       })}

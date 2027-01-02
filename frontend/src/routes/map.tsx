@@ -24,6 +24,7 @@ import { ALL_TIME } from "../lib/filters";
 import { fmtDate, fmtNum } from "../lib/format";
 import { EMPTY_PLACES, placesBounds, stateOf, toGeoJSON } from "../lib/mapPlaces";
 import {
+  ALL_YEARS,
   currentPeriod,
   DEFAULT_SINCE,
   framesGeoJSON,
@@ -37,14 +38,14 @@ import {
   rollupPlaces,
   statesReporting,
   wholeWindow,
-  WINDOWS,
+  windowLabel,
 } from "../lib/timelapse";
-import type { MapSearch } from "../router";
 
 /* /map — every geocoded notice, period by period. The timeline card steps
    the map (bubbles or heat), the notice list and the industry ranking
-   through periods; "All time" is the aggregate view. Time is set only in
-   the card: the filter bar's date picker is hidden here.
+   through periods (the time-lapse), or shows the whole range at once. The
+   Range applies to both. Time is set only in the card: the filter bar's date
+   picker is hidden here.
 
    Both timeline payloads load by month, once per filter set and window, and
    roll up here to the step on screen: a step change costs no request, and a
@@ -52,27 +53,6 @@ import type { MapSearch } from "../router";
 
 // Base time per frame at 1x; finer buckets have more frames, so move faster.
 const FRAME_MS: Record<TimelineBucket, number> = { year: 1400, quarter: 800, month: 300 };
-
-const FILTER_KEYS = [
-  "state",
-  "closure_category",
-  "industry",
-  "subsector",
-  "min_layoffs",
-  "after",
-  "before",
-] as const;
-
-/** The period a URL opens on. A bare /map opens on the last complete period
- *  (null: resolved once the frames load). A URL with filters but no
- *  timeline params predates the timeline -- an old shared link -- and keeps
- *  the all-time view it showed then. */
-function initialAt(search: MapSearch): string | null {
-  if (search.at) return search.at;
-  const legacy =
-    search.bucket == null && search.since == null && FILTER_KEYS.some((k) => search[k] != null);
-  return legacy ? "all" : null;
-}
 
 type Tab = "notices" | "industries";
 
@@ -99,9 +79,11 @@ export function MapPage() {
   );
 
   // The frame is a period key, not an index, so it survives a step or
-  // window change (re-keyed to the period holding the same month).
-  const [at, setAt] = useState<string | null>(() => initialAt(search));
-  const allTime = at === "all";
+  // window change (re-keyed to the period holding the same month). "all" is
+  // the whole range; null (a bare /map) resolves to the last complete period
+  // once the frames load.
+  const [at, setAt] = useState<string | null>(search.at ?? null);
+  const combined = at === "all";
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<Speed>(SPEEDS[1]);
 
@@ -140,18 +122,24 @@ export function MapPage() {
   // The timeline covers the Range: a window ("Since 2015"), or a custom date
   // range, which replaces the window (an open start reaches back to 1999).
   const custom = filters.after != null || filters.before != null;
-  const windowAfter = filters.after ?? `${custom ? WINDOWS[WINDOWS.length - 1][0] : since}-01-01`;
+  const windowAfter = filters.after ?? `${custom ? ALL_YEARS : since}-01-01`;
+  // Combined, the widest window has no start: a few states have notices from
+  // before the time-lapse's first frame.
+  const combinedFilters = useMemo(
+    () => (custom || since === ALL_YEARS ? filters : { ...filters, after: windowAfter }),
+    [filters, custom, since, windowAfter],
+  );
 
   const placesQuery = useQuery({
-    queryKey: ["map-places", filters],
-    queryFn: () => api.listMapPlaces(filters),
-    enabled: allTime,
+    queryKey: ["map-places", combinedFilters],
+    queryFn: () => api.listMapPlaces(combinedFilters),
+    enabled: combined,
     placeholderData: keepPreviousData, // old places stay up while filters change
   });
   const placeTimelineQuery = useQuery({
     queryKey: ["map-timeline", "places", filters, windowAfter],
     queryFn: () => api.mapPlacesTimeline({ ...filters, after: windowAfter, bucket: "month" }),
-    enabled: !allTime,
+    enabled: !combined,
     placeholderData: keepPreviousData,
   });
   // The ranking and the per-frame totals: every notice in the window, with
@@ -172,19 +160,18 @@ export function MapPage() {
     queryKey: ["scraper-runs", "status"],
     queryFn: () => api.listScraperStatus(),
   });
-  // The ranking beside the all-time map covers every year on record, not
-  // just the timeline's range.
-  const allTimeIndustryQuery = useQuery({
-    queryKey: ["map-timeline", "industries", filters.state, filters.closure_category, filters.after, filters.before, "all"],
+  // The ranking beside the combined map, over the same dates as the map.
+  const combinedIndustryQuery = useQuery({
+    queryKey: ["map-timeline", "industries", filters.state, filters.closure_category, combinedFilters.after, filters.before, "all"],
     queryFn: () =>
       api.statsIndustriesTimeline({
         bucket: "year",
         state: filters.state,
         closure_category: filters.closure_category,
-        after: filters.after,
+        after: combinedFilters.after,
         before: filters.before,
       }),
-    enabled: allTime && tab === "industries",
+    enabled: combined && tab === "industries",
   });
   const industriesQuery = useQuery({
     queryKey: ["stats", "industries"],
@@ -209,7 +196,7 @@ export function MapPage() {
   const last = frames.length - 1;
   const partial = frames[last] === now;
   const lastComplete = partial && last > 0 ? last - 1 : last;
-  const idx = allTime
+  const idx = combined
     ? -1
     : at !== null && frames.includes(at)
       ? frames.indexOf(at)
@@ -217,7 +204,7 @@ export function MapPage() {
         ? 0
         : lastComplete;
   const period = idx >= 0 ? frames[idx] : undefined;
-  // Where "One period" returns to from all time.
+  // Where "Time-lapse" returns to from the whole range.
   const lastPeriod = useRef<string | undefined>(undefined);
   if (period) lastPeriod.current = period;
 
@@ -234,11 +221,11 @@ export function MapPage() {
     urlAt.current = search.at;
     if (search.at === at) return;
     setPlaying(false);
-    setAt(initialAt(search));
-  }, [search, at]);
+    setAt(search.at ?? null);
+  }, [search.at, at]);
 
   // Playback: one timer per frame, so a pause or a scrub cancels cleanly.
-  // It waits for the places (loaded on demand when leaving all time)
+  // It waits for the places (loaded on demand when leaving the whole range)
   // rather than playing frames over an empty map.
   useEffect(() => {
     if (!playing || frames.length === 0 || !placeTimeline) return;
@@ -254,8 +241,14 @@ export function MapPage() {
   // re-render the route and flood history-replace calls.
   useEffect(() => {
     if (playing || at === null || at === search.at) return;
-    navigate({ search: (prev) => ({ ...prev, at }), replace: true, resetScroll: false });
-  }, [playing, at, search.at, navigate]);
+    navigate({
+      // "all" always names its range: without one it's an old link, which
+      // meant all time (see the router).
+      search: (prev) => ({ ...prev, at, since: at === "all" ? since : prev.since }),
+      replace: true,
+      resetScroll: false,
+    });
+  }, [playing, at, search.at, since, navigate]);
 
   const mapFrames = useMemo(
     () => (placeTimeline ? framesGeoJSON(placeTimeline, frames) : null),
@@ -270,11 +263,15 @@ export function MapPage() {
     () => (aggregate ? toGeoJSON(aggregate) : EMPTY_PLACES),
     [aggregate],
   );
-  const data = allTime ? aggregateGeo : (mapFrames?.[idx] ?? EMPTY_PLACES);
+  const combinedTotal = useMemo(() => {
+    const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+    return aggregate && { notices: sum(aggregate.notices), workers: sum(aggregate.workers) };
+  }, [aggregate]);
+  const data = combined ? aggregateGeo : (mapFrames?.[idx] ?? EMPTY_PLACES);
   // What place search ranks and jumps to: the places on the map's data.
   const searchPlaces = useMemo(
-    () => (allTime ? aggregate : placeTimeline ? placesOfTimeline(placeTimeline) : undefined),
-    [allTime, aggregate, placeTimeline],
+    () => (combined ? aggregate : placeTimeline ? placesOfTimeline(placeTimeline) : undefined),
+    [combined, aggregate, placeTimeline],
   );
 
   // National totals per frame, from the ranking's payload.
@@ -327,7 +324,7 @@ export function MapPage() {
     if (!playing) setListPeriod(period);
   }, [playing, period]);
   const listFilters = useMemo(() => {
-    if (allTime || !listPeriod) return filters;
+    if (combined || !listPeriod) return combinedFilters;
     const start = `${periodStartMonth(listPeriod)}-01`;
     const end = periodEnd(listPeriod);
     return {
@@ -335,7 +332,7 @@ export function MapPage() {
       after: filters.after && filters.after > start ? filters.after : start,
       before: filters.before && filters.before < end ? filters.before : end,
     };
-  }, [allTime, listPeriod, filters]);
+  }, [combined, listPeriod, filters, combinedFilters]);
 
   // Mirror the viewport into the URL (replace: panning must not spam history)
   // so back/refresh/share land on the same view.
@@ -363,7 +360,7 @@ export function MapPage() {
         zoom: prev.zoom,
         mode: prev.mode,
         bucket: prev.bucket,
-        since: prev.since,
+        since, // explicit: filters with no timeline params read as an old link
         at: prev.at,
       }),
     });
@@ -380,14 +377,14 @@ export function MapPage() {
     if (playing) return setPlaying(false);
     // From the default frame (or past it) there's nothing left to play but
     // the partial current period, so play the whole window from the start.
-    if (allTime || idx >= lastComplete) setAt(frames[0]);
+    if (combined || idx >= lastComplete) setAt(frames[0]);
     setPlaying(true);
   };
   const scrub = (i: number) => {
     setPlaying(false);
     setAt(frames[i]);
   };
-  const showAllTime = (all: boolean) => {
+  const showCombined = (all: boolean) => {
     setPlaying(false);
     setAt(all ? "all" : (lastPeriod.current ?? frames[lastComplete] ?? null));
   };
@@ -418,7 +415,7 @@ export function MapPage() {
     navigate({
       search: (prev) => ({
         ...prev,
-        since: y === DEFAULT_SINCE ? undefined : y,
+        since: y,
         after: undefined,
         before: undefined,
       }),
@@ -428,12 +425,12 @@ export function MapPage() {
   const setDates = (patch: Partial<FilterValues>) =>
     navigate({
       // A key in the patch wins even when undefined: a cleared date input.
-      search: (prev) => ({ ...prev, ...patch }),
+      search: (prev) => ({ ...prev, since, ...patch }),
       resetScroll: false,
     });
   const setIndustry = (sector: string | null) =>
     navigate({
-      search: (prev) => ({ ...prev, industry: sector ?? undefined, subsector: undefined }),
+      search: (prev) => ({ ...prev, since, industry: sector ?? undefined, subsector: undefined }),
       replace: true,
       resetScroll: false,
     });
@@ -471,18 +468,18 @@ export function MapPage() {
   const chipStats = selectedHere ? { notices: selectedHere.n, workers: selectedHere.w } : summary;
   const label = period ? periodLabel(period) : "";
   const isPartial = partial && idx === last;
-  const fetching = allTime ? placesQuery.isFetching : placeTimelineQuery.isFetching;
-  const raceTimeline = allTime
-    ? allTimeIndustryQuery.data && wholeWindow(allTimeIndustryQuery.data)
+  const fetching = combined ? placesQuery.isFetching : placeTimelineQuery.isFetching;
+  const raceTimeline = combined
+    ? combinedIndustryQuery.data && wholeWindow(combinedIndustryQuery.data)
     : timeline;
-  const raceWhen = allTime ? (dates ? dates.text : "all time") : label;
+  const raceWhen = combined ? (dates ? dates.text : windowLabel(since, true).toLowerCase()) : label;
 
   return (
     <div className="space-y-4">
       <PageHeader
         kicker="Explore"
         title="Layoff map"
-        lede="Every geocoded WARN notice, period by period. Press play or drag the timeline; zoom in and tap a place to list its notices."
+        lede="Every geocoded WARN notice. Play them period by period, or show a whole date range at once; zoom in and tap a place to list its notices."
       />
       <div id="map-filters" className={filtersOpen ? "" : "hidden md:block"}>
         <FilterBar
@@ -505,7 +502,9 @@ export function MapPage() {
         playing={playing}
         onTogglePlay={togglePlay}
         onScrub={scrub}
-        onShowAllTime={showAllTime}
+        // Not the previous range's total under the new range's name.
+        combinedTotal={placesQuery.isPlaceholderData ? undefined : combinedTotal}
+        onShowCombined={showCombined}
         dates={dates}
         onDates={setDates}
         bucket={bucket}
@@ -565,7 +564,7 @@ export function MapPage() {
             initial={initial}
             stateBubbles
             selected={selectedHere}
-            heatMax={allTime ? undefined : heatMax}
+            heatMax={combined ? undefined : heatMax}
             onViewChange={handleViewChange}
             onSelect={setSelected}
             className="h-[60svh] w-full bg-slate-100 md:h-[75vh] dark:bg-slate-900"
@@ -579,10 +578,10 @@ export function MapPage() {
               {isPartial && <span className="ml-1 text-xs font-medium text-slate-500">partial</span>}
             </div>
           )}
-          {!allTime && mode === "heat" && <HeatLegend max={heatMax} />}
+          {!combined && mode === "heat" && <HeatLegend max={heatMax} />}
           {fetching && (
             <div className={`pointer-events-none absolute left-3 rounded-full ${
-              !allTime && mode === "heat" ? "bottom-28" : "bottom-3"
+              !combined && mode === "heat" ? "bottom-28" : "bottom-3"
             } bg-white/90 px-2.5 py-1 text-xs text-slate-600 shadow dark:bg-slate-900/90 dark:text-slate-300`}>
               Loading…
             </div>
@@ -663,10 +662,10 @@ export function MapPage() {
               <h2 className="text-base font-semibold text-slate-900 dark:text-slate-50">
                 Workers affected by industry, {raceWhen}
               </h2>
-              {raceTimeline && (allTime || period) ? (
+              {raceTimeline && (combined || period) ? (
                 <IndustryRace
                   timeline={raceTimeline}
-                  frame={allTime ? 0 : idx}
+                  frame={combined ? 0 : idx}
                   theme={resolved}
                   selected={filters.industry ?? null}
                   onSelect={setIndustry}
@@ -681,9 +680,9 @@ export function MapPage() {
       </div>
 
       <p className="text-xs text-slate-500 dark:text-slate-400">
-        {allTime
-          ? aggregate
-            ? `${fmtNum(aggregate.notices.reduce((a, b) => a + b, 0))} geocoded notices at ${fmtNum(aggregate.lat.length)} places match these filters. Most are placed at their city's center.`
+        {combined
+          ? aggregate && combinedTotal
+            ? `${fmtNum(combinedTotal.notices)} geocoded notices at ${fmtNum(aggregate.lat.length)} places match these filters. Most are placed at their city's center.`
             : placesQuery.isError
               ? "Couldn't load the map data."
               : "Loading map data…"
