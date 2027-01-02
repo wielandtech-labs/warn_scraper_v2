@@ -427,6 +427,24 @@ def enrich(
         sys.exit(1)
 
 
+@main.command("seed-demo")
+@click.option("--notices", default=98_000, show_default=True, help="How many notices to make up")
+def seed_demo(notices: int) -> None:
+    """Fill an EMPTY database with made-up notices, for a review app or a load test.
+
+    Does nothing when the database has any notice. Run the migrations first.
+    """
+    from warn_v2 import demo_data
+    from warn_v2.db.session import session_scope
+
+    with session_scope() as session:
+        if demo_data.has_notices(session):
+            click.echo("the database already has notices; nothing added")
+            return
+        written = demo_data.seed(session, notices=notices)
+    click.echo(" ".join(f"{table}={rows}" for table, rows in written.items()))
+
+
 @main.command()
 @click.option("--host", default="0.0.0.0", show_default=True, help="Bind host")
 @click.option("--port", default=8000, show_default=True, help="Bind port")

@@ -1,0 +1,105 @@
+name: Review app
+
+# A throwaway copy of the site, with made-up notices (`warn-v2 seed-demo`), for
+# a PR that carries the label `review-app`. Opt-in because each copy takes a
+# CPU and its own Postgres. Used for load tests (docs/load-test.md).
+#
+# w_homelab deploys it from .github/review-apps/warn-v2.yaml at
+# https://pr-<number>-warn-v2.review.wielandtech.com. Taking the label off or
+# closing the PR removes it. GitHub starts no run for a PR with a merge
+# conflict; w_homelab's daily sweep removes those.
+
+on:
+  pull_request:
+    branches: [ main ]
+    types: [ labeled, unlabeled, synchronize, reopened, closed ]
+
+concurrency:
+  # Another label's event must not cancel a running build.
+  group: review-app-${{ github.event.pull_request.number }}-${{ github.event.label.name || 'review-app' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/wielandtech-labs/warn-v2
+
+jobs:
+  deploy:
+    name: Build and deploy
+    # Fork PRs never run on the self-hosted runners: they sit inside the cluster.
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.action != 'closed' && github.event.action != 'unlabeled' &&
+      contains(github.event.pull_request.labels.*.name, 'review-app') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'review-app')
+    runs-on: homelab-dind
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PR: ${{ github.event.pull_request.number }}
+      HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+        ref: ${{ github.event.pull_request.head.sha }}  # a closed PR may have no merge commit
+    - name: Compute the image tag
+      id: tag
+      run: |
+        echo "short_sha=${HEAD_SHA:0:7}" >> "$GITHUB_OUTPUT"
+        echo "tag=pr-${PR}-${HEAD_SHA:0:7}" >> "$GITHUB_OUTPUT"
+    - name: Set up Docker Buildx (remote buildkitd)
+      uses: docker/setup-buildx-action@v4
+      with:
+        driver: remote
+        endpoint: tcp://buildkitd.buildkit.svc.cluster.local:1234
+        driver-opts: |
+          cacert=/etc/buildkit/certs/ca.crt
+          cert=/etc/buildkit/certs/tls.crt
+          key=/etc/buildkit/certs/tls.key
+    - name: Log in to GitHub Container Registry
+      uses: docker/login-action@v4
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    - name: Build and push
+      uses: docker/build-push-action@v7
+      with:
+        context: .
+        push: true
+        tags: ${{ env.IMAGE }}:${{ steps.tag.outputs.tag }}
+    - name: Ask w_homelab to deploy it
+      env:
+        TOKEN: ${{ secrets.HOMELAB_REVIEW_APP_TOKEN }}
+        ACTION: upsert
+        IMAGE_TAG: ${{ steps.tag.outputs.tag }}
+        SHORT_SHA: ${{ steps.tag.outputs.short_sha }}
+        PR_URL: ${{ github.event.pull_request.html_url }}
+      run: .github/scripts/dispatch_review_app.sh
+
+  remove:
+    name: Remove
+    if: >-
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      ((github.event.action == 'closed' &&
+        contains(github.event.pull_request.labels.*.name, 'review-app')) ||
+       (github.event.action == 'unlabeled' && github.event.label.name == 'review-app'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+        ref: ${{ github.event.pull_request.head.sha }}  # a closed PR may have no merge commit
+    - name: Ask w_homelab to remove it
+      env:
+        TOKEN: ${{ secrets.HOMELAB_REVIEW_APP_TOKEN }}
+        ACTION: delete
+        PR: ${{ github.event.pull_request.number }}
+        PR_URL: ${{ github.event.pull_request.html_url }}
+      run: .github/scripts/dispatch_review_app.sh
