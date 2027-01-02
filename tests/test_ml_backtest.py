@@ -11,8 +11,9 @@ from click.testing import CliRunner
 
 from tests.ml_synthetic import population
 from warn_v2.ml import backtest
-from warn_v2.ml.backtest import bootstrap_ci, ece, fold_split, run_backtest
+from warn_v2.ml.backtest import BacktestResult, bootstrap_ci, ece, fold_split, run_backtest
 from warn_v2.ml.events import HORIZON_DAYS, build_events
+from warn_v2.ml.report import choose
 
 # Trains models on a synthetic population: tens of seconds each in CI.
 pytestmark = pytest.mark.slow
@@ -46,10 +47,30 @@ def test_learned_models_beat_the_floor(events, monkeypatch):
         assert m["base_rate"]["pr_auc"] == pytest.approx(m["base_rate"]["prevalence"], abs=0.05)
         assert m["logreg"]["pr_auc"] > m["base_rate"]["pr_auc"] + 0.1
         assert m["gbm"]["pr_auc"] > m["base_rate"]["pr_auc"] + 0.1
-        assert m["logreg"]["ece"] < 0.1
+        assert m["hazard_gbm"]["pr_auc"] > m["base_rate"]["pr_auc"] + 0.1
+        assert m["logreg"]["ece"] < 0.1 and m["hazard_gbm"]["ece"] < 0.1
         assert "ece" not in m["prior_events"]  # rank-only rule
     ci = bootstrap_ci(result.oof, "logreg", "base_rate", n_boot=50)
     assert ci["lo"] <= ci["point"] <= ci["hi"] and ci["lo"] > 0
+
+
+@pytest.mark.parametrize(
+    ("hazard_noise", "classifier_noise", "chosen"),
+    [(0.1, 2.0, "hazard_gbm"), (0.5, 0.5, "hazard_gbm"), (2.0, 0.1, "gbm")],
+)
+def test_the_survival_model_scores_unless_the_classifier_clearly_ranks_better(
+    hazard_noise, classifier_noise, chosen
+):
+    rng = np.random.default_rng(0)
+    y = (rng.random(4000) < 0.2).astype(int)
+    result = BacktestResult(oof=pd.DataFrame({
+        "company_key": np.arange(len(y)), "label": y, "fold": 2019,
+        "logreg": rng.random(len(y)),
+        "gbm": y + rng.normal(0, classifier_noise, len(y)),
+        "hazard_gbm": y + rng.normal(0, hazard_noise, len(y)),
+    }))
+    got = choose(result)
+    assert got["model"] == chosen and got["classifier"] == "gbm"
 
 
 def test_ece_is_zero_when_calibrated_and_large_when_not():
@@ -84,7 +105,10 @@ def test_cli_writes_report(tmp_path, monkeypatch):
     assert res.exit_code == 0, res.output
     report = json.loads((tmp_path / "repeat_risk_backtest.json").read_text())
     assert [f["year"] for f in report["folds"]] == list(range(2016, 2022))
-    assert report["chosen"]["model"] in {"logreg", "gbm"}
+    chosen = report["chosen"]
+    assert chosen["classifier"] in {"logreg", "gbm"}
+    assert chosen["model"] in {"hazard_gbm", chosen["classifier"]}
+    assert report["importance"][0]["mean"] > 0
     md = (tmp_path / "repeat_risk_backtest.md").read_text(encoding="utf-8")
     assert "## Pooled out-of-fold metrics" in md and "Permutation importance" in md
 

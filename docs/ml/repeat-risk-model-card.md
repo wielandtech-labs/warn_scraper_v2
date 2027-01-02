@@ -3,7 +3,7 @@
 **Question.** An employer has just filed a WARN notice. What is the
 probability that it files another one 1 to 12 months from now?
 
-**Status.** Shadow mode. A weekly CronJob (`warn-v2 ml-train`) trains and scores. The company-page card ships dark behind `repeatRisk.public`: it is verified on staging first, and turned on in prod once the shadow runs have been reviewed.
+**Status.** Live on company pages. A weekly CronJob (`warn-v2 ml-train`) trains and scores. Since January 2027 the scores come from the [survival model](#survival-model-the-one-that-scores). The classifier described first is the model it replaced, and is still backtested next to it every week.
 
 Code is in `warn_v2/ml/`. Reproduce the results with:
 
@@ -64,9 +64,10 @@ can show honestly as tiers.
   - Results are pooled across folds, both with and without 2020, a regime of its own.
   - 95% confidence intervals come from a **company-clustered bootstrap**. Events from one employer are correlated, so an event-level bootstrap would overstate certainty.
 - **Model choice.** Logistic regression unless gradient boosting's PR-AUC advantage has a confidence interval that excludes zero both pooled *and* without 2020: the simpler model wins ties, and one atypical year can't decide.
+- **Survival model.** It scores unless the chosen classifier's PR-AUC is higher with a confidence interval that excludes zero.
 - **GBM settings.** A fixed 150 iterations with no built-in early stopping. sklearn's early stopping holds out a *random* 10%, which shares companies with the training rows and would stop optimistically.
 
-## Results
+## Results (classifier)
 
 Snapshot of the public API taken 2026-10-12: 85,562 notices → 41,862 companies → 62,040 events, of which 54,932 are labelled. Prevalence is 0.200, and the Kaplan-Meier 365-day repeat rate is also 0.200. There are 15 test years, 2010 to 2024. The full report, with per-fold and per-slice tables, is [repeat-risk-backtest-2026-10-12.md](repeat-risk-backtest-2026-10-12.md).
 
@@ -84,18 +85,26 @@ Snapshot of the public API taken 2026-10-12: 85,562 notices → 41,862 companies
 - **Calibration:** after Platt scaling it holds across deciles, from 0.04 to 0.73 predicted against 0.06 to 0.71 observed. The top deciles run slightly hot, by about 0.02.
 - **A bug the backtest caught:** in a leap-year fold, the calibration set had shrunk to the filings from one day. The fix is in `fit()`, and a regression test covers it.
 
-## Operation (shadow mode)
+## Operation
 
 The weekly run (`warn_v2/ml/train.py`, chart value `mlTrain`, Sundays 05:41, after the consolidator):
 
 1. Rebuilds the dataset and reruns the backtest. The report is written to `<reports>/repeat_risk_backtest.{json,md}`.
-2. Fits the chosen algorithm on every labelled event: the **challenger**. It is saved to `<reports>/models/repeat_risk/<version>/` along with its backtest and metadata.
+2. Fits the chosen algorithm: the **challenger**. The survival model learns from every event, a classifier only from the labelled ones. It is saved to `<reports>/models/repeat_risk/<version>/` along with its backtest and metadata.
 3. **Promotes** it only if all three gates pass on the latest test year:
    - ECE ≤ 0.05;
    - PR-AUC at or above the prior-events rule's;
    - when the champion was graded on the same year, PR-AUC no more than 0.02 below the champion's.
 
-   Otherwise the previous champion keeps scoring. A champion whose artifact can't be read is replaced.
+   When a new test year has opened, the third gate compares the pooled PR-AUC without 2020 instead.
+
+   Otherwise the previous champion keeps scoring.
+
+   **When the champion's artifact can't be used** (missing file, another scikit-learn version, other features), the gates are the same. The champion's metrics come from its `ml_model_runs` row, not from the artifact.
+   - The challenger passes: it is promoted, and the decision notes "artifact unusable".
+   - The challenger fails: nothing is promoted. The site keeps the champion's stored scores, and new events get no score. The run is recorded with `champion_stuck: true` and `ml-train` exits with an error, so the `JobFailed` alert fires. This repeats every week until a challenger passes or the old artifact loads again (for example, after the scikit-learn upgrade is reverted).
+
+   **A `FEATURE_VERSION` or feature-list change** makes the old artifact unusable, so it follows the same rule. The question and the labels don't change, so the two PR-AUCs can be compared. If a change is meant to lower PR-AUC, such as removing a leak, raise `CHAMPION_TOLERANCE` in a reviewed PR until the new model is promoted.
 4. **Scores** every event whose horizon is still open with the champion, into `repeat_risk_scores`. Features are fixed at t0, so a version scores each event only once.
 5. **Records monitoring** on the `ml_model_runs` row, exported as `warn_ml_*` gauges by the DB-backed collector:
    - the challenger's backtest PR-AUC and ECE;
@@ -111,7 +120,7 @@ The weekly run (`warn_v2/ml/train.py`, chart value `mlTrain`, Sundays 05:41, aft
 - **No open filing** (the last one is over a year old): nothing is shown.
 - `GET /api/reports/repeat-risk` serves the headline backtest numbers from the latest weekly run.
 
-## Challenger: discrete-time survival model
+## Survival model (the one that scores)
 
 Code: `warn_v2/ml/survival.py`. Run it with:
 
@@ -119,7 +128,7 @@ Code: `warn_v2/ml/survival.py`. Run it with:
 warn-v2 ml-survival-backtest --from-jsonl notices.jsonl --out out/ --as-of <date>
 ```
 
-It writes `repeat_risk_survival.{json,md}`. It is **not** part of the weekly job yet.
+It writes `repeat_risk_survival.{json,md}`, with the time-dependent metrics below. The weekly job backtests only its 365-day answer.
 
 **Why.** The classifier only learns from events whose whole 365-day window is observed and covered. In fold Y it never sees an event that opened in the year before Y. It also drops every event whose state had a coverage hole anywhere in its window. A survival model keeps both kinds and uses each one for as long as it was actually observed. It also answers questions the classifier can't, such as P(repeat within 90 or 180 days).
 
@@ -159,7 +168,17 @@ It writes `repeat_risk_survival.{json,md}`. It is **not** part of the weekly job
 
 - **The decision rule passes.** The hazard GBM's PR-AUC is 0.011 higher [0.008, 0.015], and its Brier@365 is lower, though only by 0.001. The classifier is still better calibrated by ECE.
 - **It holds on the new company grouping.** With `--er-keys` on 2027-01-01 (test years 2010 to 2025), the gap is 0.009 [0.007, 0.013] and Brier@365 is 0.134 against 0.136.
-- The classifier still serves the site. Switching the weekly job to the hazard model is a separate change.
+- **The weekly job's own backtest agrees.** Public snapshot of 2027-01-02 (64,658 events, test years 2010 to 2025):
+
+  | model | PR-AUC (95% CI) | PR-AUC ex-2020 | P@10% | Brier | ECE |
+  |---|---|---|---|---|---|
+  | count of prior events | 0.588 (0.549 to 0.625) | 0.633 | 0.749 | — | — |
+  | classifier | 0.619 (0.578 to 0.654) | 0.662 | 0.764 | 0.128 | **0.009** |
+  | **survival model** | **0.630 (0.590 to 0.665)** | **0.673** | **0.774** | **0.126** | 0.014 |
+
+  The gap is 0.011 [0.008, 0.013]. In the newest test year, 2025, the two are about equal (0.687 and 0.685).
+- **What changes on the site.** Of 1,151 open filings by employers with a history, 130 (11%) move to a neighbouring tier. None moves between low and high. Half of the scores move by less than 3 points.
+- **No calibrator.** The survival model's probabilities are used as they come. The two highest deciles run about 3 points hot (0.81 predicted, 0.77 observed).
 
 **Limitation shared with the classifier.** Coverage holes are found with hindsight. The mask that cuts `followup_days` (and gates the classifier's labels) is computed from every notice up to `as_of`, so whether a month before a fold's cutoff counts as a hole can depend on filings after that cutoff. A retrain on Jan 1 of Y would see a slightly different censoring pattern than the backtest assumes. Per-fold masks would remove this, at the cost of recomputing coverage for every fold.
 
@@ -169,6 +188,6 @@ It writes `repeat_risk_survival.{json,md}`. It is **not** part of the weekly job
 - **Entity resolution uses hindsight.** `canonical_company_id` is today's merge graph. A company's early notices may only be linked because of names seen later, which slightly inflates the history features.
 - **One state's coverage gates each label.** An employer that files again in a state with a coverage hole may be recorded as a negative.
 - **State mix.** CA alone is about a quarter of all events, and the per-state slices show where the model is weaker.
-- **Calibrator/model mismatch.** Platt is fitted on a probe model that hasn't seen the last 365 days, then applied to the model refitted on everything. Out-of-fold ECE is small (0.014), but the gap sits exactly on the most recent year. The production job (PR 2) should measure this directly.
+- **Calibrator/model mismatch (classifier only).** Platt is fitted on a probe model that hasn't seen the last 365 days, then applied to the model refitted on everything. Out-of-fold ECE is small (0.014), but the gap sits exactly on the most recent year. The production job (PR 2) should measure this directly.
 - **Regime shift.** 2020 is a different world: high volume and low repeat rate. Calibration fitted on the year before or after it drifts.
 - **Scope of use.** These are statements about historical filing patterns, not forecasts of any company's decisions. Show them as risk tiers with this card linked, never as a verdict on a named employer.

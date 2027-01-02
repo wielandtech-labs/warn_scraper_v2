@@ -8,6 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from sklearn.inspection import permutation_importance
+from sklearn.metrics import average_precision_score
 
 from warn_v2.ml.backtest import (
     MODELS,
@@ -20,20 +21,27 @@ from warn_v2.ml.backtest import (
     reliability,
 )
 from warn_v2.ml.events import EVENT_GAP_DAYS, FEATURES, HORIZON_DAYS, km_repeat_curve
+from warn_v2.ml.survival import HAZARD_GBM, fit_hazard, fold_events
 
 SIZE_BUCKETS = [(0, 100, "<100"), (100, 500, "100-499"), (500, float("inf"), "500+")]
 
 
 def choose(result: BacktestResult) -> dict[str, Any]:
-    """logreg unless gbm's PR-AUC is better with a CI that excludes zero both
-    pooled AND without 2020 — the simpler model wins ties. The 2020 wave is
-    ~30% of test events, so a pooled-only gate would pick the model that
-    handles one atypical year best."""
+    """The hazard model, unless a classifier ranks better by more than chance
+    (the whole CI of the PR-AUC gap is below zero).
+
+    The classifier is logreg unless gbm's PR-AUC is better with a CI that
+    excludes zero both pooled AND without 2020 — the simpler model wins ties.
+    The 2020 wave is ~30% of test events, so a pooled-only gate would pick the
+    model that handles one atypical year best."""
     oof = result.oof
     diff = bootstrap_ci(oof, "gbm", "logreg")
     diff_ex = bootstrap_ci(oof[oof["fold"] != 2020], "gbm", "logreg")
-    name = "gbm" if diff["lo"] > 0 and diff_ex["lo"] > 0 else "logreg"
-    return {"model": name, "gbm_minus_logreg_pr_auc": diff,
+    classifier = "gbm" if diff["lo"] > 0 and diff_ex["lo"] > 0 else "logreg"
+    gap = bootstrap_ci(oof, HAZARD_GBM, classifier)
+    return {"model": classifier if gap["hi"] < 0 else HAZARD_GBM,
+            "classifier": classifier, "hazard_gbm_minus_classifier_pr_auc": gap,
+            "gbm_minus_logreg_pr_auc": diff,
             "gbm_minus_logreg_pr_auc_ex_2020": diff_ex}
 
 
@@ -68,11 +76,15 @@ def _slices(oof: pd.DataFrame, model: str) -> dict[str, list[dict[str, Any]]]:
 def importance(events: pd.DataFrame, year: int, model: str) -> list[dict[str, Any]]:
     """Permutation importance (drop in PR-AUC) on one fold's test year."""
     train, test = fold_split(events, year)
-    fitted = fit(model, train)
-    assert fitted.pipeline is not None
+    fitted = (
+        fit_hazard(model, fold_events(events, year)[0], pd.Timestamp(year=year, month=1, day=1))
+        if model == HAZARD_GBM else fit(model, train)
+    )
     res = permutation_importance(
+        # sklearn wants an estimator here; the scorer uses the whole model.
         fitted.pipeline, test[FEATURES], test["label"].astype(int),
-        scoring="average_precision", n_repeats=5, random_state=0,
+        scoring=lambda _, X, y: average_precision_score(y, fitted.predict(X)),
+        n_repeats=5, random_state=0,
     )
     rows = [
         {"feature": f, "mean": float(m), "std": float(s)}
@@ -119,6 +131,7 @@ def build_report(
             # Against the strongest hand rule, not the weakest.
             "logreg_minus_prior_events": bootstrap_ci(oof, "logreg", "prior_events"),
             "gbm_minus_prior_events": bootstrap_ci(oof, "gbm", "prior_events"),
+            "hazard_gbm_minus_prior_events": bootstrap_ci(oof, HAZARD_GBM, "prior_events"),
         },
         "chosen": chosen,
         "reliability": {
@@ -138,6 +151,7 @@ def _f(x: float, nd: int = 3) -> str:
 
 def render_markdown(r: dict[str, Any]) -> str:
     d, pooled, best = r["data"], r["pooled"], r["chosen"]["model"]
+    gap = r["chosen"]["hazard_gbm_minus_classifier_pr_auc"]
     lines = [
         f"# Repeat-layoff backtest — as of {r['as_of']}",
         "",
@@ -170,14 +184,17 @@ def render_markdown(r: dict[str, Any]) -> str:
         *(
             f"- {m} - prior_events: {_f(c['point'])} [{_f(c['lo'])}, {_f(c['hi'])}]"
             for m, c in (("logreg", ci["logreg_minus_prior_events"]),
-                         ("gbm", ci["gbm_minus_prior_events"]))
+                         ("gbm", ci["gbm_minus_prior_events"]),
+                         (HAZARD_GBM, ci["hazard_gbm_minus_prior_events"]))
         ),
         f"- gbm - logreg: {_f(r['chosen']['gbm_minus_logreg_pr_auc']['point'])} "
         f"[{_f(r['chosen']['gbm_minus_logreg_pr_auc']['lo'])}, "
         f"{_f(r['chosen']['gbm_minus_logreg_pr_auc']['hi'])}]; ex-2020 "
         f"{_f(r['chosen']['gbm_minus_logreg_pr_auc_ex_2020']['point'])} "
         f"[{_f(r['chosen']['gbm_minus_logreg_pr_auc_ex_2020']['lo'])}, "
-        f"{_f(r['chosen']['gbm_minus_logreg_pr_auc_ex_2020']['hi'])}] → **chosen: {best}**",
+        f"{_f(r['chosen']['gbm_minus_logreg_pr_auc_ex_2020']['hi'])}]",
+        f"- {HAZARD_GBM} - {r['chosen']['classifier']}: {_f(gap['point'])} "
+        f"[{_f(gap['lo'])}, {_f(gap['hi'])}] → **chosen: {best}**",
         "",
         "## Per-fold PR-AUC",
         "",

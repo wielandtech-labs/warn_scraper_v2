@@ -56,8 +56,9 @@ from warn_v2.ml.events import (
 EDGES = np.array([*range(EVENT_GAP_DAYS, 331, 30), HORIZON_DAYS], dtype=float)
 N_INTERVALS = len(EDGES) - 1
 HORIZONS = (90, 180, 365)
-SURVIVAL_MODELS = ["life_table", "hazard_logreg", "hazard_gbm"]
-# The shipped classifier, refitted per fold exactly as backtest.py does, so
+HAZARD_GBM = "hazard_gbm"  # the model that scores (report.choose)
+SURVIVAL_MODELS = ["life_table", "hazard_logreg", HAZARD_GBM]
+# The classifier it replaced, refitted per fold exactly as backtest.py does, so
 # both are graded on identical events. It only has a 365-day answer.
 CLASSIFIER = "gbm"
 COMPARED = [*SURVIVAL_MODELS, CLASSIFIER]
@@ -164,6 +165,14 @@ class HazardModel:
         """(n_events, N_INTERVALS) F at each interval's end edge (EDGES[1:])."""
         result: np.ndarray = 1.0 - np.cumprod(1.0 - self.hazards(X), axis=1)
         return result
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        """P(repeat within the horizon), the classifier's question."""
+        p: np.ndarray = self.cumulative(X)[:, -1]
+        return p
+
+    def predict_raw(self, X: pd.DataFrame) -> np.ndarray:
+        return self.predict(X)  # no calibrator
 
 
 def incidence_at(F: np.ndarray, days: float) -> np.ndarray:

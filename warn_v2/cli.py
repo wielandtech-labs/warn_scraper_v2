@@ -2621,7 +2621,7 @@ def ml_er_suggest_cmd(min_score: float, limit: int, dry_run: bool) -> None:
     help="Reports PVC: model artifacts go under models/repeat_risk/<version>/",
 )
 def ml_train_cmd(reports_dir: Path) -> None:
-    """Weekly repeat-layoff train -> gate -> score (shadow mode; see docs/ml/)."""
+    """Weekly repeat-layoff train -> gate -> score (see docs/ml/)."""
     import json
     from datetime import UTC, datetime
 
@@ -2646,6 +2646,13 @@ def ml_train_cmd(reports_dir: Path) -> None:
             f"({run.decision}) scorer={m['scorer_version']} open={m['open_events']} "
             f"written={m['scores_written']} pruned={m['scores_pruned']} psi={m['score_psi']} "
             f"realized_n={m['realized']['n']}"
+        )
+    # After the commit, so the run is recorded. The failed Job raises JobFailed.
+    if m["champion_stuck"]:
+        raise click.ClickException(
+            f"champion {m['scorer_version']} can't be loaded and the challenger failed "
+            "its gates: stored scores stay, new events are not scored "
+            "(see docs/ml/repeat-risk-model-card.md)"
         )
 
 if __name__ == "__main__":

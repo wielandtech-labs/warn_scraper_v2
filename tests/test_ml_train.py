@@ -11,7 +11,7 @@ from sqlalchemy import func, insert, select
 
 from tests.ml_synthetic import population
 from warn_v2.db.models import MlModelRun, Notice, RepeatRiskScore
-from warn_v2.ml import backtest, train
+from warn_v2.ml import backtest, report, train
 from warn_v2.ml.events import build_events, load_notices
 from warn_v2.ml.train import FoldScore, decide, psi, realized, train_and_score
 
@@ -83,11 +83,16 @@ def test_champion_lifecycle(seeded, tmp_path, monkeypatch):
     db = seeded
     first, m1 = _run(db, tmp_path)
     assert first.promoted and first.decision == "no champion yet"
+    # The survival model scores, not the classifier it replaced.
+    assert first.algorithm == "hazard_gbm" and first.version.endswith("-hazard_gbm")
     assert (Path(first.artifact_path) / "model.joblib").exists()
     assert (tmp_path / "repeat_risk_backtest.md").exists()
     assert m1["open_events"] > 0 and m1["scores_written"] == m1["open_events"]
     assert _scores(db, first.version) == m1["open_events"]
-    assert m1["score_psi"] < 0.25  # same data the reference came from
+    assert m1["champion_stuck"] is False
+    # Recorded, but not held to 0.25: these synthetic scores bunch at 0 and 1,
+    # where PSI's decile bins are too narrow to mean anything.
+    assert m1["score_psi"] >= 0
     # The model's own history feature rides along, so the API can tell
     # first-time filers apart without re-deriving it.
     priors = db.scalars(select(RepeatRiskScore.prior_events)).all()
@@ -99,6 +104,7 @@ def test_champion_lifecycle(seeded, tmp_path, monkeypatch):
     second, m2 = _run(db, tmp_path, now=NOW + timedelta(days=7))
     assert not second.promoted and "ECE" in second.decision
     assert m2["scorer_version"] == first.version and m2["scores_written"] == 0
+    assert m2["champion_stuck"] is False  # it can still score
     assert _scores(db, second.version) == 0
 
     # Passing again: the new version takes over and scores everything.
@@ -129,6 +135,57 @@ def test_champion_with_missing_artifact_is_replaced(seeded, tmp_path):
     second, m2 = _run(db, tmp_path, now=NOW + timedelta(days=7))
     assert second.promoted and "artifact unusable" in second.decision
     assert m2["scorer_version"] == second.version
+
+
+def _raise_champion_pr_auc(db, run):
+    """Rewrite the champion's recorded fold so that any challenger trails it."""
+    m = json.loads(run.metrics)
+    m["latest_fold"]["pr_auc"] += 0.1  # past 1.0: synthetic data scores ~0.999
+    run.metrics = json.dumps(m)
+    db.commit()
+
+
+@pytest.mark.parametrize("skew", ["sklearn", "feature_version"])
+def test_worse_challenger_does_not_replace_an_unusable_champion(
+    seeded, tmp_path, monkeypatch, skew
+):
+    """#623: a scikit-learn upgrade made the champion's artifact unusable, and
+    that skipped the comparison with it. A FEATURE_VERSION bump is gated the same."""
+    db = seeded
+    first, m1 = _run(db, tmp_path)
+    _raise_champion_pr_auc(db, first)
+    if skew == "sklearn":
+        monkeypatch.setattr(train.sklearn, "__version__", "0.0.0")
+    else:
+        monkeypatch.setattr(train, "FEATURE_VERSION", train.FEATURE_VERSION + 1)
+
+    second, m2 = _run(db, tmp_path, now=NOW + timedelta(days=7))
+    assert not second.promoted
+    assert "trails champion" in second.decision and "artifact unusable" in second.decision
+    # The stored scores stay, under the version that readers look up.
+    assert m2["champion_stuck"] and m2["scorer_version"] == first.version
+    assert m2["scores_written"] == 0 and m2["score_psi"] is None
+    assert _scores(db, first.version) == m1["open_events"]
+
+
+def test_survival_model_takes_over_from_a_classifier(seeded, tmp_path, monkeypatch):
+    """The live champion is a classifier; its saved model must still load and
+    score if the survival model is ever held back."""
+    db = seeded
+    real = report.choose
+    with monkeypatch.context() as m:
+        m.setattr(report, "choose", lambda result: {**real(result), "model": "gbm"})
+        old, _ = _run(db, tmp_path)
+    assert old.promoted and old.algorithm == "gbm"
+
+    with monkeypatch.context() as m:
+        m.setattr(train, "MAX_ECE", -1.0)
+        held, m2 = _run(db, tmp_path, now=NOW + timedelta(days=7))
+    assert not held.promoted and m2["scorer_version"] == old.version
+
+    new, m3 = _run(db, tmp_path, now=NOW + timedelta(days=14))
+    assert new.promoted and new.algorithm == "hazard_gbm"
+    assert m3["scorer_version"] == new.version and _scores(db, new.version) > 0
 
 
 def test_realized_grades_the_first_score_of_matured_events(seeded):
@@ -165,3 +222,33 @@ def test_champion_built_for_other_feature_semantics_is_unusable(seeded, tmp_path
     assert train._load(first) is not None
     monkeypatch.setattr(train, "FEATURE_VERSION", train.FEATURE_VERSION + 1)
     assert train._load(first) is None
+
+
+@pytest.mark.parametrize("stuck", [True, False])
+def test_ml_train_exits_nonzero_after_recording_a_stuck_champion(
+    db_session_factory, tmp_path, monkeypatch, stuck
+):
+    """#623: the Job must fail so that JobFailed fires, but the run row stays."""
+    from click.testing import CliRunner
+
+    from warn_v2 import cli
+
+    def fake(session, **_):
+        run = MlModelRun(
+            model="repeat_risk", version="v2", created_at=NOW, data_as_of=AS_OF,
+            algorithm="gbm", promoted=False, decision="x", artifact_path="/x",
+            metrics=json.dumps({
+                "scorer_version": "v1", "champion_stuck": stuck, "open_events": 1,
+                "scores_written": 0, "scores_pruned": 0, "score_psi": None,
+                "realized": {"n": 0},
+            }),
+        )
+        session.add(run)
+        return run
+
+    monkeypatch.setattr(train, "train_and_score", fake)
+    res = CliRunner().invoke(cli.main, ["ml-train", "--reports-dir", str(tmp_path)])
+    assert res.exit_code == (1 if stuck else 0), res.output
+    assert ("can't be loaded" in res.output) is stuck
+    with db_session_factory() as s:
+        assert s.scalar(select(func.count()).select_from(MlModelRun)) == 1
