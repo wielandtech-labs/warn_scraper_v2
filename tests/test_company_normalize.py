@@ -730,3 +730,13 @@ def test_name_fragments_are_unsearchable():
 )
 def test_employers_named_after_places_are_searchable(name, sites):
     assert not is_place_only(name, sites)
+
+
+def test_leading_update_is_not_part_of_the_name() -> None:
+    key = canonical_name("Republic National Distributing Company")
+    assert canonical_name("UPDATE Republic National Distributing Company") == key
+    assert canonical_name("UPDATE 2 Republic National Distributing Company") == key
+    assert canonical_name("*UPDATED:  Starry, Inc.") == "starry"
+    assert canonical_name("Update 3M Company") == "3m"
+    assert canonical_name("Updater Services") == "updater services"
+    assert canonical_name("Update Inc") == "update inc"

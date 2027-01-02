@@ -50,6 +50,10 @@ _CHROME_UA = (
 )
 
 _DATE_RE = re.compile(r"\d{1,2}/\d{1,2}/\d{4}")
+# JFS marks a revised filing "UPDATE Acme Inc" / "UPDATE 2 Acme Inc", or only in
+# the letter's file name ("Update_Marc_Glassman_Inc..pdf").
+_UPDATE_NAME_RE = re.compile(r"updated?\b", re.IGNORECASE)
+_UPDATE_FILE_RE = re.compile(r"/(?:UPDATE|Updated?(?![a-z]))[^/]*$")
 # The current-notices page embeds the data file as a dam.assets.ohio.gov CSV URL.
 _CSV_URL_RE = re.compile(r"https://dam\.assets\.ohio\.gov/\S+?\.csv")
 
@@ -152,6 +156,9 @@ class OHScraper:
                     county=county,
                     raw_notice_url=url if url.startswith("http") else None,
                     source_url=SOURCE_URL,
+                    is_amendment=bool(
+                        _UPDATE_NAME_RE.match(employer) or _UPDATE_FILE_RE.search(url)
+                    ),
                     extra=extra,
                 )
             )

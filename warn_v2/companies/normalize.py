@@ -33,6 +33,8 @@ _WS = re.compile(r"\s+")
 # Stripped before tokenizing so all branches collapse to the same key.
 _LEADING_STORE_NO = re.compile(r"^\s*\(\s*\d+\s*\)\s*")
 _HASH_STORE_NO = re.compile(r"#\s*\d+")
+# OH files a revision as "UPDATE 2 Acme Inc": the same company as "Acme Inc".
+_LEADING_UPDATE = re.compile(r"^\W*updated?\b(?:\s+\d+\b)?[\s:]+", re.IGNORECASE)
 
 
 # Site-designator patterns for search_name (display-case query cleaning, distinct
@@ -810,7 +812,7 @@ def canonical_name(name: str | None) -> str:
     """Return the normalized comparison key for a company name (may be "")."""
     if not name:
         return ""
-    cleaned = _HASH_STORE_NO.sub(" ", _LEADING_STORE_NO.sub("", name))
+    cleaned = _HASH_STORE_NO.sub(" ", _LEADING_STORE_NO.sub("", _LEADING_UPDATE.sub("", name)))
     s = _PUNCT.sub(" ", cleaned.lower())
     tokens = _WS.sub(" ", s).split()
     # Drop a single leading "the" so "The Boeing Company" keys the same as

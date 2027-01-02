@@ -49,7 +49,8 @@ export function MethodologyPage() {
       </p>
       <p>
         The grouping follows fixed rules, the same for every state. A notice joins an
-        earlier one when it is from the same employer at the same city, is filed after
+        earlier one when it is from the same employer at the same site (the same city
+        with a matching ZIP code or street address), is filed after
         the event's first notice and no more than 180 days after its latest, and either
         the state marks it as an amendment or both list at least 25 workers and its
         count is within 15% of the event's largest so far.
